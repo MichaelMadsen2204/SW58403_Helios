@@ -51,6 +51,8 @@ afhænger derfor ikke af MCC.
 | `test_app_ircmd` | IR-kommando → handling, gating, overlays, slukket/dæmpet display | TST-08, FR-701–707 |
 | `test_app_ir` | Toggle og hold, power-undtagelser, wake-guard, accept-tidsstempel | TST-08, FR-702, FR-707 |
 | `test_svc_debounce` | Generisk tick-debouncer, begge flanker og starttilstand | #8, TST-57 |
+| `test_svc_volume` | Relæ-indeks pr. kanal, start/max, make-before-break, latest wins og failsafe | TST-02, FR-301, NFR-004, NFR-005 |
+| `test_app_volrepeat` | Tryk-hold-gentagelse for volumen | TST-02, FR-304 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

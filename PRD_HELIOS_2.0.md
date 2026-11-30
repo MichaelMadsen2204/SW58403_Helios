@@ -892,8 +892,14 @@ tabeller og tider er Helios' egne.
   - Begge vælges på skærmen og via IR og gemmes som FR-401.
 - **FR-403 (status):**
   - Statusordet (16 bit fra register 0x00 i DAC-modulets expander) har bittene fra §4.6.
-  - Det læses ved `IO_EXP_INT` og periodisk, når et digitalt input er valgt, som [D333]
-    FR-403.
+  - Det læses i samme poll som `drv_mbexp` i `svc_iostatus` (§3.1), som [D333] FR-403 og #165.
+    Ved en hændelse (`IO_EXP_INT` lav) polles der hver TIM-10, til der er gået TIM-13 efter
+    sidste INT. Uden hændelse er der et hjerteslag med én enkelt læsning hver TIM-80, ikke et
+    burst.
+  - DAC-modulets expander læses kun, når der er DAC-modul, og et digitalt input er valgt, som i
+    legacy (§4.6).
+  - 1.0 læser kun ved INT. Hjerteslaget kommer fra [D333] (bænkbekræftet i #165, ca. 1,08
+    poll/s i hvile).
   - Læsningen sker med AI-bitten (§9.62).
 - **FR-404 (USB-lock-gate, ufravigelig):** På USB-inputtet unmutes DAC-kanalen kun, når kablet
   er tilsluttet, der er lock, holdet er udløbet, og der ikke er user-mute (§9.13). Gaten
@@ -1309,7 +1315,8 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
   - **E11/E12 og E23/E24:** Kriteriet er tidsbaseret som i [D333] (`T_bus` = 2 s). I2C3-driveren
     får de samme tællere som I2C2-driveren ([D333] #391).
   - **E13:** 2.0 læser U26 byte 1 som hjerteslag, og E13 latcher efter `T_E13` = 5 s uden en
-    OK-læsning. Intervallet følger [D333]'s U21-hjerteslag. I 1.0 læses U26 kun ved moduldetektion
+    OK-læsning. Hjerteslaget er TIM-80 (1000 ms) som [D333]'s U21-hjerteslag, så E13 latcher efter
+    ca. 5 fejlede læsninger i træk. I 1.0 læses U26 kun ved moduldetektion
     og INT-poll (§4.6).
   - **E21/E22:** Budgettet følger [D333] #235 pr. expander. En død expander eller en låst I2C3 låser
     output-mute på U26 resten af tænd-cyklussen (§9.32).
@@ -1600,7 +1607,7 @@ FR-1303. `BOOT` læser den.
 **Numre:** Under TIM-50 er numrene [D333]'s og bruges kun, hvor parameteren har samme rolle som
 i [D333]. Værdien er Helios' egen. TIM-50 og op er Helios-specifikke og fordelt i blokke pr.
 område: power 50–59, GUI 60–64, IR 65–69, input og volumen 70–74, DAC 75–79 (beslutning
-2026-11-27). Helios' ON-trin får ikke [D333]'s TIM-01–05, fordi trinene gør noget andet (§4.1).
+2026-11-27) og I/O-status 80–84 (beslutning 2026-11-30). Helios' ON-trin får ikke [D333]'s TIM-01–05, fordi trinene gør noget andet (§4.1).
 IR-poll-vinduet ved opvågning (500 ms, `IR_control.c:34`) udgår i 2.0 og har intet nummer (§9.25).
 
 | ID | Parameter | Værdi | Reference |
@@ -1608,6 +1615,8 @@ IR-poll-vinduet ved opvågning (500 ms, `IR_control.c:34`) udgår i 2.0 og har i
 | TIM-04 | ON-trin 5, stabilisering (D333 `T_STAB`: 21/31 s) | 18 000 ms, phono 23 000 ms | `On_Off_Control.c:1028-1029` |
 | TIM-08 | Inputskift: mute-hold kort / langt (D333: 200 / 2000 ms) | 200 / 2000 ms | `MB_IOexp_U26_Control.c:479` |
 | TIM-09 | Make-before-break: venten pr. skrivning (D333: 1 ms pr. fase) | 2 ms × 6 skrivninger | `Level_Control.c:133-164` |
+| TIM-10 | `T_IO_POLL`, poll af status-expanderne ved hændelse (D333 `T_AMP_POLL`: 50 ms) | 50 ms | FR-403, D333 `SVCAMP_T_POLL_MS`. 1.0 læser, når INT er lav, uden et fast interval (`MB_IOexp_U26_Control.c:203-212`) |
+| TIM-13 | `T_POLL_IDLE_STOP`, stop efter sidste INT (D333: 400 ms) | 400 ms | FR-403. Findes ikke i 1.0 |
 | TIM-15 | Volumen-repeat: første / gentagelse (D333: 400 / 120 ms) | 400 / 120 ms | `screen_Action.c:32-33` |
 | TIM-16 | `T_ACTIONVIEW` | 6 s (D333: 6 s) | `app.h:84` |
 | TIM-17 | `T_DIM` | 8 s (Helios-værdi bevares; D333: 10 s) | `app.h:85` |
@@ -1639,6 +1648,7 @@ IR-poll-vinduet ved opvågning (500 ms, `IR_control.c:34`) udgår i 2.0 og har i
 | TIM-77 | Digitalt skift: retry-interval / maks. antal (D333 §9.28) | 500 ms / 10 | §9.19 |
 | TIM-78 | S/PDIF-Fs: første læsning / retry / maks. retries | 30 ms / 20 ms / 10 | `screen_Action.c:1142-1301` |
 | TIM-79 | S/PDIF-Fs: DIR re-init maks. pr. lock / afstand / overvågning under lock | 3 / 600 ms / 200 ms | `screen_Action.c:1142-1301` |
+| TIM-80 | Hjerteslag for I/O-status: én læsning af `drv_mbexp` og `drv_dacexp` (D333 `APP_AMPSTATUS_SAFETY_MS`: 1000 ms, intet TIM-nummer) | 1000 ms | FR-403, E13 (§4.10). Findes ikke i 1.0 |
 
 Alle værdier defineres som navngivne konstanter, jf. [CONV] §5.
 

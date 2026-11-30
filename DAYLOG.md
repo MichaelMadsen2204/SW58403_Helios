@@ -40,8 +40,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      DAC-modulets expander) tilbage til D333.
    - **Åbent fra område 5:** IR-tiderne skal bevises på Helios' modtager (§9.20).
      UART-hændelseslinjen for IR fastlægges i område 8.
-   - **§11.6 er besvaret** (se log "§11.6"). Poll-intervallet for DAC-status i FR-403 er ikke
-     fastlagt.
+   - **§11.6 er besvaret** (se log "§11.6"). Poll-intervallet i FR-403 er fastlagt (se log
+     "FR-403").
 
    Arbejdsgang:
    - Hver legacy-adfærd mærkes `kode læst fil:linje`.
@@ -55,6 +55,16 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 2. **Forstudie for BTL 2.0 (#2):** Det er et separat spor, som ikke blokerer appen.
 
 ## Log
+
+### 2026-11-30 (FR-403)
+
+- 1.0 læser kun DAC-modulets expander ved `IO_EXP_INT` (`checkStatus()`). Pollen på 200 ms i
+  `screen_Action.c:1363` er AK4118 til S/PDIF-Fs (FR-406), ikke expanderen.
+- D333 (#165, bænkbekræftet) bruger to veje: en hændelsespoll hver 50 ms med stop 400 ms efter
+  sidste INT (TIM-10 og TIM-13), og et hjerteslag med én enkelt læsning hver 1000 ms
+  (`APP_AMPSTATUS_SAFETY_MS`, intet TIM-nummer).
+- **Beslutning:** Det samme bruges i Helios. TIM-10 og TIM-13 har D333's numre, og hjerteslaget
+  får TIM-80 i en ny blok, "I/O-status 80–84". E13 henviser nu til TIM-80.
 
 ### 2026-11-30 (§9.23)
 

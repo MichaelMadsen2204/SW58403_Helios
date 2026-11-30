@@ -1,0 +1,67 @@
+# App2/tests/ — testvogn (Unity, host-gcc)
+
+Host-test-infrastrukturen for Helios 2.0 (#6). Al Service- og Application Layer-logik testes på
+PC med [Unity](https://github.com/ThrowTheSwitch/Unity) og MinGW gcc — **ikke** med XC32.
+Drivere og tiden mockes (PRD §7, NFR-014). Skabelon: D333 `SW_U3_REBUILD/tests/` @ `fe1787d`.
+Reglerne står i `CONVENTIONS.md` §11 (repo-roden).
+
+Host-tests er ikke target-verifikation. Grønt her siger intet om hardware.
+
+## Kør
+
+```powershell
+cd D:\mplab\SW58403_Helios
+pwsh App2/tests/run_tests.ps1            # konfigurér, byg, kør ctest; exit 0 = alt grønt
+pwsh App2/tests/run_tests.ps1 -Clean     # slet byggemappen først
+pwsh App2/tests/run_tests.ps1 -ProveRed  # rød-beviset: SKAL give exit != 0
+```
+
+Scriptet finder `cmake` og `ninja` på PATH og ellers i STM32CubeIDE 2.0.0's plugins. `gcc`
+(MinGW) og Python 3 skal ligge på PATH. Byggeoutput lander i `App2/tests/build/` (ignoreret af
+git): `build/default/` til den normale kørsel, `build/red/` til rød-beviset.
+
+## Layout
+
+```
+App2/
+  CMakeLists.txt        host-byg: Unity, add_unity_test(), vagterne som ctest-mål
+  src/                  produktionskode, ét lag pr. mappe: drv/ cfg/ svc/ app/ gui/
+    drv/drv_time.h      tidskildens interface (seam, NFR-014)
+  tests/
+    run_tests.ps1       PowerShell 7: konfigurér + byg + ctest, korrekt exit-kode
+    unity/              Unity v2.6.1, vendoret (MIT, se unity/LICENSE.txt)
+    mocks/              én mock pr. driver: mock_<driver>.c/.h
+    test_<modul>.c      én testfil pr. testet modul
+  tools/                vagterne (Python) og deres selvtests
+```
+
+`src/config/` (MCC-genereret) er hverken på include-stien eller i vagternes scope. Host-buildet
+afhænger derfor ikke af MCC.
+
+## ctest-mål
+
+| Mål | Hvad | Krav |
+|---|---|---|
+| `test_smoke` | Rygtest af kæden. Må aldrig fjernes | #6 |
+| `test_mock_drv_time` | Tids-mocken og eksemplet på en driver-seam | NFR-014 |
+| `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
+| `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
+| `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |
+
+Selvtestene kører hver vagt mod syntetiske træer med ét konstrueret brud pr. test, så det er
+bevist, at vagten fejler, når den skal.
+
+## Nyt modul + testfil
+
+1. Kode i `App2/src/<lag>/<lag>_<modul>.c/.h`, test i `App2/tests/test_<lag>_<modul>.c` med egen
+   `main()` (`UNITY_BEGIN`/`RUN_TEST`/`UNITY_END`). Rød først (TDD, CONVENTIONS §11).
+2. Én linje i `App2/CMakeLists.txt` under "Aktive testmål":
+   `add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c ${MOCK_DIR}/mock_drv_time.c)`
+3. En ny driver får samtidig `tests/mocks/mock_<driver>.c/.h` (se `mocks/README.md`). Harmony-
+   includes i modulet guardes med `#ifndef UNIT_TEST`.
+
+## Konventioner (uddrag af CONVENTIONS.md §11)
+
+- Testfil: `test_<modulnavn>.c`. Testfunktion: `test_<HvadTestes>_<ForventetResultat>()`.
+- Enhver driver **skal** have en mock i `mocks/`.
+- Commit-type `test` for rene tests; test og implementering i samme `feat`/`fix`-commit.

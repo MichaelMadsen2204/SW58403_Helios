@@ -9,58 +9,40 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   Den er bit-identisk med release-filerne i marken, både app og BTL (bekræftet 2026-11-30, PRD §11.2).
 - App og BTL bygger rent fra en frisk klon (bekræftet 2026-11-26), også efter oprydningen af
   backupfiler i `App/src`, og efter at `nbproject/Makefile-*.mk` er taget ud af git.
+- PRD 2.0 er version 1.0 (2026-11-30).
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
 
-1. **PRD for 2.0 (#1), branch `docs/prd-2.0`:** Område 1–5 er gennemgået. I område 6 (GUI) er
-   de 8 fund placeret, legacy-afsnittet i §4.10 er skrevet, og kravene til skærmkatalog og skift
-   (FR-800–812, FR-880–882) er skrevet, og det samme er SYSTEM ERROR (FR-830) og Auto Standby
-   (FR-815, FR-816), Pickup og AV (FR-850, FR-855, FR-861) og GUI-001 (§3.3, §9.39)
-   (2026-11-27, se log). **Område 6 er gennemgået.** **Område 7 er gennemgået**
-   (§4.11, §9.40–9.43, se log "område 7, læst"). **Område 8 er gennemgået**
-   (§4.12, §9.44–9.51, §10.5, se log "område 8, læst"). **Område 9 (USB-servicestick, §4.14) er
-   læst**, og alle 10 fund er placeret (§9.52–9.58, §10.6, se log "område 9, læst"). §4.14 er skrevet
-   (FR-1300–1303). **Område 9 er gennemgået.** Alle 9 områder er nu gennemgået. **§4.13
-   (bootloader-kontrakt) er gennemgået** (kontrakttabel, FR-1100, FR-1101, §9.59–9.61, §10.7, se
-   log "§4.13"). **§1 og §5 er skrevet** (se log "§1 og §5"). **§6 og §7 er skrevet** (se log "§6" og "§7").
-   **§2 er skrevet** ud fra MCC-tilstanden (se log "§2"). To spørgsmål til diagrammet står åbne:
-   hvem driver `IO_EXP_INT` (RC2), og hvad er `SN_CHANGE`, `WAKE_UP` og `BSP_MAXTOUCH_CHG`.
-   **§3.1 er skrevet** ud fra D333's kode, og §11.5 er afgjort (se log "§3.1"). **§8 er færdig:**
-   De fire "Tjekkes"-rækker har fået status fra D333, og `drv_ddr` har fået en række (se log
-   "§8 status"). De forældede "_Udfyldes_"-noter i §4, §8 og §10 er ryddet op.
-   - D333-referencerne i område 1–5 er tjekket mod `origin/main` (2026-11-27, se log). Det
-     lokale D333-checkout er stadig bagud. Rør det ikke, men læs med
-     `git -C D:/MPLAB/d333 show origin/main:<fil>`.
-   - **Nyt i D333 siden 2026-10-28:** Alt er afgjort. §9.38's gamle ACK (#417) blev afgjort med
-     §9.57, FR-861/§9.42 og FR-850/§9.43 med Helios §9.37 og §9.38, og §9.40 og E31 med FR-830.
-   - Foreslå §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62 (AI-bitten på
-     DAC-modulets expander) tilbage til D333.
-   - **Åbent fra område 5:** IR-tiderne skal bevises på Helios' modtager (§9.20).
-     UART-hændelseslinjen for IR fastlægges i område 8.
-   - **§11.6 er besvaret** (se log "§11.6"). Poll-intervallet i FR-403 er fastlagt (se log
-     "FR-403").
-   - **§9.23 er færdig** (2026-11-30, se log "§9.23, D333 tjekket"). FR-707 definerer nu
-     "accepteret kommando".
-   - **PRD'en har ingen åbne spørgsmål.** §2, §11.2, §11.3 og §11.4 er afgjort (se log "§2 og
-     §11"). Tilbage er kun bænkarbejdet (BNK-01–19) og forslagene til D333.
-   - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
-     `D:/mplab/D333_Git`, og `D:/MPLAB/d333` findes ikke dér. Brug den sti, der findes.
+1. **PRD 2.0 er version 1.0 (#1):** Alle områder og §1–§11 er gennemgået, og der er ingen åbne
+   spørgsmål (se log "PRD 1.0"). Branch `docs/prd-2.0` merges til main via PR med merge-commit.
+   Michael merger.
+2. **Efter merge:** Del PRD'en i issues med `/to-issues` (tracer-bullet-skiver, D333's
+   rækkefølge som skabelon).
+3. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+   UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
+4. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+   (AI-bitten på DAC-modulets expander).
+5. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
-   Arbejdsgang:
-   - Hver legacy-adfærd mærkes `kode læst fil:linje`.
-   - Det, der ligner en fejl, placerer Michael i §9 (rettes) eller §10 (bevares), én ad gangen.
-   - Brug kommentaren på #1 (BTL 1.0's bindinger og kravene fra de fælles erfaringer) og #3
-     (kendte fejl i 1.0).
-   **Genbrug af D333 (PRD §1):** Findes der en testet løsning i D333
-   (`D:/MPLAB/d333/SW_U3_REBUILD`, samme MCU), så genbruges den. Find derfor D333's løsning
-   for hvert område, og gennemgå 1.0 for Helios-specifikke forskelle. Ved konflikt gælder
-   D333's kode og Helios 1.0's parametre, som brugeren kan mærke.
-2. **Forstudie for BTL 2.0 (#2):** Det er et separat spor, som ikke blokerer appen.
+Noter:
+- **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
+  `D:/mplab/D333_Git`, ellers i `D:/MPLAB/d333`. Rør aldrig checkout'et, men læs med
+  `git -C <sti> show origin/main:<fil>`. PRD'en er læst mod `origin/main` @ `fe1787d`.
+- **Genbrug af D333 (PRD §1):** Findes der en testet løsning i D333 (`SW_U3_REBUILD`, samme MCU),
+  så genbruges den. Ved konflikt gælder D333's kode og Helios 1.0's parametre, som brugeren kan
+  mærke.
 
 ## Log
+
+### 2026-11-30 (PRD 1.0)
+
+- PRD'en er krydstjekket med et script (alle FR-, NFR-, TIM-, TST- og BNK-ID'er og alle
+  §-henvisninger): Ingen §-henvisning peger forkert, og §9.1–9.63 er uden huller.
+- Rettet (`949133b`): Version 1.0 i hovedet, [D333]-referencen med hash i stedet for en
+  maskinsti, §11.6 og §11.7 markeret afgjort, `[D333]` foran FR-515, og TST/BNK i nummerlisten.
 
 ### 2026-11-30 (§2 og §11)
 

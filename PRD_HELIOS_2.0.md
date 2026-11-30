@@ -83,10 +83,10 @@ bekræftet det.
 | UART1 | 115200 8N1 (`U1BRG` = 162 med BRGH af 75 MHz, `plib_uart1.c:94-100`). Testinterface og debug (§4.12) |
 | USB | USBHS host, MSD (§4.14). VBUS er altid tændt og går gennem en MICROSMD050F (Michael 2026-11-27) |
 | `USB_VBUS_ANA` RE4 | Den halve VBUS-spænding efter PTC'en (FR-1304). I 1.0 er pinnen **digital** (`ANSELECLR = 0x112U`, `plib_gpio.c:91`), og projektet har ingen ADC. 2.0 SKAL tilføje ADCHS i MCC og sætte RE4 analog |
-| `IO_EXP_INT` RC2 | Aktiv lav, intern pull-up. Polles i `APP_STATE_IDLE` og udløser `checkStatus()` (`app.c:273`, §4.6). Hvilken expander, der driver den, er ikke tjekket i diagrammet |
+| `IO_EXP_INT` RC2 | Aktiv lav, intern pull-up. Polles i `APP_STATE_IDLE` og udløser `checkStatus()` (`app.c:273`, §4.6). Drives af U26's INT-udgang (Michael 2026-11-30). U26's interruptmaske slår kun P1_2 til (`INTMASK1` = 0xFB, `MB_IOexp_U26_Control.c:163`), så linjen går kun lav på DAC-modulets interrupt (`!DAC_MUTE/LOCK/MQA_INT`). Ændringer i modul-detektionen (P1_0, P1_1) giver ingen INT |
 | `ACTIVATE_BOOTLOADER` RA5 | Papirclips-knap, aktiv lav, intern pull-up (`CNPUASET = 0x20U`, `plib_gpio.c:70`). CN-interrupt (§4.13) |
 | Interrupts | INT0 (on/off, se nedenfor), CN på port A (RA5), C, H (RH3 IR) og J (RJ15 knap), CORE_TIMER, TMR2, I2C1–3, USB, USB_DMA og GLCD. Alle har prioritet 1, subprioritet 0 (`plib_evic.c:60-75`). Callbacks registreres i `On_Off_Control.c:559-583` |
-| Ubrugte pins i 1.0 | `SN_CHANGE` RB5 (kun en udkommenteret linje, `On_Off_Control.c:548`), `WAKE_UP` RH14 og `BSP_MAXTOUCH_CHG` RE1 er konfigureret i MCC, men bruges ikke af appen. Deres funktion er ikke tjekket i diagrammet |
+| Ubrugte pins i 1.0 | `SN_CHANGE` RB5 (kun en udkommenteret linje, `On_Off_Control.c:548`), `WAKE_UP` RH14 og `BSP_MAXTOUCH_CHG` RE1 er konfigureret i MCC, men bruges ikke af appen. Ifølge Michael (2026-11-30) udgår `SN_CHANGE` og bruges ikke i 2.0. `WAKE_UP` sidder på samme net som INT0, dvs. AND-gatens udgang, så 2.0 kan læse vækkesignalets niveau på pinnen, fx for at se, om 12V-linket holder linjen lav. `BSP_MAXTOUCH_CHG` er ikke forbundet |
 | Forsyning i standby | MCU'en er forsynet i standby og ligger i deep sleep eller IDLE (§4.1). Forskel fra [D333], hvor U3 mister forsyningen. |
 | INT0 | Udgang af en AND-gate med indgange fra on/off-knap, IR og 12V-link (bekræftet af Michael 2026-11-27). Vækker fra deep sleep på faldende flanke (`INT0EP` = 0, `plib_evic.c:57`). Når 12V-linket er aktivt, holdes udgangen lav, og der kommer ingen flanke (`On_Off_Control.c:1153`). Indgangenes polaritet er udledt af koden og ikke tjekket i diagrammet. |
 | GPIO ind (power) | `ON_OFF_BUTTON` RJ15 (CN, høj = trykket), `LINK_12V` RB4 (aktiv lav), `IR_RC5` RH3 (CN; kommentaren i `On_Off_Control.c:1162` siger fejlagtigt RH11), `AC_RESULT` RE8 (1 = `VoltageLow`, 0 = `VoltageHigh`), `AC_RESET` RC4 (høj = venstre forsyning til stede), `ACTIVATE_BOOTLOADER` (CN) (`plib_gpio.h`, `ac_check.h:39-49`) |
@@ -2646,10 +2646,20 @@ adfærd, er markeret **(adfærd)**.
 ## 11. Åbne spørgsmål
 
 1. ~~**Mappenavn** for 2.0 ved siden af `App/` (#1).~~ **Afgjort 2026-11-27:** `App2/` (§1).
-2. **Bit-identitet:** Er `v1.0` bit-identisk med det image, der er i marken? (#1) Det samme gælder
-   BTL 1.0, hvis hex fryses til den samlede hex (§9.61).
+2. ~~**Bit-identitet:** Er `v1.0` bit-identisk med det image, der er i marken? (#1) Det samme gælder
+   BTL 1.0, hvis hex fryses til den samlede hex (§9.61).~~ **Afgjort 2026-11-30:** Ja. Lokale byg
+   med XC32 4.60 (2026-11-26) er byte for byte identiske med release-filerne i
+   `FW58403_Ver_1.0_Release 25032026`: `FW58403_Ver_1.0.bin` (1 424 124 byte) og
+   `SW58403_BL_Ver.1.0.hex` (236 613 byte). Den eneste kildeændring siden `v1.0` er sletningen af
+   backupfiler, der ikke indgår i bygget (`222bcaf`). BTL 1.0's hex kan derfor fryses fra
+   release-filen (§9.61).
 3. **Kendte fejl og klager fra marken** er ikke samlet (#1). De er gode testcases.
-4. **dB pr. relæ-trin på Helios** (område 3). Level match vises som "+N dB" pr. trin, og
+4. ~~**dB pr. relæ-trin på Helios** (område 3).~~ **Afgjort 2026-11-30 (Michael):** 1 dB pr.
+   trin, så `curLvl` 0–84 dækker 84 dB, og digital gain (+6 trin) er 6 dB som i [D333]. Mappingen
+   fra bit til relæ står stadig ikke dokumenteret. Tabellerne (`VolumeByte1–3`,
+   `ui_globals.c:134`) viser to fine relæer i byte 1 (bit 0 og 1, vægt 1 og 2 trin) og grove relæer i
+   byte 2 og 3, der skifter i enheder af 4 trin. Oprindelig formulering:
+   Level match vises som "+N dB" pr. trin, og
    digital gain lægger 6 trin til. Det tyder på 1 dB pr. trin ([D333]: 2 dB), men det står
    ikke i koden. Tabellernes mapping fra bit til relæ og dB er heller ikke dokumenteret
    ([D333] har samme åbne punkt).

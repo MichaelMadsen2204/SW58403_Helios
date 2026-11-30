@@ -6,7 +6,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 - FW 1.0 er ude i marken. Den importerede 1.0-kode er tagget `v1.0` (`271ed26`), som er
   det faste sammenligningspunkt for 2.0.
-  Det er ikke tjekket, om den er bit-identisk med det image, der er i marken.
+  Den er bit-identisk med release-filerne i marken, både app og BTL (bekræftet 2026-11-30, PRD §11.2).
 - App og BTL bygger rent fra en frisk klon (bekræftet 2026-11-26), også efter oprydningen af
   backupfiler i `App/src`, og efter at `nbproject/Makefile-*.mk` er taget ud af git.
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
@@ -44,8 +44,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      "FR-403").
    - **§9.23 er færdig** (2026-11-30, se log "§9.23, D333 tjekket"). FR-707 definerer nu
      "accepteret kommando".
-   - **Tilbage i PRD'en:** spørgsmålene til diagrammet i §2 (se ovenfor) og §11.2–11.4
-     (bit-identitet, fejl fra marken, dB pr. relæ-trin). Alle kræver Michael.
+   - **Tilbage i PRD'en:** kun §11.3 (fejl fra marken), som kræver Michael. §2's
+     diagramspørgsmål, §11.2 og §11.4 er afgjort (se log "§2 og §11").
    - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
      `D:/mplab/D333_Git`, og `D:/MPLAB/d333` findes ikke dér. Brug den sti, der findes.
 
@@ -61,6 +61,15 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 2. **Forstudie for BTL 2.0 (#2):** Det er et separat spor, som ikke blokerer appen.
 
 ## Log
+
+### 2026-11-30 (§2 og §11)
+
+- **§2:** `IO_EXP_INT` drives af U26's INT, som kun er slået til for P1_2 (DAC-interruptet).
+  `SN_CHANGE` RB5 udgår, `WAKE_UP` RH14 er samme net som INT0, og `BSP_MAXTOUCH_CHG` RE1 er ikke
+  forbundet.
+- **§11.2:** App-`.bin` og BTL-`.hex` fra release-mappen er byte for byte identiske med lokale byg.
+- **§11.4:** 1 dB pr. relæ-trin. Bit-til-relæ-mappingen er stadig ikke dokumenteret.
+- Release-mappen `FW58403_Ver_1.0_Release 25032026/` ligger untracked i repoets rod.
 
 ### 2026-11-30 (§9.23, D333 tjekket)
 

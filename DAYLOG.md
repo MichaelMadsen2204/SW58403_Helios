@@ -9,23 +9,47 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   Den er bit-identisk med release-filerne i marken, både app og BTL (bekræftet 2026-11-30, PRD §11.2).
 - App og BTL bygger rent fra en frisk klon (bekræftet 2026-11-26), også efter oprydningen af
   backupfiler i `App/src`, og efter at `nbproject/Makefile-*.mk` er taget ud af git.
-- PRD 2.0 er version 1.0 (2026-11-30).
+- PRD 2.0 er version 1.0 og merget til main (PR #4). Den er delt i 22 issues (#5–#26),
+  mærket `AFK` (host) eller `HITL`.
+- **2.0 er på feature-branches, ikke på main.** Intet er merget. Alt er kun bevist på host
+  (CI på ubuntu). De nye `.exe` kan ikke køre lokalt i Claude Codes sandbox.
+  | Branch | Issue | Indhold | Tests |
+  |---|---|---|---|
+  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | Base for resten |
+  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet | **Ikke target-bygget** |
+  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
+  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
+  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
+  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D) | 45 |
+  | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
+- Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
 
-1. **PRD 2.0 er version 1.0 (#1):** Alle områder og §1–§11 er gennemgået, og der er ingen åbne
-   spørgsmål (se log "PRD 1.0"). Branch `docs/prd-2.0` merges til main via PR med merge-commit.
-   Michael merger.
-2. **Efter merge:** Del PRD'en i issues med `/to-issues` (tracer-bullet-skiver, D333's
-   rækkefølge som skabelon).
-3. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+1. **Byg skelettet (#5):** Byg `App2/SW58403.X` med XC32 4.60 i MPLAB X v6.25 på
+   `feat/app2-skeleton`. Opdatér derefter toolchain-linjen i `CLAUDE.md` med App2's
+   MCC-version.
+2. **Beslutninger fra reviewet**, før review-fundene rettes:
+   - CONVENTIONS §1: `svc_settings` skriver ind i cfg-laget. Skal §1 have en undtagelse, eller skal indlæsningen flyttes?
+   - Volumengrænser: Én kilde for dem, og hvordan skal max klemmes (FR-303 mod §9.41)?
+   - 0x0D: Har en firmware fra før 1.0 eller fra produktionen skrevet spændingen dér?
+   - IR-kilde: Skal 1 betyde front eller bag? Det skal være ens i EEPROM og UART.
+   - Tekster i UART-svarene, der ikke står i PRD'en: `$E`-teksterne og "uart eeprom error". Skal de i PRD §9 eller fjernes?
+   - Den manglende "uart read error"-melding: Skal den i PRD §9?
+   - Issue for `cfg_product`, som skal holde produktparametrene, der i dag er hardkodet i #8 og #11.
+3. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først. Kan køres AFK.
+4. **Flet-rækkefølge:** host-infra → skeleton → power → ir → volume → persist → uart. Alle
+   branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`, så
+   hver fletning efter den første giver en triviel konflikt.
+5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
-4. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+   UART-RX-overløb ved rammer i træk (§9.49) skal måles.
+6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-5. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -36,6 +60,33 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-11-30 (AFK-kørsel K1–K8)
+
+- **Metode:** Hver klump er kørt af en subagent med frisk kontekst, og sessionen har kun
+  styret. Det holder hovedkonteksten lille. Klumperne kørte én ad gangen. K7 kørte i sit eget
+  worktree, fordi Michael samtidig arbejdede i MCC i hovedmappen.
+- **K1:** 22 issues (#5–#26) med labels `AFK` og `HITL`.
+- **K2–K7:** Én branch pr. issue ud fra `feat/app2-host-infra`. Rød-fasen er bevist i CI på
+  asserts, undtagen i #8, hvor den kun var link-fejl. Hver branch er squashet til én commit med
+  test og implementering (CONVENTIONS §11), undtagen #7. Uafklarede punkter står i
+  TODO'er i koden.
+- **Skelet (#5):** Michael genererede `App2/SW58403.X` med MCC. Det er committet som `acb04cf`.
+  Under arbejdet stemplede MCC 1.0's tilstand i `App/` med core 5.9.0. Det er rullet tilbage
+  (`git restore`), så 1.0 er fortsat pinnet til 5.8.4.
+- **Review (K8, firmware-review):**
+  - Tre KRITISK: produktparametre i App-laget (#8 og #11) og svc_settings, der skriver til cfg (#10).
+  - Vigtigste ADVARSLER:
+    - CI-rød-beviset og `--no-tests=error` (#6).
+    - Huller i lagvagten (#6).
+    - Fire mutationer overlever i IR (#8).
+    - ZERO rydder I²C-fejl-latchen (#9).
+    - Rollback-huller (#10).
+    - RX-overløb (#11).
+  - Detaljerne står i kommentarer på #6–#11.
+- **Hullet i CONVENTIONS:** Den siger ikke, hvem der ejer en mapping mellem to modulers tilstandsrum. Et eksempel er svc_power's RUNNING fra ON7 mod IR's POWER_ON fra ON8 (§9.22).
+- Lokal hjælpe-branch `worktree-agent-a2000b427cd3558c2` kan slettes. Hook'en blokerer `branch -D`
+  fra Claude.
 
 ### 2026-11-30 (PRD 1.0)
 

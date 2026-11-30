@@ -90,6 +90,13 @@ add_unity_test(test_svc_volume tests/test_svc_volume.c ${SRC_DIR}/svc/svc_volume
 add_unity_test(test_app_volrepeat tests/test_app_volrepeat.c ${SRC_DIR}/app/app_volrepeat.c
                ${MOCK_DIR}/mock_drv_time.c)
 
+# Persistens og Auto Standby (#10, TST-06): EEPROM bag drv_eeprom-seamen, mocket i RAM.
+add_unity_test(test_svc_settings tests/test_svc_settings.c ${SRC_DIR}/svc/svc_settings.c
+               ${SRC_DIR}/cfg/cfg_settings.c ${MOCK_DIR}/mock_drv_eeprom.c)
+add_unity_test(test_app_standby tests/test_app_standby.c ${SRC_DIR}/app/app_standby.c
+               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${MOCK_DIR}/mock_drv_eeprom.c ${MOCK_DIR}/mock_drv_time.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

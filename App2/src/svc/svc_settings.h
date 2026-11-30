@@ -1,0 +1,55 @@
+/*
+ * svc_settings.h — Service Layer: persistens af brugerindstillingerne i EEPROM (PRD §4.11).
+ *
+ * Orkestrerer load og save mellem RAM-modellen (cfg_settings) og 24LC04B'en (drv_eeprom):
+ * pack og unpack af Helios 1.0's layout (FR-1000), defaults ved tom EEPROM (FR-1010), validering
+ * af hver byte (§9.41), update-semantik (FR-1001), persist-guard (FR-1002) og fabriksreset med
+ * rollback (FR-1011, §9.42). Mekanismen er [D333] svc_settings @ fe1787d; layout og værdier er
+ * Helios'. Host-testet mod mock_drv_eeprom (TST-06).
+ *
+ * Auto Standby ligger på 0x0D i Page0 (FR-1000) og gemmes derfor med SvcSettings_SavePage0. Både
+ * 0 (1.0's defaults) og 0xFF (aldrig skrevet) læses som fra.
+ *
+ * Boot-tæller (§9.40, #16) og spændingssetting (FR-111, #13) er ikke en del af modulet endnu.
+ * Adresserne står i drv_eeprom.h.
+ *
+ * Alle funktioner er main-loop only og blokerer højst så længe som de underliggende
+ * drv_eeprom-kald (NFR-011/012).
+ */
+#pragma once
+
+#include <stdint.h>
+
+typedef enum
+{
+    SVCSETTINGS_OK = 0,
+    SVCSETTINGS_ERR_EEPROM,      /* underliggende drv_eeprom-fejl */
+    SVCSETTINGS_ERR_NOT_LOADED,  /* persist-guard: skrivning før vellykket load (FR-1002) */
+    SVCSETTINGS_ERR_PARAM,
+} SvcSettings_Status_t;
+
+/* Init: aktivér EEPROM-driveren. Sætter ikke loaded; det gør Load. */
+SvcSettings_Status_t SvcSettings_Init(void);
+
+/* Læs Page0, level match og navne ind i cfg_settings, og sæt loaded ved succes.
+ * curInp over 11 (en tom EEPROM giver 0xFF) skriver og indlæser defaults (FR-1010) med pickup MM
+ * (§9.37). Ugyldige bytes erstattes af deres default i RAM (§9.41); EEPROM rettes først ved næste
+ * gemning. Ved læsefejl er cfg-RAM og loaded urørt. */
+SvcSettings_Status_t SvcSettings_Load(void);
+
+/* Gem Page0 (0x00–0x0F, inkl. Auto Standby på 0x0D) fra cfg_settings med update-semantik.
+ * De reserverede bytes 0x08 (§9.17), 0x0E og 0x0F skrives tilbage med den værdi, der blev læst. */
+SvcSettings_Status_t SvcSettings_SavePage0(void);
+
+/* Gem level match for input 1–6 (0x10–0x15) med update-semantik. 0x16–0x1F røres ikke. */
+SvcSettings_Status_t SvcSettings_SaveLevelMatch(void);
+
+/* Gem ét inputnavn (idx 0–10 = input 1–11) med update-semantik. */
+SvcSettings_Status_t SvcSettings_SaveInputName(uint8_t idx);
+
+/* Fabriksreset (FR-1011, §9.42): skriv fabriksdefaults (Page0 med Auto Standby fra, level match og
+ * alle navne) og indlæs dem FØRST derefter i cfg_settings. Pickup bevares (§10.4). Kræver loaded
+ * (FR-1002). Fejler en skrivning, returneres fejlen, cfg-RAM er urørt, og det, der nåede at blive
+ * skrevet, rulles best-effort tilbage fra cfg-RAM ([D333] #232, #403). Restrisiko ved dobbeltfejl
+ * eller strømtab midt i sekvensen: en del af EEPROM'en kan stå på fabriksværdier. */
+SvcSettings_Status_t SvcSettings_FactoryReset(void);

@@ -1,0 +1,47 @@
+/*
+ * app_ir.h — Application Layer: IR-frames → accepterede kommandoer (PRD §4.9, FR-702, FR-703,
+ * FR-707; TST-08).
+ *
+ * Mekanismen er D333's app_ir (SW_U3_REBUILD @ fe1787d, bænkbevist i D333 #56, #280 del B):
+ * nyt tryk = togglebitten skifter; hold accepteres kun for volumen op/ned, med én forsinkelse på
+ * 200 ms fra sidste accept og derefter hver frame (TIM-66, §9.25), aldrig blokerende.
+ * Helios-forskelle:
+ *   - Kommandoer 64–127 (RC5X) behandles (123/124, FR-706).
+ *   - Undtagelse fra toggle-kravet: i standby accepteres 12 og 123 og i ON 124 uanset toggle
+ *     (FR-702, som Helios 1.0).
+ *   - Gating og handlingen afgøres af app_ircmd ud fra et øjebliksbillede, ikke af
+ *     registrerede handlere.
+ *   - Wake-guard (FR-707): har en frame kun tændt et slukket display, sluges frames med samme
+ *     toggle, indtil der kommer et nyt tryk.
+ *
+ * Kalderen henter frames fra drv_ir_rc5 (target-wiring i #18) og udfører handlingen. Alle
+ * funktioner er main-loop only.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "app_ircmd.h"
+
+/* Hold på volumen: første gentagelse tidligst så længe efter sidste accept (TIM-66, §9.25). */
+#define APPIR_REPEAT_DELAY_MS   200u
+
+/* Nulstil toggle-, hold- og accept-tilstanden. */
+void AppIr_Init(void);
+
+/*
+ * Behandl én afkodet frame (kommando 0–127 og togglebit) i tilstanden ctx.
+ * Rækkefølge: gating (FR-703, en blokeret frame rører ingen tilstand) → toggle/hold (FR-702)
+ * og wake-guard → handling (app_ircmd). Returnerer handlingen; APPIRCMD_ACT_NONE når framen er
+ * blokeret, slugt eller intet skal ske.
+ */
+AppIrcmd_Action_t AppIr_HandleFrame(uint8_t cmd, bool toggle, const AppIrcmd_Context_t* ctx);
+
+/*
+ * Tidsstempel (DrvTime_NowMs) for seneste accepterede frame: aktivitet for T_DIM, T_ACTIONVIEW
+ * og Auto Standby (FR-707). Opdateres ved enhver frame accepteret på toggle, også når handlingen
+ * er NONE eller kun tænder displayet. Ikke ved blokerede eller slugte frames. 0 = ingen accept
+ * siden Init.
+ */
+uint32_t AppIr_GetLastAcceptMs(void);

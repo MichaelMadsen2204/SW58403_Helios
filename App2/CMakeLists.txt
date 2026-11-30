@@ -72,6 +72,14 @@ add_unity_test(test_cfg_product tests/test_cfg_product.c)
 # TST-10: power-tilstandsmaskinen (#7).
 add_unity_test(test_svc_power tests/test_svc_power.c ${SRC_DIR}/svc/svc_power.c
                ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
+# IR (TST-08, #8): dekoderens kerne, kommando → handling, toggle/hold og wake-guard.
+add_unity_test(test_drv_ir_rc5 tests/test_drv_ir_rc5.c ${SRC_DIR}/drv/drv_ir_rc5.c)
+add_unity_test(test_app_ircmd tests/test_app_ircmd.c ${SRC_DIR}/app/app_ircmd.c)
+add_unity_test(test_app_ir tests/test_app_ir.c ${SRC_DIR}/app/app_ir.c ${SRC_DIR}/app/app_ircmd.c
+               ${MOCK_DIR}/mock_drv_time.c)
+
+# Generisk tick-debouncer (#8; genbruges af TST-57).
+add_unity_test(test_svc_debounce tests/test_svc_debounce.c ${SRC_DIR}/svc/svc_debounce.c)
 
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c

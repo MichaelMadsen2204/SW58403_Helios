@@ -1,0 +1,122 @@
+/*
+ * app_ir.c — IR-frames → accepterede kommandoer (se app_ir.h).
+ *
+ * Toggle- og hold-reglerne er D333's app_ir (Accept/AppIr_Tick) 1:1: nyt tryk accepteres altid;
+ * hold kun for volumen, i to faser — én forsinkelse målt fra sidste accept, derefter hver frame,
+ * indtil togglebitten skifter (legacy volCmdDelayed, nu ikke-blokerende, §9.25). Togglebit og
+ * kommando huskes for enhver frame, der passerer gating, også en afvist (som D333).
+ *
+ * Helios-tilføjelser: power-undtagelserne fra toggle-kravet (FR-702) og wake-guarden (FR-707,
+ * legacy IR_control.c:734-788).
+ */
+#include "app_ir.h"
+#include "drv/drv_time.h"
+
+#include <stddef.h>
+
+static bool     s_haveLast;      /* mindst én frame har passeret gating siden Init */
+static bool     s_lastToggle;
+static uint8_t  s_lastCmd;
+static uint32_t s_lastAcceptMs;  /* 0 = ingen accept siden Init */
+static bool     s_repeatRunning; /* volumen-hold: forsinkelsen er passeret, hver frame tæller */
+/* Wake-guard (FR-707): sat, når en frame kun har tændt et slukket display. Ryddes af Init og af
+   et nyt tryk. Mens den er sat, sluges frames med samme toggle (også volumen-hold). */
+static bool     s_wakeGuard;
+
+void AppIr_Init(void)
+{
+    s_haveLast      = false;
+    s_lastToggle    = false;
+    s_lastCmd       = 0u;
+    s_lastAcceptMs  = 0u;
+    s_repeatRunning = false;
+    s_wakeGuard     = false;
+}
+
+uint32_t AppIr_GetLastAcceptMs(void)
+{
+    return s_lastAcceptMs;
+}
+
+static bool IsVolume(uint8_t cmd)
+{
+    return (cmd == APPIRCMD_CMD_VOL_UP) || (cmd == APPIRCMD_CMD_VOL_DOWN);
+}
+
+/* FR-702, Helios-undtagelse (som 1.0): i standby 12 og 123, i ON 124 uanset toggle. 124 gælder
+ * også fra ON4 under opstarten, hvor den er tilladt (§9.22). */
+static bool IgnoresToggle(uint8_t cmd, AppIrcmd_Power_t power)
+{
+    if (power == APPIRCMD_POWER_STANDBY)
+    {
+        return (cmd == APPIRCMD_CMD_ON_OFF) || (cmd == APPIRCMD_CMD_POWER_ON);
+    }
+    if ((power == APPIRCMD_POWER_ON) || (power == APPIRCMD_POWER_STARTING_LATE))
+    {
+        return cmd == APPIRCMD_CMD_POWER_OFF;
+    }
+    return false;
+}
+
+AppIrcmd_Action_t AppIr_HandleFrame(uint8_t cmd, bool toggle, const AppIrcmd_Context_t* ctx)
+{
+    AppIrcmd_Action_t none = { APPIRCMD_ACT_NONE, 0u, false, false };
+
+    /* FR-703: en blokeret frame kasseres uden sideeffekter (§9.21) og rører ikke togglen. */
+    if ((ctx == NULL) || !AppIrcmd_IsAllowed(cmd, ctx))
+    {
+        return none;
+    }
+
+    uint32_t now         = DrvTime_NowMs();
+    bool     newPress    = (!s_haveLast) || (toggle != s_lastToggle);
+    bool     sameVolHold = (!newPress) && (cmd == s_lastCmd) && IsVolume(cmd);
+    bool     accepted;
+
+    if (newPress)
+    {
+        accepted        = true;
+        s_repeatRunning = false;   /* nyt hold → forsinkelsen gælder igen */
+        s_wakeGuard     = false;
+    }
+    else if (IgnoresToggle(cmd, ctx->power))
+    {
+        accepted = true;
+    }
+    else if (s_wakeGuard)
+    {
+        accepted = false;          /* FR-707: samme tryk, som kun tændte displayet */
+    }
+    else if (sameVolHold)
+    {
+        /* Wrap-sikker; målt fra sidste accept, så tætte frames ikke skubber vinduet. */
+        accepted = s_repeatRunning ||
+                   ((uint32_t)(now - s_lastAcceptMs) >= APPIR_REPEAT_DELAY_MS);
+    }
+    else
+    {
+        accepted = false;
+    }
+
+    s_haveLast   = true;
+    s_lastToggle = toggle;
+    s_lastCmd    = cmd;
+
+    if (!accepted)
+    {
+        return none;
+    }
+
+    if (sameVolHold)
+    {
+        s_repeatRunning = true;   /* første accepterede gentagelse → herefter hver frame */
+    }
+    s_lastAcceptMs = now;
+
+    AppIrcmd_Action_t action = AppIrcmd_Map(cmd, ctx);
+    if (action.kind == APPIRCMD_ACT_WAKE_DISPLAY)
+    {
+        s_wakeGuard = true;
+    }
+    return action;
+}

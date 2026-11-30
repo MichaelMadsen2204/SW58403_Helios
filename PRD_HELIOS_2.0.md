@@ -1127,6 +1127,12 @@ Numrene følger [D333] FR-700–705. FR-706 og FR-707 er Helios-specifikke.
       nyt tryk kommer.
   - **Dæmpet display:** Displayet tændes, og kommandoen udføres.
   - **Efter en accepteret kommando** genstartes T_DIM og på action-skærmen T_ACTIONVIEW.
+    "Accepteret" betyder en gyldig frame, som [D333] `app_ir` har accepteret på toggle,
+    uanset om handleren udfører, afviser eller intet ændrer (beslutning 2026-11-30, §9.23).
+    [D333] har ingen kode til dette, for IR tæller ikke som aktivitet dér
+    (`GuiActionTimeout_NoteActivity` og `AppDisplay_NoteActivity` kaldes kun fra touch i
+    `gui_action_screen.c`, `fe1787d`). Kilden kan være `AppIr_GetLastAcceptMs()`, som
+    `app_standby` allerede bruger.
   - **Auto Standby:** Nedtællingen nulstilles af enhver gyldig frame, også én, der kun tænder et
     slukket display, som [D333] FR-107. Frames, der sluges, fordi de har samme toggle, nulstiller
     ikke (beslutning 2026-11-27).
@@ -2014,8 +2020,11 @@ adfærd, er markeret **(adfærd)**.
         gælder kode 6 uden phono-modul og valg af det aktuelle input (`IR_control.c:146-150`).
         Flaget kører `setInput()` (`screen_Action.c:1357`, `Screen_SimpleView.c:55`), men den
         returnerer straks ved `curInp == oldInp` (`MB_IOexp_U26_Control.c:458`). `oldInp`
-        sættes ved tænding (`On_Off_Control.c:1091`). Lyden røres ikke. Kun GUI'en opdateres
-        (inputpanelet og remote view via `keyAccept`).
+        sættes ved tænding (`On_Off_Control.c:1091`). Lyden røres ikke. GUI'en skriver det
+        samme navn og panel igen (`Screen_SimpleView.c:46-56`, `screen_Action.c:1350-1357`).
+        Der vises intet overlay. `keyAccept` genstarter T_DIM og T_ACTIONVIEW (FR-707,
+        `IR_control.c:513-541`). En kode over maxInp sætter hverken flaget eller `keyAccept`
+        (`:146-158`).
       - **Touch:** Knappen for det valgte input er disabled (`screen_Action.c:616`), og
         `setInput()` ville alligevel returnere straks.
       - **UART:** `$2` kører altid `muteOn()`, relæ, 50 ms og `muteOff()`
@@ -2026,10 +2035,13 @@ adfærd, er markeret **(adfærd)**.
       (`AppCommands_IsDirectInputAllowed`). Ved et genvalg sker der intet, for
       `AppAudioCtrl_SetInput` returnerer ved `from == inp`, og
       `SvcInput_NeedsAnalogMuteSequence` er `false` (`svc_input.c:27`, tjekket mod
-      `origin/main` 2026-11-30).
-    - **Synlig adfærd:** For IR og touch ingen ændring i lyden. Et IR-valg af et input, der ikke
-      findes, viser ikke længere remote view. Via UART forsvinder 1.0's mute-puls på 50 ms ved
-      genvalg og ugyldig værdi.
+      `origin/main` 2026-11-30). [D333] sætter heller ikke `s_dirty` ved et genvalg, så GUI'en
+      røres ikke (`app_audio_ctrl.c:307-310`, `fe1787d`, tjekket 2026-11-30). For IR genstarter
+      enhver gyldig frame T_DIM og T_ACTIONVIEW, også når handleren afviser eller intet ændrer
+      (FR-707, beslutning 2026-11-30).
+    - **Synlig adfærd:** For IR og touch ingen ændring i lyden og intet nyt på skærmen. En
+      IR-kode over maxInp genstarter nu T_DIM og T_ACTIONVIEW, hvad den ikke gjorde i 1.0. Via
+      UART forsvinder 1.0's mute-puls på 50 ms ved genvalg og ugyldig værdi.
     - **Test:** på host for alle tre kilder.
 24. **(adfærd) Et tryk på et IR-overlay genstarter 3 s-timeren** (beslutning 2026-11-27).
     - **Legacy:** På Filter-, DSD-LP- og Gain-overlayet ændrer et tryk værdien, men timeren

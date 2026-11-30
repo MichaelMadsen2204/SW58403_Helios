@@ -42,8 +42,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      UART-hændelseslinjen for IR fastlægges i område 8.
    - **§11.6 er besvaret** (se log "§11.6"). Poll-intervallet i FR-403 er fastlagt (se log
      "FR-403").
-   - **§9.23 er afgjort** (2026-11-30). Det er ikke tjekket, om [D333] viser remote view ved et
-     gyldigt IR-genvalg. Slå det op, før §9.23's "Synlig adfærd" betragtes som færdig.
+   - **§9.23 er færdig** (2026-11-30, se log "§9.23, D333 tjekket"). FR-707 definerer nu
+     "accepteret kommando".
    - **Tilbage i PRD'en:** spørgsmålene til diagrammet i §2 (se ovenfor) og §11.2–11.4
      (bit-identitet, fejl fra marken, dB pr. relæ-trin). Alle kræver Michael.
    - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -61,6 +61,17 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 2. **Forstudie for BTL 2.0 (#2):** Det er et separat spor, som ikke blokerer appen.
 
 ## Log
+
+### 2026-11-30 (§9.23, D333 tjekket)
+
+- **Fund:** 1.0 viser intet remote view ved et IR-inputvalg. `keyAccept` genstarter T_DIM og
+  T_ACTIONVIEW (`IR_control.c:513-541`), og `irInputChangeFlg` skriver kun det samme navn igen.
+  §9.23's tekst om remote view var forkert og er fjernet.
+- I [D333] gør et gyldigt IR-genvalg intet: `AppAudioCtrl_SetInput` returnerer ved `from == inp`
+  uden `s_dirty` (`fe1787d`). IR tæller ikke som aktivitet i D333, så FR-707's genstart af
+  timerne skal bygges til Helios, fx på `AppIr_GetLastAcceptMs()`.
+- **Beslutning:** Enhver gyldig frame genstarter T_DIM og T_ACTIONVIEW, uanset handlerens
+  udfald. Det står i FR-707 og §9.23.
 
 ### 2026-11-30 (FR-403)
 

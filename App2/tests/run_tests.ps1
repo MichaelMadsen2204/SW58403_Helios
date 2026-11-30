@@ -37,9 +37,10 @@ $ErrorActionPreference = 'Stop'
 $App2Dir  = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $BuildDir = Join-Path $PSScriptRoot ($ProveRed ? 'build/red' : 'build/default')
 
+# Strenge, ikke Join-Path: Join-Path fejler på Linux (CI), hvor drevet C: ikke findes.
 $CubeIdePlugins = 'C:\ST\STM32CubeIDE_2.0.0\STM32CubeIDE\plugins'
-$FallbackCmake  = Join-Path $CubeIdePlugins 'com.st.stm32cube.ide.mcu.externaltools.cmake.win32_1.1.101.202603101401\tools\bin\cmake.exe'
-$FallbackNinja  = Join-Path $CubeIdePlugins 'com.st.stm32cube.ide.mcu.externaltools.ninja.win32_1.1.100.202601091506\tools\bin\ninja.exe'
+$FallbackCmake  = "$CubeIdePlugins\com.st.stm32cube.ide.mcu.externaltools.cmake.win32_1.1.101.202603101401\tools\bin\cmake.exe"
+$FallbackNinja  = "$CubeIdePlugins\com.st.stm32cube.ide.mcu.externaltools.ninja.win32_1.1.100.202601091506\tools\bin\ninja.exe"
 
 function Find-Tool {
     param([string]$Name, [string]$Fallback)

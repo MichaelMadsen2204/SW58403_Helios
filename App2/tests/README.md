@@ -60,6 +60,11 @@ afhænger derfor ikke af MCC.
 | `test_app_core` | AC-checket med seeding på 0x86, korrupt setting som HIGH, læsefejl som DEGRADED og begge fejlskærme, blink og gentjek, bootloader-pinnens debounce i alle vågne tilstande | TST-53, TST-57, FR-108, FR-1100, §9.5, §9.59 |
 | `test_app_link12v` | 12V-linket: debounce, ønske om tænding, faldende flanke slukker, blokering efter manuel sluk | TST-52, FR-121, FR-106c, FR-107 |
 | `test_app_boot` | Boot-beslutningen efter reset og IDLE: link ved boot, vækkekilde, årsager og noise-guarden på 500 ms | TST-51, FR-120, §9.6 |
+| `test_drv_uart_test` | UART1-testinterfacets RX-poll og TX mod `mock_drv_uart1` | §9.46, §9.49 |
+| `test_drv_dbglog` | Fritekst-kontakten og tal-formattererne mod `mock_drv_uart1` | §9.44 |
+| `test_app_uartfmt` | Linjeformaterne (kvitteringer, `#0:..;`, `[BOOT]`, 1.0's tekster) | FR-1200–1202, §10.5 |
+| `test_app_testcmd` | Rammeparseren: ugyldige rammer, vinduet og RX-fejl | TST-07, §9.45, §9.51 |
+| `test_app_uartcmd` | Alle kommandoer, grænser og `$C`'s bitmaske | TST-07, FR-1200, §6 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

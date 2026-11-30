@@ -120,6 +120,21 @@ add_unity_test(test_app_boot tests/test_app_boot.c ${SRC_DIR}/app/app_boot.c
                ${SRC_DIR}/app/app_link12v.c ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c
                ${SRC_DIR}/svc/svc_debounce.c ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
 
+# UART-testinterfacet (#11, TST-07): drivere mod mock_drv_uart1, App-modulerne mod
+# mock_drv_uart_test og mock_drv_dbglog.
+add_unity_test(test_drv_uart_test tests/test_drv_uart_test.c ${SRC_DIR}/drv/drv_uart_test.c
+               ${MOCK_DIR}/mock_drv_uart1.c)
+add_unity_test(test_drv_dbglog tests/test_drv_dbglog.c ${SRC_DIR}/drv/drv_dbglog.c
+               ${MOCK_DIR}/mock_drv_uart1.c)
+add_unity_test(test_app_uartfmt tests/test_app_uartfmt.c ${SRC_DIR}/app/app_uartfmt.c
+               ${SRC_DIR}/drv/drv_dbglog.c ${MOCK_DIR}/mock_drv_uart1.c)
+add_unity_test(test_app_testcmd tests/test_app_testcmd.c ${SRC_DIR}/app/app_testcmd.c
+               ${SRC_DIR}/app/app_uartfmt.c ${MOCK_DIR}/mock_drv_uart_test.c
+               ${MOCK_DIR}/mock_drv_dbglog.c)
+add_unity_test(test_app_uartcmd tests/test_app_uartcmd.c ${SRC_DIR}/app/app_uartcmd.c
+               ${SRC_DIR}/app/app_testcmd.c ${SRC_DIR}/app/app_uartfmt.c
+               ${MOCK_DIR}/mock_drv_uart_test.c ${MOCK_DIR}/mock_drv_dbglog.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

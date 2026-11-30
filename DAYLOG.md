@@ -44,8 +44,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      "FR-403").
    - **§9.23 er færdig** (2026-11-30, se log "§9.23, D333 tjekket"). FR-707 definerer nu
      "accepteret kommando".
-   - **Tilbage i PRD'en:** kun §11.3 (fejl fra marken), som kræver Michael. §2's
-     diagramspørgsmål, §11.2 og §11.4 er afgjort (se log "§2 og §11").
+   - **PRD'en har ingen åbne spørgsmål.** §2, §11.2, §11.3 og §11.4 er afgjort (se log "§2 og
+     §11"). Tilbage er kun bænkarbejdet (BNK-01–19) og forslagene til D333.
    - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
      `D:/mplab/D333_Git`, og `D:/MPLAB/d333` findes ikke dér. Brug den sti, der findes.
 
@@ -69,6 +69,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   forbundet.
 - **§11.2:** App-`.bin` og BTL-`.hex` fra release-mappen er byte for byte identiske med lokale byg.
 - **§11.4:** 1 dB pr. relæ-trin. Bit-til-relæ-mappingen er stadig ikke dokumenteret.
+- **§11.3:** To fejl fra marken. Unmute ved digitalt inputskift under mute er §9.13, nu bekræftet.
+  Forbeholdet om D333's `SvcDac_SelectInput` er afgjort: Unmuten fjernes, fordi D333's user-mute
+  er udgangsrelæet og Helios' ikke er. En forkert Fs til næste inputskift er det nye §9.63 med
+  BNK-19. To mulige årsager er udledt af koden: INT hænger lav, eller et Fs-skift giver ingen
+  INT. TIM-80 og §9.62 dækker begge. Et UART-orakel for Fs findes ikke endnu.
 - Release-mappen `FW58403_Ver_1.0_Release 25032026/` ligger untracked i repoets rod.
 
 ### 2026-11-30 (§9.23, D333 tjekket)

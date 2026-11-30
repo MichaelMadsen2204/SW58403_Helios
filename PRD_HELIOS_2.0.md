@@ -1771,6 +1771,7 @@ op er Helios-specifikke.
 | BNK-16 | Langtidstest med tilfældige tænd/sluk og standby | Arduino og UART som BNK-01 og BNK-02, med seed i loggen | HIL-003 |
 | BNK-17 | EEPROM-endurance | Som [D333] | FR-1001 |
 | BNK-18 | VBUS-overvågning | En last, som Arduinoen kobler på VBUS via et relæ, så PTC'en udløser og kommer igen. `[USB]`-linjerne for fald og genkomst | FR-1304 |
+| BNK-19 | Fs følger kilden uden inputskift | Fs skiftes på USB- og S/PDIF-kilden uden at skifte input, også efter en tur på et analogt input. Den viste Fs skal følge kilden inden for TIM-80. UART-oraklet for Fs fastlægges i testplanen. I 1.0 viser `IO_EXP_INT`-niveauet, om INT hænger lav | §9.63, FR-403, FR-406 |
 
 ---
 
@@ -1905,7 +1906,8 @@ adfærd, er markeret **(adfærd)**.
     - **Legacy:** `setDigitalInput()` unmuter DAC-kanalen på S/PDIF-grenen uden at se på
       `muteFlg` (`Dac_Control.c:957`). Ved user-mute på et digitalt input er relæerne
       lukkede, og ved digital → digital springes det analoge mute over (§4.6). Der spiller
-      derfor lyd, mens mute vises (kode læst, ikke set på bænken).
+      derfor lyd, mens mute vises (kode læst). **Set i marken** (Michael 2026-11-30, §11.3): ved
+      skift mellem digitale inputs unmutes der, selv om mute stadig vises.
     - **Legacy, samme årsag:** `setInputRelay()` muter og unmuter DAC-kanalen på et digitalt
       input, hver gang holdet udløber, og når niveauet forlader 0
       (`MB_IOexp_U26_Control.c:424-429`, `Level_Control.c:102`). Det giver et mute-blip og
@@ -1914,8 +1916,10 @@ adfærd, er markeret **(adfærd)**.
       udløbet, der ikke er user-mute, og der er lock, hvis inputtet er USB (FR-404 i [D333]).
       Der er intet ekstra mute-blip, og USB unmutes aldrig uden lock.
       `svc_dac`'s valg af input efterlader kanalen mutet. [D333's `SvcDac_SelectInput`
-      unmuter selv efter S/PDIF-sekvensen (`svc_dac.c:198-241`). Det ændres, medmindre det
-      viser sig, at D333's `svc_mute` allerede muter igen bagefter.]
+      unmuter selv efter S/PDIF-sekvensen (`svc_dac.c:250-251`), og `svc_mute` muter ikke DAC'en
+      igen. Det er harmløst på D333, hvor user-mute er udgangsrelæet (`DrvU21_SetMuteRelay`). I
+      Helios muter user-mute med input-relæer og DAC-kanal (§9.11), så unmuten fjernes fra
+      `svc_dac` (tjekket mod `origin/main` `fe1787d` 2026-11-30).]
     - **Bænktest:** mute, skift til et S/PDIF-input og mål, at der er stille. Den kan
       automatiseres med en Arduino som IR-kilde og UART som orakel.
 14. **(adfærd) Phono-inputtet gendannes også uden DAC-modul** (beslutning 2026-11-27).
@@ -2582,6 +2586,24 @@ adfærd, er markeret **(adfærd)**.
     - **Synlig adfærd:** Ingen, hvis 1.0 har læst rigtigt. Ellers bliver lock-gaten og USB-status
       pålidelige.
     - Foreslås tilbage til [D333].
+63. **(fejl) Fs-visningen kan stå forkert til næste inputskift** (set i marken, Michael
+    2026-11-30, §11.3). Set på digitale inputs. Om det er USB, S/PDIF eller begge, vides ikke.
+    - **Legacy (kode læst, mekanismen ikke set på bænken):** DAC-modulets status læses kun, når
+      `IO_EXP_INT` er lav (`MB_IOexp_U26_Control.c:203-212`), og U26 reagerer kun på en faldende
+      flanke på P1_2 (`INTEDGE1` = 0x20, `:166`). Et inputskift tvinger en læsning frem
+      (`ampStatusChangeFlg`, `Dac_Control.c:960`). Det passer med, at visningen retter sig ved
+      inputskift. To mulige årsager:
+      1. **INT hænger lav.** DAC-modulets PCAL6524 holder INT lav, til den ændrede port er læst.
+         Læsningen udelader AI-bitten (§9.62) og springes over på analoge inputs (`curInp > 6`,
+         `:197`). Bliver porten ikke læst, kommer der ingen ny flanke, og status fryser. Det rammer
+         USB-Fs direkte og S/PDIF via `signalLockFlg`, som styrer AK4118-pollen
+         (`screen_Action.c:1365`).
+      2. **Et USB-Fs-skift giver ingen INT.** Signalet er `!DAC_MUTE/LOCK/MQA_INT`. Skifter Fs
+         uden lock-tab, ses det ikke.
+    - **2.0:** Begge er dækket: Hjerteslaget læser status hver TIM-80 uanset INT (FR-403), og
+      AI-bitten sættes (§9.62). En forkert Fs står højst én TIM-80.
+    - **Bænk (BNK-19):** Afgør, hvilken mekanisme 1.0 har, og bevis 2.0.
+    - **Synlig adfærd:** Fs retter sig selv inden for ca. 1 s uden inputskift.
 
 ---
 
@@ -2653,7 +2675,9 @@ adfærd, er markeret **(adfærd)**.
    `SW58403_BL_Ver.1.0.hex` (236 613 byte). Den eneste kildeændring siden `v1.0` er sletningen af
    backupfiler, der ikke indgår i bygget (`222bcaf`). BTL 1.0's hex kan derfor fryses fra
    release-filen (§9.61).
-3. **Kendte fejl og klager fra marken** er ikke samlet (#1). De er gode testcases.
+3. ~~**Kendte fejl og klager fra marken** er ikke samlet (#1).~~ **Afgjort 2026-11-30 (Michael):**
+   To kendte fejl. Unmute ved skift mellem digitale inputs under user-mute er §9.13 (BNK-09). Fs,
+   der står forkert til næste inputskift, er §9.63 (BNK-19).
 4. ~~**dB pr. relæ-trin på Helios** (område 3).~~ **Afgjort 2026-11-30 (Michael):** 1 dB pr.
    trin, så `curLvl` 0–84 dækker 84 dB, og digital gain (+6 trin) er 6 dB som i [D333]. Mappingen
    fra bit til relæ står stadig ikke dokumenteret. Tabellerne (`VolumeByte1–3`,

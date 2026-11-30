@@ -531,7 +531,8 @@ Inputs, relæbits og tider er Helios' egne.
 - **FR-204 (−6 dB):** Relæet er til på input 4 og 5.
 - **FR-206 (persistens):** Input gemmes efter §9.8 på adressen `0x00` (§4.11).
 - **FR-207 (valg):**
-  - Input vælges via touch, IR og UART (område 8).
+  - Input vælges via touch, IR og UART (område 8). Alle tre går gennem samme vej. Et input,
+    der ikke findes, afvises, og genvalg af det aktuelle input gør intet (§9.23).
   - Op/ned wrapper ikke og springer input 6 over, hvis phono-modulet mangler.
   - IR-kode 0 vælger input 10, men kun med DAC-modul.
 - **FR-355 (AV):**
@@ -1996,18 +1997,30 @@ adfærd, er markeret **(adfærd)**.
       D333 #280 del B), og sluk-muligheden er Helios'.
     - **Test:** på host. Volumen sendes i ON5, og `curLvl` skal være uændret. 124 i ON5 skal
       starte OFF-sekvensen.
-23. **(adfærd) Et IR-inputvalg, der intet ændrer, gør intet** (beslutning 2026-11-27).
-    - **Legacy:** Direkte valg sætter `irInputChangeFlg`, også når `curInp` ikke ændres. Det
-      gælder kode 6 uden phono-modul og valg af det aktuelle input (`IR_control.c:146-150`).
-      Flaget kører `setInput()` igen (`screen_Action.c:1335-1359`,
-      `Screen_SimpleView.c:47-56`). Det giver et mute-hold (200 eller 2000 ms) og et kort
-      lydudfald.
-    - **2.0:** Et input, der ikke findes, afvises, før der sker noget, som [D333] #91
-      (`AppCommands_IsDirectInputAllowed`). Er inputtet allerede valgt, sker der intet. Det
-      tjekkes ved implementeringen, om [D333]'s `AppAudioCtrl_SetInput` allerede ignorerer
-      et genvalg.
-    - **Touch og UART:** Om det samme gælder genvalg fra dem, afgøres i område 6 og 8.
-    - **Test:** på host.
+23. **(adfærd) Et inputvalg, der intet ændrer, gør intet, fra alle kilder** (beslutning
+    2026-11-27, udvidet til touch og UART 2026-11-30).
+    - **Legacy (kode læst 2026-11-30):**
+      - **IR:** Et direkte valg sætter `irInputChangeFlg`, også når `curInp` ikke ændres. Det
+        gælder kode 6 uden phono-modul og valg af det aktuelle input (`IR_control.c:146-150`).
+        Flaget kører `setInput()` (`screen_Action.c:1357`, `Screen_SimpleView.c:55`), men den
+        returnerer straks ved `curInp == oldInp` (`MB_IOexp_U26_Control.c:458`). `oldInp`
+        sættes ved tænding (`On_Off_Control.c:1091`). Lyden røres ikke. Kun GUI'en opdateres
+        (inputpanelet og remote view via `keyAccept`).
+      - **Touch:** Knappen for det valgte input er disabled (`screen_Action.c:616`), og
+        `setInput()` ville alligevel returnere straks.
+      - **UART:** `$2` kører altid `muteOn()`, relæ, 50 ms og `muteOff()`
+        (`uart_control.c:353-357`), også ved genvalg og ved en værdi over maxInp. Det er den
+        eneste vej med et lydudfald (§9.47).
+    - **2.0:** Alle kilder går gennem [D333]'s `AppAudioCtrl_SetInput` (FR-207). Et input,
+      der ikke findes, afvises, før der sker noget, som [D333] #91
+      (`AppCommands_IsDirectInputAllowed`). Ved et genvalg sker der intet, for
+      `AppAudioCtrl_SetInput` returnerer ved `from == inp`, og
+      `SvcInput_NeedsAnalogMuteSequence` er `false` (`svc_input.c:27`, tjekket mod
+      `origin/main` 2026-11-30).
+    - **Synlig adfærd:** For IR og touch ingen ændring i lyden. Et IR-valg af et input, der ikke
+      findes, viser ikke længere remote view. Via UART forsvinder 1.0's mute-puls på 50 ms ved
+      genvalg og ugyldig værdi.
+    - **Test:** på host for alle tre kilder.
 24. **(adfærd) Et tryk på et IR-overlay genstarter 3 s-timeren** (beslutning 2026-11-27).
     - **Legacy:** På Filter-, DSD-LP- og Gain-overlayet ændrer et tryk værdien, men timeren
       genstartes ikke (`IR_control.c:356-426`). Overlayet lukker 3 s efter første tryk. På
@@ -2258,9 +2271,10 @@ adfærd, er markeret **(adfærd)**.
       `curInp` bliver 0. En værdi over maxInp ignoreres, og kvitteringen viser det aktuelle input.
       Begge veje kører alligevel mute, relæ og 50 ms ventetid (`:353-357`).
     - **2.0:** 0 behandles som en værdi over maxInp. Input ændres ikke, og kvitteringen viser det
-      aktuelle input. Om et ignoreret eller uændret input stadig giver mute og relæskift, følger
-      afgørelsen af §9.23.
-    - **Synlig adfærd:** `$2:00;` svarer med det aktuelle input i stedet for `#2:00;`.
+      aktuelle input. Et ignoreret eller uændret input giver hverken mute eller relæskift
+      (§9.23).
+    - **Synlig adfærd:** `$2:00;` svarer med det aktuelle input i stedet for `#2:00;`. Mute-pulsen
+      på 50 ms ved genvalg og ugyldig værdi forsvinder.
 48. **(fejl) `$5` sætter IR-kilden som menuen** (beslutning 2026-11-27, §4.12), som [D333]
     `app_uartcmd` (`AppSettings_SetIrSource`).
     - **Legacy (kode læst):** `$5:00;` sætter pinden til front og `$5:01;` til bag

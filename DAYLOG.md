@@ -38,7 +38,6 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      §9.57, FR-861/§9.42 og FR-850/§9.43 med Helios §9.37 og §9.38, og §9.40 og E31 med FR-830.
    - Foreslå §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62 (AI-bitten på
      DAC-modulets expander) tilbage til D333.
-   - Afgør, om genvalg af det aktuelle input fra touch heller ikke gør noget (§9.23).
    - **Åbent fra område 5:** IR-tiderne skal bevises på Helios' modtager (§9.20).
      UART-hændelseslinjen for IR fastlægges i område 8.
    - **§11.6 er besvaret** (se log "§11.6"). Poll-intervallet for DAC-status i FR-403 er ikke
@@ -56,6 +55,17 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 2. **Forstudie for BTL 2.0 (#2):** Det er et separat spor, som ikke blokerer appen.
 
 ## Log
+
+### 2026-11-30 (§9.23)
+
+- **Fund:** §9.23's legacy-tekst var forkert. Et genvalg via IR giver intet mute-hold, for
+  `setInput()` returnerer ved `curInp == oldInp` (`MB_IOexp_U26_Control.c:458`). Touch kan ikke
+  vælge igen, fordi knappen er disabled (`screen_Action.c:616`). Kun UART `$2` giver et lydudfald
+  (mute og 50 ms, `uart_control.c:353-357`).
+- D333's `AppAudioCtrl_SetInput` ignorerer et genvalg (tjekket mod `origin/main` i
+  `D:/mplab/D333_Git`).
+- **Beslutning:** Der gælder én regel for alle kilder, som D333. §9.23 er omskrevet, FR-207 har
+  fået reglen, og §9.47 henviser til afgørelsen.
 
 ### 2026-11-27 (§8 status)
 
@@ -262,7 +272,7 @@ UART-testinterfacet er læst i `uart_control.c` (uændret siden `v1.0`), `app.c`
   2. Rammevalideringen er løs (`$1:0X;` udføres). [D333] §9.9 kræver cifre. **Placeret: §9.45.**
   3. OERR ryddes ikke. **Placeret: §9.46** (som [D333], med `[UART] rx-fejl <n>`).
   4. `$2:00;` sætter curInp til 0. **Placeret: §9.47** (0 som over maxInp, og mute-blinket
-     følger §9.23).
+     forsvinder efter §9.23, afgjort 2026-11-30).
   5. `$5` opdaterer hverken appData eller EEPROM og kvitterer ugyldige værdier. **Placeret:
      §9.48** (via settings som [D333], 0 = front på linjen, og over 1 ignoreres).
   6. Værdier over 9 afvises tavst, og fejlteksterne er fri tekst. **Placeret: §10.5** (1.0's

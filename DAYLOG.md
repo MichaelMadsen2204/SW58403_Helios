@@ -42,6 +42,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      UART-hændelseslinjen for IR fastlægges i område 8.
    - **§11.6 er besvaret** (se log "§11.6"). Poll-intervallet i FR-403 er fastlagt (se log
      "FR-403").
+   - **§9.23 er afgjort** (2026-11-30). Det er ikke tjekket, om [D333] viser remote view ved et
+     gyldigt IR-genvalg. Slå det op, før §9.23's "Synlig adfærd" betragtes som færdig.
+   - **Tilbage i PRD'en:** spørgsmålene til diagrammet i §2 (se ovenfor) og §11.2–11.4
+     (bit-identitet, fejl fra marken, dB pr. relæ-trin). Alle kræver Michael.
+   - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
+     `D:/mplab/D333_Git`, og `D:/MPLAB/d333` findes ikke dér. Brug den sti, der findes.
 
    Arbejdsgang:
    - Hver legacy-adfærd mærkes `kode læst fil:linje`.

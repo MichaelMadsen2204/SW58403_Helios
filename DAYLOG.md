@@ -6,27 +6,624 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 - FW 1.0 er ude i marken. Den importerede 1.0-kode er tagget `v1.0` (`271ed26`), som er
   det faste sammenligningspunkt for 2.0.
-  Det er ikke tjekket, om den er bit-identisk med det image, der er i marken.
+  Den er bit-identisk med release-filerne i marken, både app og BTL (bekræftet 2026-11-30, PRD §11.2).
 - App og BTL bygger rent fra en frisk klon (bekræftet 2026-11-26), også efter oprydningen af
   backupfiler i `App/src`, og efter at `nbproject/Makefile-*.mk` er taget ud af git.
+- PRD 2.0 er version 1.0 (2026-11-30).
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
 
-1. **PRD for 2.0 (#1):** Rammebeslutningerne er truffet og står i issuet. Næste skridt er at
-   gennemgå 1.0's adfærd modul for modul og derefter skrive PRD'en med D333 som skabelon.
-   Start i en ny session.
-   Brug kommentaren på #1 med BTL 1.0's bindinger på App 2.0 og kravene fra de fælles
-   erfaringer, og #3 med de kendte fejl i 1.0.
-2. **Forstudie for BTL 2.0 (#2):** Det er et separat spor, som ikke blokerer appen.
-3. **Rettelser til fælles erfaringer, venter på Michaels ja:**
-   - SVC-009 siger, at Helios kan resette under afspilning. Det sker ikke, for USB behandles
-     kun i standby (`tasks.c:93`).
-   - GUI-002 er for snæver. Composer kan også inkludere eksplicitte glyf-intervaller.
+1. **PRD 2.0 er version 1.0 (#1):** Alle områder og §1–§11 er gennemgået, og der er ingen åbne
+   spørgsmål (se log "PRD 1.0"). Branch `docs/prd-2.0` merges til main via PR med merge-commit.
+   Michael merger.
+2. **Efter merge:** Del PRD'en i issues med `/to-issues` (tracer-bullet-skiver, D333's
+   rækkefølge som skabelon).
+3. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+   UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
+4. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+   (AI-bitten på DAC-modulets expander).
+5. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+
+Noter:
+- **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
+  `D:/mplab/D333_Git`, ellers i `D:/MPLAB/d333`. Rør aldrig checkout'et, men læs med
+  `git -C <sti> show origin/main:<fil>`. PRD'en er læst mod `origin/main` @ `fe1787d`.
+- **Genbrug af D333 (PRD §1):** Findes der en testet løsning i D333 (`SW_U3_REBUILD`, samme MCU),
+  så genbruges den. Ved konflikt gælder D333's kode og Helios 1.0's parametre, som brugeren kan
+  mærke.
 
 ## Log
+
+### 2026-11-30 (PRD 1.0)
+
+- PRD'en er krydstjekket med et script (alle FR-, NFR-, TIM-, TST- og BNK-ID'er og alle
+  §-henvisninger): Ingen §-henvisning peger forkert, og §9.1–9.63 er uden huller.
+- Rettet (`949133b`): Version 1.0 i hovedet, [D333]-referencen med hash i stedet for en
+  maskinsti, §11.6 og §11.7 markeret afgjort, `[D333]` foran FR-515, og TST/BNK i nummerlisten.
+
+### 2026-11-30 (§2 og §11)
+
+- **§2:** `IO_EXP_INT` drives af U26's INT, som kun er slået til for P1_2 (DAC-interruptet).
+  `SN_CHANGE` RB5 udgår, `WAKE_UP` RH14 er samme net som INT0, og `BSP_MAXTOUCH_CHG` RE1 er ikke
+  forbundet.
+- **§11.2:** App-`.bin` og BTL-`.hex` fra release-mappen er byte for byte identiske med lokale byg.
+- **§11.4:** 1 dB pr. relæ-trin. Bit-til-relæ-mappingen er stadig ikke dokumenteret.
+- **§11.3:** To fejl fra marken. Unmute ved digitalt inputskift under mute er §9.13, nu bekræftet.
+  Forbeholdet om D333's `SvcDac_SelectInput` er afgjort: Unmuten fjernes, fordi D333's user-mute
+  er udgangsrelæet og Helios' ikke er. En forkert Fs til næste inputskift er det nye §9.63 med
+  BNK-19. To mulige årsager er udledt af koden: INT hænger lav, eller et Fs-skift giver ingen
+  INT. TIM-80 og §9.62 dækker begge. Et UART-orakel for Fs findes ikke endnu.
+- Release-mappen `FW58403_Ver_1.0_Release 25032026/` ligger untracked i repoets rod.
+
+### 2026-11-30 (§9.23, D333 tjekket)
+
+- **Fund:** 1.0 viser intet remote view ved et IR-inputvalg. `keyAccept` genstarter T_DIM og
+  T_ACTIONVIEW (`IR_control.c:513-541`), og `irInputChangeFlg` skriver kun det samme navn igen.
+  §9.23's tekst om remote view var forkert og er fjernet.
+- I [D333] gør et gyldigt IR-genvalg intet: `AppAudioCtrl_SetInput` returnerer ved `from == inp`
+  uden `s_dirty` (`fe1787d`). IR tæller ikke som aktivitet i D333, så FR-707's genstart af
+  timerne skal bygges til Helios, fx på `AppIr_GetLastAcceptMs()`.
+- **Beslutning:** Enhver gyldig frame genstarter T_DIM og T_ACTIONVIEW, uanset handlerens
+  udfald. Det står i FR-707 og §9.23.
+
+### 2026-11-30 (FR-403)
+
+- 1.0 læser kun DAC-modulets expander ved `IO_EXP_INT` (`checkStatus()`). Pollen på 200 ms i
+  `screen_Action.c:1363` er AK4118 til S/PDIF-Fs (FR-406), ikke expanderen.
+- D333 (#165, bænkbekræftet) bruger to veje: en hændelsespoll hver 50 ms med stop 400 ms efter
+  sidste INT (TIM-10 og TIM-13), og et hjerteslag med én enkelt læsning hver 1000 ms
+  (`APP_AMPSTATUS_SAFETY_MS`, intet TIM-nummer).
+- **Beslutning:** Det samme bruges i Helios. TIM-10 og TIM-13 har D333's numre, og hjerteslaget
+  får TIM-80 i en ny blok, "I/O-status 80–84". E13 henviser nu til TIM-80.
+
+### 2026-11-30 (§9.23)
+
+- **Fund:** §9.23's legacy-tekst var forkert. Et genvalg via IR giver intet mute-hold, for
+  `setInput()` returnerer ved `curInp == oldInp` (`MB_IOexp_U26_Control.c:458`). Touch kan ikke
+  vælge igen, fordi knappen er disabled (`screen_Action.c:616`). Kun UART `$2` giver et lydudfald
+  (mute og 50 ms, `uart_control.c:353-357`).
+- D333's `AppAudioCtrl_SetInput` ignorerer et genvalg (tjekket mod `origin/main` i
+  `D:/mplab/D333_Git`).
+- **Beslutning:** Der gælder én regel for alle kilder, som D333. §9.23 er omskrevet, FR-207 har
+  fået reglen, og §9.47 henviser til afgørelsen.
+
+### 2026-11-27 (§8 status)
+
+- De fire "Tjekkes"-rækker er udfyldt fra D333's `origin/main` (`fe1787d`), issues og DAYLOG: GUI
+  (#45, #51), pickup og AV (#421, #424 og #172, bænk 2026-11-03), persistens (#55, bænk 2026-07-01,
+  rollback #403/#411 kun host-testet) og BTL-vagten (ctest, negativt tjekket).
+- Ny række: `drv_ddr` og `check_ddr_contract.py` (USBH-010, D333 #249/PR #262, bænkbevist).
+- **Fund:** Hvis bootloaderens header mangler, springer D333's `check_btl_contract.py` over med exit 0.
+  I Helios ligger BTL i samme repo, så vagten skal pege på `BTL/src` og fejle (beslutning).
+- Linjen, der forklarede "Tjekkes", er fjernet fra §8.
+
+### 2026-11-27 (§3.1)
+
+- §3.1 er bygget på modulerne i D333's `SW_U3_REBUILD/firmware/src` på `origin/main` (`fe1787d`).
+  D333's egen §3.1-tabel er bagud for koden (beslutning). Der er tilføjet NFR-001–005.
+- **§11.5 afgjort:** `drv_mbexp` (0x23, U26) og `drv_dacexp` (0x20, D333's `drv_u26`).
+- D333's `svc_ampstatus` bliver til `svc_iostatus` uden effekttrinnets fejlbit. INT-poll, hjerteslaget
+  (E13) og DAC-status bevares (beslutning).
+- `app_fan`, `svc_fan`, `drv_u13` og `drv_u21` udgår. `drv_adc` til RE4 er nyt (FR-1304).
+- **Fund:** USB kører i RUNNING i 2.0 (FR-1300), mens framebufferen ligger i DDR. Derfor er
+  `drv_ddr` (USBH-010) med. PRD'en havde ikke nævnt USBH-010 før.
+
+### 2026-11-27 (§2)
+
+- §2 er udfyldt fra `App/SW58403.X`'s MCC-tilstand og `App/src/config/default`. Indholdet er
+  display og PWM (OC9/TMR2, 10 kHz), I²C1–3 med hastigheder og adresser, UART1, USB, interrupts
+  og ubrugte pins.
+- **Fund:** `USB_VBUS_ANA` (RE4) er digital i 1.0, og der er ingen ADC i projektet. FR-1304
+  kræver ADCHS i MCC og RE4 analog. Det står i §2.
+- CPU'en kører 150 MHz og PBCLK2–5 75 MHz.
+
+### 2026-11-27 (§8)
+
+- `_Udfyldes_`-noterne i §4 og §10 er fjernet. Noterne i §2 og §3.1 er bevaret, fordi afsnittene
+  stadig er tomme.
+- §8 har fået rækker for GUI, pickup/AV, persistens, UART, servicestick og bootloader-kontrakten.
+  Status er hentet fra D333's PRD på `origin/main` (`fe1787d`).
+- "Tjekkes": GUI som helhed, pickup/AV, persistens og `check_btl_contract.py`. D333's PRD nævner
+  ingen bevis for dem. De skal slås op i D333's issues.
+
+### 2026-11-27 (§11.6)
+
+- **Svar fra Michael:** U26 er en PCAL6524, P1_1 er `DAC_REGI`, og P1_2 er
+  `!DAC_MUTE/LOCK/MQA_INT`. Green bias følger 1.0. Høj-Z på U16 og U20 giver fuld output, som i
+  D333. Expanderne mister forsyningen i standby, og EEPROM'en har forsyning, så længe MCU'en har.
+  EEPROM'en er en 24LC04B. VBUS er altid tændt og kan ikke slukkes. Den går gennem en
+  MICROSMD050F, og den halve VBUS-spænding måles efter PTC'en på `USB_VBUS_ANA` (RE4).
+- **Nyt fund, §9.62:** DAC-modulets expander er også en PCAL6524 (registerkortet i D333's
+  `drv_u26.c` passer, og Michael bekræfter). 1.0 og D333 udelader AI-bitten ved multi-byte. Det
+  rettes i 2.0 og bænkbevises med en dump af 0x00 med og uden 0x80. Det foreslås tilbage til D333.
+- **VBUS-overvågning (Michael):** Kun en UART-hændelse, ingen visning. Det er skrevet som FR-1304,
+  og BNK-18 er tilføjet (relæ-last fra Arduinoen udløser PTC'en). Tærsklen fastlægges på bænken.
+- **§11.7 (Michael):** RA5 er en knap bag et hul i bagpladen ved USB-stikket (papirclips), som i
+  D333. Brugeren kan nå den, så §10.7's forudsætning holdt ikke. Michael har valgt at bevare
+  reset uden mute som i D333, fordi det kræver en bevidst handling.
+- **Pull-up (Michael):** Knappen har ingen ekstern pull-up, så den interne skal sættes i MCC. App og
+  BTL 1.0 gør det (`CNPUASET = 0x20U`). Det står i kontrakttabellen i §4.13. §11.6 og §11.7 er
+  dermed lukket.
+- Rettet i §4.6, FR-403, FR-410, §4.10, §4.11, §4.14 og §9.32/§9.52.
+
+### 2026-11-27 (§7)
+
+- **Numre (Michael):** Som TIM i §5. D333's TST-numre bruges kun ved samme rolle, og Helios-specifikke
+  numre ligger fra TST-50. TST-05 (effekttrinnets bit) og TST-09 (blæser) udgår.
+- **Host-tests:** TST-01–04, 06–08 og 10 har D333's roller, og TST-50–58 er Helios-specifikke.
+- **Bænktests:** BNK-01–17 med stimulus og orakel, samlet fra de bænkkrav, der står i PRD'en, plus
+  D333's target-liste. HIL-001…006 er fælles regler.
+- **Skøn, der ikke er besluttet:** Grupperingen af TST-50–58 (fx samler TST-58 fem GUI-emner).
+  BNK-17 (EEPROM-endurance) er ny hos Helios og kommer kun fra D333's liste. BNK-06 siger ikke,
+  hvordan E11/E12 og E23/E24 fremkaldes. Det fastlægges i testplanen.
+- Den tomme tabeloverskrift i §5 (fra `942f914`) er fjernet.
+
+### 2026-11-27 (§6)
+
+- **Status og lag:** Statuskoder, lagansvar og NFR-030 er taget 1:1 fra [D333] §6.
+- **Fejlkilder:** En samletabel over det, der allerede er besluttet: FR-830's koder, FR-108, EEPROM
+  (§9.43), touch (§9.29), UART-RX (§9.46) og servicesticken (§9.57). Tabellen indfører ingen nye krav.
+- **`$C` (Michael):** [D333]'s `$C` svarer med effekttrinnets fejlbyte (`app_uartcmd.c:207`, læst på
+  `origin/main` `fe1787d`). Den byte findes ikke i Helios. Afgjort: en bitmaske i to sider, hvor
+  `$C:00;` giver E11–E31 og `$C:01;` giver E41/E42. Bitmasken viser de rå latch-flag, før
+  undertrykkelse og kvittering. FR-1200-tabellen og §9.50 er rettet.
+
+### 2026-11-27 (§1 og §5)
+
+- **§1:** Produktet og begrundelsen for ombygningen står nu i §1. Begrundelsen bygger kun på fund,
+  der allerede står i PRD'en (§3.2, §5, §9.59, MCC-001). Phono- og DAC-modulet er begge valgfri
+  (Michael).
+- **Mappenavn afgjort:** `App2/` ved siden af `App/` (§1, §11.1 markeret afgjort).
+- **§5:** Alle TIM-numre er tildelt. D333's nummer bruges kun ved samme rolle (TIM-04, 08, 09,
+  15–20, 22–25), med Helios' værdi. Helios-specifikke numre ligger fra TIM-50 i blokke pr. område
+  (power 50–59, GUI 60–64, IR 65–69, input 70–74, DAC 75–79), så de ikke kolliderer med nye
+  D333-numre. Helios' ON-trin får ikke D333's TIM-01–05, fordi trinene gør noget andet. Rækken
+  med IR-poll-vinduet er fjernet (§9.25). FR-850 peger nu på TIM-19.
+
+### 2026-11-27 (§4.13)
+
+Bootloader-kontrakten er læst i `On_Off_Control.c`, `ac_check.c`, `app.c`, `user.h`, `app_mz.ld` og
+`postbuild.cmd` på `v1.0` og i `BTL/src`. [D333] FR-1100, `app_core.c`, `drv_sysio.c`,
+`check_btl_contract.py` og `postbuild.cmd` er læst på `origin/main` (`fe1787d`, intet nyt siden).
+BTL-001–017 er læst.
+
+- **Bindingerne fra #1 holder** og står nu som tabel i §4.13.
+- **Fund 1:** Der er ingen debounce, og et tryk kan gå tabt (ISR-skrivning til `appData.state`, 26
+  andre skrivere). **Placeret: §9.59** (som [D333] FR-1100, 20 ms TIM-22, også i boot-stien).
+- **Fund 2:** Der resettes uden ordnet OFF. **Placeret: §10.7** (som 1.0 og [D333], forudsat at RA5
+  kun nås af en tekniker, §11.7).
+- **Fund 3:** `app_mz.ld:124-125` reserverer de øverste 16 B og ikke triggeren. **Placeret: §9.60**
+  (som [D333]: `.persist` på `0x80000000` deler adresse med triggeren, og magic ≠ mønster).
+  **Rettelse:** Linkerscriptet rettes *ikke*. Det er genereret og identisk med [D333]'s. "Rettes" i
+  #1 var forkert.
+- **Fund 4:** Postbuild har ingen vagt og laver ingen samlet hex. **Placeret: §9.61** (som [D333],
+  frossen BTL 1.0-hex).
+- **Nyt krav, ikke fra [D333]:** Postbuild afviser en `firmwareVersion`, der ikke er `<maj>.<min>`
+  (FR-1101), for BTL 1.0 overser filen tavst.
+- **Til #2:** BTL-010, 011, 014 og 015 og den manglende nedgraderingsspærre.
+
+### 2026-11-27 (område 9, læst)
+
+Servicesticken er læst i `app_usb_cmd.c` (uændret siden `v1.0`), `tasks.c:93-104`,
+`On_Off_Control.c` og `ac_check.c`. [D333] PRD §4.14 (FR-1300–1303) og §9.38 er læst på `origin/main`
+(`fe1787d`), og SVC-001–009 er læst.
+
+- **Filerne:** `/mnt/myDrive1/584_CMD.TXT` læses, og `584_ACK.RTF` skrives (`app_usb_cmd.c:40-41`).
+- **Kommandoer:** `VOLTAGE` eller `VOLT` med `HIGH`, `LOW`, `1` eller `0` (værdien er
+  case-insensitiv), `FW` (no-op) og `BOOT` (16-bit tæller fra 0x84). `SN:` er udkommenteret, selv om
+  headeren nævner den.
+- **Fund til placering:**
+  1. **Vinduet:** USB kører kun ved `!powerOnFlg`, men i standby sover CPU'en. Reelt er det boot-stien
+     (højst ca. 0,5 s), AC-check til ON4 (ca. 2,5 s) og mismatch-skærmen. **Placeret: §9.52** (som
+     [D333]: RUNNING og AC-fault, et mount under opstart venter). VBUS i ON står i §11.6.
+  2. `APP_SystemReset()` efter et VOLTAGE-skift (`:425`) kan ramme ON1–ON3 uden ordnet OFF. [D333]
+     resetter ikke (`ACTION: Power-cycle required`). **Placeret: §9.53** (som [D333], intet reset,
+     heller ikke på mismatch-skærmen).
+  3. Der gemmes før kvitteringen, og kvitteringen viser den parsede værdi, også når gemningen
+     fejler (`:348-350`). En skrivefejl annullerer kun resettet (SVC-002, SVC-004). **Placeret:
+     §9.54** (som [D333]. Volantes "bevis først" er fravalgt).
+  4. **Parseren:** Nøglerne skelner mellem store og små bogstaver, ukendte linjer ignoreres tavst, den
+     sidste VOLTAGE vinder, og der læses højst 9 linjer og 511 B. Desuden findes aliaset `VOLT` og
+     `1`/`0` (SVC-008). [D333] FR-1301. **Placeret: §9.55** (ren [D333], `VOLT` og `1`/`0`
+     udgår).
+  5. **Kvitteringen** har titlen `THE GRYPHON HELIOS`, `FIRMWARE VERSION:`, `VOLTAGE SETTING:` og
+     `BOOT COUNTER:`, men ingen STATUS, ERROR, ACTION eller BOOTLOADER (SVC-007). **Placeret:
+     §9.56** ([D333]'s ramme, 1.0's titel og etiketter, ingen BOOTLOADER-linje).
+  6. **Den gamle kvittering** truncates og slettes ikke, før kommandofilen læses. [D333] #417.
+  7. **Læsefejl:** `(size_t)-1` i en `uint32_t` tolkes som data, så den gamle buffer parses
+     (`:295-296`). En tom fil giver ingen kvittering, og ACK-handlet tjekkes ikke (`:396`).
+     **Fund 6 og 7 placeret samlet: §9.57** (som [D333], #417 er hermed afgjort for Helios).
+  8. **SN** er udkommenteret, og kvitteringen har intet SN.
+  9. [D333]'s `ERROR` og `ERROR=CLEAR`: Helios har ingen gemt fejlstatus (§9.17).
+     **Fund 8 og 9 placeret samlet: §9.58** (begge udgår. SN valgt af Michael, ERROR følger af, at
+     der ingen gemt fejlbyte er).
+  10. **Ingen synlig respons** ved fejl eller succes. [D333] har kun loggen (#253) (SVC-005).
+      **Placeret: §10.6** (bevares, kun log som [D333]).
+- **Alle 10 fund er placeret.**
+- **§4.14 er skrevet** med legacy og FR-1300–1303. **Område 9 er gennemgået.**
+- **Rettet bagefter:** §9.3 er bragt i overensstemmelse med §9.51, og SVC-009 er rettet i
+  `claude-setup` (`d9495a4`).
+- **Rettet:** §9.2 sagde "USB kun i standby". Den henviser nu til §9.52.
+- **Bemærket fra område 8:** §9.3 ("altid aktiv", fejlramme) modsagde §9.51 (bytes uden for
+  vinduet kasseres). **Rettet:** §9.3 dækker nu kun RX-tømning, og §9.51 gælder.
+
+### 2026-11-27 (område 8, læst)
+
+UART-testinterfacet er læst i `uart_control.c` (uændret siden `v1.0`), `app.c` og
+`On_Off_Control.c`, og [D333] PRD §4.12, §9.9, §9.29, §9.35 og §9.45 er læst på `origin/main`
+(`fe1787d`):
+
+- **Linjen:** UART1 kører 115200 8N1 (BRG 162 med BRGH og PBCLK2 75 MHz,
+  `plib_uart1.c:94-100`, `plib_uart1.h:64`). RX polles uden ringbuffer, og stdio går til UART1.
+  TX venter på UTXBF uden timeout (`plib_uart1.c:225`).
+- **Hvor kommandoer læses:** På actionScreen og simpleView efter opstart (`app.c:192`, `:214`) og
+  i `APP_STATE_IDLE` uden opstartstjek (`app.c:280`). `APP_STATE_IDLE` er hovedmenuen og
+  init-tilstanden. Om den også gælder i standby, er ikke afklaret. RX tømmes i ON5
+  (`On_Off_Control.c:975`).
+- **Rammen `$c:vv;`** (`uart_control.c:313`): Der ventes 10 ms blokerende, og så læses alt i
+  FIFO'en. Kun position 0, 2 og 5 tjekkes. Værdien læses med `sscanf("%2hhu")`, så `$1:0X;` giver
+  værdien 0 og udføres. Står der flere rammer i FIFO'en, udføres kun den første.
+  Kvitteringen er `#c:vv;\r\n`.
+- **Kommandoer:**
+  - `1` volumen: over maxLvl ignoreres, og kvitteringen viser curLvl.
+  - `2` input: `≤ maxInp` accepteres, også 0. Mute og relæ skiftes med 50 ms blokerende ventetid,
+    og der gemmes ikke.
+  - `3` mute: alt andet end 1 er unmute.
+  - `5` IR-kilde: pinden sættes direkte, uden appData og uden EEPROM. Kvitteringen gentager alle
+    værdier, også ugyldige.
+  - `6` fabriksreset (§9.42).
+  - `8:00` FW og spændingssetting.
+  - `9:00` SN.
+  - `T`/`H`/`t`/`S` er SN-cifre, og `S` gemmer.
+  - `B` er AC-resultatet.
+  - Over 9 på T/H/t/S/B giver hverken kvittering eller fejl.
+  - [D333] har også `4`, `C`, `D`, `E`, `I`, `N` og `W`.
+- **Fejltekster:** `uart read error`, `uart parse error` og `uart unknown command '<c>'`.
+- **Faste linjer:** `#0:01;` når tændsekvensen er færdig (`On_Off_Control.c:1093`), og `#0:00;` ved
+  sluk (`:1134`). Ellers kommer der kun `left missing` og `left ok - reset` (`:455`, `:469`) og to
+  EEPROM-læsefejl (`eeProm_Functions.c:237`, `:246`). `DEBUG_PRINT` er slået fra i 1.0
+  (`app.h:61`), så der er ingen boot-linje og ingen reset-årsag.
+- **Overrun:** OERR ryddes aldrig. På PIC32 stopper modtagelsen, til OERR ryddes, så én overrun gør
+  kommando-UART'en død til næste reset. Det er kode læst og ikke målt.
+- **Fund til placering:**
+  1. Der er ingen boot-linje og ingen hændelseslinjer (HIL-003). [D333] har `[BOOT]`, `$D` til fri
+     tekst (§9.29) og BTL-version (§9.45). **Placeret: §9.44** (`[BOOT]` og `$D` som [D333], ingen
+     BTL-linje).
+  2. Rammevalideringen er løs (`$1:0X;` udføres). [D333] §9.9 kræver cifre. **Placeret: §9.45.**
+  3. OERR ryddes ikke. **Placeret: §9.46** (som [D333], med `[UART] rx-fejl <n>`).
+  4. `$2:00;` sætter curInp til 0. **Placeret: §9.47** (0 som over maxInp, og mute-blinket
+     forsvinder efter §9.23, afgjort 2026-11-30).
+  5. `$5` opdaterer hverken appData eller EEPROM og kvitterer ugyldige værdier. **Placeret:
+     §9.48** (via settings som [D333], 0 = front på linjen, og over 1 ignoreres).
+  6. Værdier over 9 afvises tavst, og fejlteksterne er fri tekst. **Placeret: §10.5** (1.0's
+     svar bevares).
+  7. TX blokerer uden timeout, og der er 10 ms og 50 ms blokerende ventetid. [D333] §9.35 binder
+     TX pr. byte. **Placeret: §9.49** (som [D333]).
+  8. Hvilke af [D333]'s ekstra kommandoer skal Helios have (`C`, `D`, `E`, `I`, `N`, `W`)?
+     **Placeret: §9.50** (alle fire grupper og `M`. `D` er §9.44).
+  9. Hvor er interfacet aktivt? [D333] lytter også i fejltilstand. **Placeret: §9.51** ([D333]
+     plus hovedmenuen, og bytes uden for vinduet kasseres).
+  10. Baudraten: Helios har 115200. Teststativer afhænger af den, så den bevares som parameter.
+      **Afgjort af PRD §1:** [D333] kører 230400 (BRG 108 ved 100 MHz), og Helios beholder 115200.
+- **Alle 10 fund er placeret.**
+- **§4.12 er skrevet** med legacy, FR-1200 (linje, ramme, vindue og kommandotabel), FR-1201
+  (`#0:01;`, `#0:00;`) og FR-1202 (`[BOOT] Helios <version>  build …` og `[WDT]` som [D333]).
+  **Område 8 er gennemgået.**
+- **Åbent:** Hvilke Helios-enheder `$N` kan simulere (§4.6). Formatet på `[BOOT]` er mit forslag
+  og venter på Michaels gennemsyn.
+
+### 2026-11-27 (område 7, læst)
+
+Persistens er læst i `eeProm_Functions.c` (uændret siden `v1.0`) og [D333] PRD §4.11 på
+`origin/main` (`fe1787d`):
+
+- **Layout (0x50):**
+  - 0x00 curInp. 0 gemmes aldrig og ignoreres ved læsning (`:206`, `:340`).
+  - 0x01–0x03: startLvl, maxLvl, balance.
+  - 0x04: dispMode med simpleView i bit 7.
+  - 0x05 irSource og 0x06 avInp.
+  - 0x07–0x0A: pcm, dsd (reserveret), dsdLp, digiGain.
+  - 0x0B pickup og 0x0C greenBias. 0x0D–0x0F er reserveret, og defaults skriver 0.
+  - 0x10–0x15 inpSens[1..6], og 0x16–0x1F skrives til 0.
+  - 0x20–0x77: 11 navne à 8 B.
+  - 0x80–0x83 SN, 0x84–0x85 boot-tæller (16 bit LE) og 0x86 spændingssetting. Kommentaren
+    `:503` siger 0x0D, men den er forkert.
+  - Fejlstatus på 0x51:0x00 kaldes aldrig.
+  - Chippen ligner en 24LC04B (0x50/0x51, 16 B pages), men det er ikke bekræftet.
+- **Første boot:** Er `curInp > 11`, skrives defaults (`On_Off_Control.c:934`).
+- **IR i standby (område 5):** ON4 genlæser `curInp` fra EEPROM (`On_Off_Control.c:932`, `:940`),
+  så et input valgt i standby overskrives.
+- **PRD §4.11** henviser til #1 for layoutet, men det står ikke dér.
+- **Fund til placering:**
+  1. Boot-tælleren tæller 2 pr. tænding. **Placeret: §9.40** (16 bit, D333 FR-1303).
+  2. Der er ingen validering ved indlæsning ud over volumen (`:45-53`). Det dækker også de
+     åbne spørgsmål om avInp og IR-kilden. [D333] tolker alt andet end front som bag, og avInp
+     som en bitmaske. **Placeret: §9.41** (en ugyldig værdi giver default i RAM).
+  3. De to default-veje er forskellige. UART-fabriksreset (`uart_control.c:411`) genindlæser
+     hverken navne eller værdier, og ingen af vejene sætter `dsdFilter` eller `curInp` i RAM.
+     **Placeret: §9.42** (én vej som [D333] FR-1010/1011).
+  4. Skrivefejl ignoreres, og der er ingen persist-guard og ingen read-compare-write ([D333]
+     FR-1001, FR-1002).
+  5. Blokerende `while (I2C2_IsBusy());` uden timeout (`:99`, `:115`, `:125`).
+     **Fund 4 og 5 placeret: §9.43** ([D333]'s driver).
+  6. Fejlstatus på 0x51 er død. Skal FR-830 gemme noget, som [D333] gør på 0x100?
+  7. Adresse til Auto Standby. Ledigt: 0x0D–0x0F (1.0's restore skriver 0), 0x78–0x7F og
+     0x87–0xFF (aldrig skrevet).
+     **Placeret: 0x0D i Page0** (0, 0xFF og over 10 betyder fra).
+- Fund 6 var allerede afgjort af §9.17, som fjerner skelettet. 0x51 er reserveret.
+- **§4.11 er skrevet** med legacy, layouttabellen (FR-1000), FR-1001/1002/1010/1011/1012 og
+  §9.40–9.43. De 11 henvisninger til "område 7" er erstattet af adresser. Chipspørgsmålet står i
+  §11.6. **Område 7 er gennemgået.**
+
+### 2026-11-27 (område 6, GUI-001)
+
+GUI-001 er skrevet i §3.3 sammen med §9.39 (Michael: én teknik, D333's):
+
+- 1.0 har ikke GUI-001-fejlen, men bruger to teknikker. A er toggleable med `setPressed`, og den
+  valgte knap er disabled. B skifter released-image, og den valgte knap er disabled.
+- Under A kører `OnShow` handlerne, fordi Legatos `setPressed` kalder `pressedEvent` og
+  `releasedEvent`. IR, green bias og pickup har ingen vagt mod det.
+- 2.0: Knapperne er ikke toggleable, og released-image skiftes ud fra modellen. Det gælder også
+  AV 3/4. Visningen kalder ingen handler.
+- Ikke undersøgt: om en disabled knap tegnes anderledes.
+
+### 2026-11-27 (område 6, Pickup og AV)
+
+FR-850, FR-855 og FR-861 er skrevet i §4.10, sammen med §9.37, §9.38, §10.4 og en TIM-række for
+pickup-stabilisering (Michael):
+
+- Default for pickup er MM som D333. I 1.0 er den MC. En ugyldig byte giver også MM (§9.37).
+  Helios 1.0 havde ikke D333's inkonsistens mellem relæ og menu, fordi begge tester `== MM`.
+- Restore bevarer pickup-valget som i 1.0 (§10.4).
+- AV-inputs dæmpes i level match som D333 FR-861 (§9.38).
+- Legacy-forskelle, der bevares uden beslutning: pickup skrives ved ON med phono- eller
+  DAC-modul (D333: kun phono), og AV gemmes ved hver `OnHide`.
+- Kilde: D333 PRD på `origin/main` (`fe1787d`).
+
+### 2026-11-27 (område 6, Auto Standby)
+
+FR-815 og FR-816 er skrevet i §4.10, TIM-24 og TIM-25 i §5, og §9.34–9.36 er tilføjet (Michael):
+
+- Menupunktet står nederst til venstre på Exit-rækken. De 10 eksisterende knapper flytter sig ikke.
+- +/− gentager ved tryk-hold som D333. Det gælder nu også volSettings (§9.34, FR-303).
+- Enhver gyldig IR-frame nulstiller nedtællingen, også én, der kun tænder displayet. Frames,
+  der sluges, fordi de har samme toggle, nulstiller ikke (FR-707).
+- Overlayet vises med 100 % baglys, og `T_DIM` står stille (§9.35). D333 sætter ikke baglyset.
+- Annullering fra menuen kører menu-exit, så mute ikke bliver hængende (§9.36). D333 går
+  direkte til action.
+- Kilde: D333 `app_standby.c` og `gui_auto_timeout_overlay.c` på `origin/main` (`fe1787d`).
+
+### 2026-11-27 (område 6, SYSTEM ERROR)
+
+FR-830 er skrevet i §4.10, og §9.32 og §9.33 er tilføjet (Michael):
+
+- Kodetabellen følger [D333] FR-530 og er tilpasset Helios' busser. I2C2 har U26, EEPROM og
+  DAC-modulet. I2C3 har U16/U20.
+- E21/E22 er U16/U20 døde, og E23/E24 er SDA/SCL på I2C3. Det er nyt i forhold til D333.
+- E21–E24 låser output-mute på U26 som D333 §9.40 (§9.32). Det virker også ved en låst I2C3.
+- E13 bygger på et hjerteslag på U26 byte 1 (`T_E13` = 5 s).
+- E31 vises som i D333 (§9.19). Hængelås-ikonet er ikke afgjort.
+- To nye hardwarespørgsmål i §11.6: udgangsniveauet ved høj-Z på U16/U20, og om standby er en POR.
+
+### 2026-11-27 (område 6, krav til skærme)
+
+Kravene til skærmkatalog og skift er skrevet i §4.10 (Michael):
+
+- FR-800, FR-810, FR-811 og FR-812 følger [D333] med Helios' forskelle: ingen monitor og
+  ventilator, Green bias, AV på input 3 og 4, to AC-fejlskærme og `T_DIM` på 8 s.
+- FR-880 (300 ms ved skærmskift) og FR-881 (fade) er Helios-specifikke. D333 har ingen af dem.
+- Fade blokerer ikke i 2.0 (§9.31).
+- FR-882 (menu) henviser til FR-314 for mute. D333 løser det med FR-316 i `app_audio_ctrl`.
+
+### 2026-11-27 (område 6, legacy)
+
+Legacy-afsnittet i §4.10 er skrevet (Michael godkendte udkastet):
+
+- Skærmkatalog med 23 skærme (`le_gen_init.h:40-62`), drift-skærme og menu ind og ud
+  (`app.c:107-125`), display-modes, omdøbning og fade.
+- Det er præciseret, at kun off sætter `dispSleepActiveFlg` (`screen_Action.c:345` er
+  udkommenteret). Dim tæller derfor som dæmpet over for IR.
+- Fade (40 × 50 ms) er tilføjet i §5 som TIM-xx.
+- Undermenuernes egen adfærd er ikke læst. Den er dækket af område 3–5 eller hører til
+  område 7.
+
+### 2026-11-27 (område 6, fund placeret)
+
+De 8 fund fra log-posten "område 6, læst" er placeret (Michael):
+
+1. **Format-string:** §9.28. Inputnavne er data, `%` er et almindeligt tegn, og tastaturet er
+   uændret.
+2. **Buffere:** NFR-021 er udvidet. `setFromCStr` klipper og skriver ingen terminator
+   (`legato_fixedstring.c:193-205`), så der er intet overløb uden fund 1. Display-modeteksterne
+   er op til 8 tegn ("AUTO OFF"), ikke 4.
+3. **Genereret kode:** NFR-015 og §9.29 følger [D333] rebuild: `touch_bridge.c` med en egen
+   `SYS_INP`-lytter. Touch-genopretningen i `DRV_TOUCH_STATE_ERROR` (#60, #103) er den eneste
+   sanktionerede håndrettelse med en genindsættelsesprocedure.
+4. **§3.2:** Linjen om volumenskrivningen er rettet. Den sker i `updateActionScreen` og
+   `updateSimpleViewScreen`.
+5. **Pickup og AV:** Noteret som legacy i §4.10. Kravene skrives sammen med [D333] FR-850 og
+   FR-861.
+6. **Død overlay-logik:** §9.30.
+7. **Mute-krydset:** Observation under NFR-020. Skærmtjekket hører hjemme i GUI-funktionen.
+8. **Fonte:** GUI-002 er skrevet ind i §3.3 med en fonttabel. Alle dynamiske kilder er dækket
+   (inputnavne bruger `Avenir18` og `Avenir64`). GUI-001 er ikke undersøgt.
+
+### 2026-11-27 (D333-referencer)
+
+- D333-referencerne i PRD'en er sammenlignet med D333 `origin/main` (`fe1787d`, 2026-11-17).
+  Grundlaget var det lokale checkout (`d0cde33`, 2026-10-28), som område 1–5 blev læst fra.
+- Alle refererede moduler og filer findes. Ingen FR-, TIM- eller §9-numre er flyttet. D333 har
+  tilføjet FR-530, FR-850/860/861 og §9.40–9.45.
+- **Rettet i PRD:** §9.19 havde "en NACK eskalerer straks", men siden D333 #408 bruger NACK
+  budgettet, og kun `ERR_PARAM` eskalerer straks. §8 har nu bænkstatus i stedet for
+  "_tjekkes_": Auto Standby (#115, 2026-06-30), `svc_power` (#52, 2026-06-25), IR-kilde (#56,
+  2026-06-30). Superloopen har intet eget issue og er kun bevist indirekte gennem #52–#56.
+
+### 2026-11-27 (område 6, læst)
+- **Beslutninger (PRD §1 og §4.10):** D333 læses fra `origin/main`. `SN_SET` udgår.
+  `errorDisplay` bliver SYSTEM ERROR-skærm efter D333 FR-530 (fx I²C-busfejl), med en
+  kodetabel til Helios.
+- **Fund, der venter på Michaels placering i §9 eller §10 (kode læst):**
+  1. **Format-string:** Et inputnavn med `%` fra tastaturet (`Screen_Qwerty_Keypad.c:36`) bruges
+     som format i `sprintf(cCharBuffer2, inpNames[...])` (`Screen_SimpleView.c:51`, `:92`,
+     `uart_control.c:308`). Det er udefineret adfærd og kan skrive ud over `cCharBuffer2[16]`.
+  2. **NFR-021:** Buffer mod kapacitet:
+     - `Screen_SimpleView.c`: 8 mod 16 (`:10`/`:91`) og 9 mod 16 (`:12`/`:160`).
+     - `Screen_Qwerty_Keypad.c`: 9 mod 16 (`:29-30`/`:272-273`).
+     - `legatoCharBuffer`: 8 mod 16 (`ui_globals.c:24`, `screen_Action.c:758`,
+       `Screen_SimpleView.c:101`).
+     - Ok: inputnavne, Fs og FW (16 mod 16) og SN (8 mod 6).
+  3. **MCC-001:** De genererede filer `le_gen_harmony.c:114-130` (touch-hooks til
+     volumen-repeat) og `drv_touch_controller.c:403-415` (I²C1-genstart og
+     `ActionTouch_OnError` ved touch-fejl) er rettet i hånden. En regenerering fjerner
+     rettelserne. NFR-015 nævner kun `tasks.c`.
+  4. **§3.2 linje 108 er forkert:** Volumenskrivningen over I²C sker i `updateActionScreen`
+     (`screen_Action.c:1394-1404`), ikke i `ActionScreen_VolumeUiPump`.
+  5. **Huller:**
+     - **Pickup MM/MC:** Ved et skift sættes niveauet til 0, valget gemmes, U26 sættes, og der
+       vises en progressbar til 100 med et trin hver 250 ms, i alt 25 s
+       (`Screen_Pickup_Selection.c:49-74`).
+     - **AV-skærmen:** Ingen, input 3 og 4 er toggles, og valget gemmes på `OnHide`
+       (`Screen_AV_Setup.c`).
+     - Ingen af de to står i PRD'en.
+  6. **Død logik:**
+     - `prevStateForOverlay` tildeles aldrig, så overlayenes `OnHide` sætter tilstanden til
+       `INIT` (`Screen_SimpleView.c:256-272`, `app.c:84`). Den nye skærms `OnShow` overskriver
+       den.
+     - `uiOverlayActive` sættes aldrig til 1.
+     - `filterSimpleView_OnShow` sætter `APP_STATE_IDLE` (`:179`), men de to andre overlays
+       gør ikke.
+  7. **NFR-020:** `updateSimpleViewScreen` skriver mute-krydset hvert tik uden at tjekke den
+     aktuelle skærm (`Screen_SimpleView.c:28-31`). Kaldet er dog gated i `app.c:205`.
+  8. **GUI-002 (ikke færdigt):** De fleste fonte har 0x20–0x7E og 0xC5–0xD8. `avenir48` har kun
+     0x20 og 0x23–0x5A, så den mangler Æ, Ø, Å og `! ' ^ _ ~`, som tastaturet har. Det er ikke
+     fastslået, hvilken font de dynamiske inputnavne bruger (`fontList`,
+     `le_gen_stringtable.c:378`).
+- **Adfærd, der skal ind i §4.10 (kode læst):**
+  - **Display-modes:** 100/75/50/25 % giver PWM 100/60/40/15. Dim og off giver 100 % ved
+    aktivitet og derefter 15 % eller 0 efter T_DIM (`Screen_Display_Setup.c:14-45`,
+    `screen_Action.c:336-369`).
+  - **Skærmskift:** Baglyset står, og `setDisplayIntensity()` kaldes 300 ms efter `OnShow` på
+    action og simple view (`Display_Backlight.c:38-46`, `screen_Action.c:769-775`). Touch på
+    simple view slukker baglyset før skiftet (`Screen_SimpleView.c:78-86`).
+  - **Menuen:** Baglys 100 %. Knapperne Digital og Pickup skjules uden modul
+    (`Screen_Main_Menu.c:65-77`). Green bias er altid synlig.
+  - **Omdøbning:** 8 tegn. Tastaturet har A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK
+    (`Screen_Qwerty_Keypad.c`).
+  - **Fade:** Fade ind og ud tager 40 × 50 ms og blokerer (`Display_Backlight.c:4-24`, kaldt
+    fra `On_Off_Control.c:919`, `:1059`).
+
+### 2026-11-27 (område 5, krav)
+- Krav til 2.0 i §4.9: FR-700–705 efter D333, FR-706 (power og opvågning) og FR-707
+  (display slukket eller dæmpet) er Helios-specifikke. Kravet om en UART-hændelseslinje pr.
+  IR-kommando er lagt videre til område 8. Område 5 er gennemgået.
+
+### 2026-11-27 (område 5)
+- Legacy i §4.9: dekoder, toggle og hold, kommandotabel, overlays, display-wake, standby og
+  opstart samt IR-kilde. D333's løsning er bænkbevist (#56, #162, #280 del B).
+- §2 er rettet: `IR_RC5` er RH3, og RH11 er `IR_SOURCE`. Kommentaren i
+  `On_Off_Control.c:1162` er forkert.
+- **Beslutninger:**
+  - §9.20: IR samples i CN-ISR'en som D333, med RC5X og Helios' tider. Tiderne bevises på
+    bænken med en Arduino som IR-kilde. §9.12 og NFR-010/011 er rettet til D333's bus-guard.
+  - §9.21: I standby tæller kun 12/123.
+  - §9.22: Under opstart virker kun sluk (12/124) fra ON4.
+  - §9.23: Et inputvalg, der intet ændrer, gør intet.
+  - §9.24: Overlay-timeren genstartes ved tryk.
+  - §9.25: IR blokerer ikke.
+  - §9.26: Død kode, og kode 21 ignoreres.
+  - §9.27: IR-kilden gemmes straks som D333 FR-705. Først placeret i §10.4 under den forkerte
+    antagelse, at D333 ingen IR-kilde har.
+
+### 2026-11-27 (område 4, krav)
+- Krav til 2.0 i §4.6: FR-203, FR-400–406 efter [D333], FR-407 (moduldetektion) og FR-410
+  (green bias). FR-106 har ingen fejl-triggere fra DAC/U26. Område 4 er gennemgået.
+- **Beslutninger:**
+  - DAC-init i ON5 blokerer med watchdog-strobe som [D333] (undtagelse i NFR-011).
+  - Et fejlet digitalt skift prøves igen som [D333] §9.28 (§9.19).
+- §5 har seks nye TIM-rækker, og §8 har rækker for DAC-modul (bænkbevist, D333 #53), retry
+  (host-verificeret, D333 #234) og green bias.
+
+### 2026-11-27 (område 4)
+- Område 4 (DAC-modul, U26, digital setup og green bias): legacy er beskrevet i §4.6 (kode
+  læst).
+- §3.2 er rettet: amp-status polles også via `checkStatus()` i seks skærmtilstande.
+- **D333-genbrug:** Det er samme DAC-modul med de samme adresser. `drv_es9039`,
+  `drv_ak4118`, `drv_u26` og `svc_dac` er bænkbevist med Audio Precision (D333 #53).
+- **Beslutninger:**
+  - User-mute holder på tværs af digitale skift. Der unmutes kun i `svc_mute` med lock-gate
+    på USB og uden mute-blip (§9.13).
+  - Phono gendannes også uden DAC-modul (§9.14).
+  - Fs opsamles i `svc_dac`, uafhængigt af skærmen (§9.15).
+  - Fs-opslag tjekkes mod tabellens længde (§9.16).
+  - Død kode droppes, og EEPROM 0x08 reserveres (§9.17).
+  - Green bias på AV bruger 66 (§9.18).
+  - Filtret går rundt på IR og stopper på touch (§10.2).
+  - Green bias følger `curLvl` (§10.3).
+- **Fælles erfaringer:** WDT-005 er afgjort og har givet et krav om reset-årsag i §4.12.
+  Vandmærket er nu WDT-005. Tilføjelser til SVC-009 (Helios er ikke ramt) og GUI-002
+  (glyf-intervaller) er skrevet i `claude-setup`.
+- **Åbent:** expander-navne (§11.5) og hardwarespørgsmål (§11.6). Digital gain støtter 1 dB pr.
+  trin (§11.4). FR-320 bruges ikke i D333.
+
+### 2026-11-27 (område 3)
+- Område 3 (input, volumen, level match, balance og AV) er gennemgået i PRD §4.2, §4.3, §3.3,
+  §5, §8, §9.10–9.12, §10.1 og §11.4 (kode læst).
+- **D333-genbrug:** `drv_volctl`, `svc_volume`, `svc_mute`, `svc_input` og `app_audio_ctrl`
+  er bænkbevist på D333 (#54, #169, #170, #173–175).
+- **Helios-parametre:**
+  - 11 inputs, AV på input 3 og 4 med indeks 66, og −6 dB på input 4 og 5.
+  - To expandere (L og R) med indeks 0–84 og make-before-break i tre faser på 2 ms.
+  - Balance og start/max-grænserne 0–66 og 20–84.
+- **Beslutninger:**
+  - Relæ-indekset har altid loft ved 84 (§9.10).
+  - Mute sætter niveauet til 0 før relæerne, som på D333 (§9.11). Helios er en forforstærker.
+  - Ingen IR-guard under make-before-break (§9.12).
+  - Balance bevares (§10.1).
+  - Legato-kapaciteten afledes af bufferen (NFR-021).
+- **Åbent:** Er det 1 dB pr. relæ-trin på Helios (§11.4)?
+- FR-320 (balance) er et nyt nummer. Det er ikke tjekket, at D333 ikke bruger det.
+
+### 2026-11-27 (område 2)
+- Område 2 (power) er gennemgået i PRD §2, §4.1, §5, §8 og §9.4–9.9 (kode læst).
+- **Standby på Helios:** MCU'en har forsyning i standby og ligger i deep sleep, eller i IDLE
+  ved manuel sluk med aktivt 12V-link.
+  - Opvågning fra deep sleep er et reset.
+  - D333 har ingen tilsvarende kode, for dér ejer U12 tænd/sluk og 12V-linket.
+- **INT0 er en AND-gate** af knap, IR og 12V-link. Signalerne er bekræftet af Michael;
+  polariteten er udledt af koden og ikke tjekket i diagrammet.
+- **Beslutninger (§9):**
+  - AC-målingen afgøres ved majoritet som på D333.
+  - Spændingssettingen seedes ved første boot.
+  - Noise-guarden evalueres i hvert tick.
+  - Låsen for venstre forsyning nulstilles i hver ON-periode.
+  - OFF gemmer ikke under opstart.
+  - Død power-kode videreføres ikke.
+- **Beslutning:** Udløber Auto Standby, mens 12V-linket er aktivt, behandles det som en
+  manuel sluk (FR-107/121).
+- **Afvist kandidat:** Timer-handles i `SYS_TIME` er sikre mod genbrug, fordi handlet
+  indeholder en token (`sys_time.c:137-147`, `:580`).
+
+### 2026-11-27
+- PRD for 2.0 er startet på branch `docs/prd-2.0` (`PRD_HELIOS_2.0.md`). Skelettet følger
+  D333, og kravnumrene genbruger D333's numre, hvor områderne svarer til hinanden.
+- Område 1 (eksekveringsmodel) er kode læst. Det nye fund i forhold til #3 er, at der
+  udføres arbejde i interrupt-kontekst:
+  - INT0 kører `wakeUp()` med IR-poll i op til 500 ms og 20 ms delays.
+  - `SYS_TIME`-callbacks kalder Legato og backlight.
+  - Bootloader-CN skriver `appData.state` fra ISR.
+
+  Guarden i `app.c:187` er død kode. Det hele står i PRD §3.2 og §9.
+- Beslutning: UART-testinterfacet er altid aktivt i 2.0, i alle tilstande (PRD §9.3).
+  _Erstattet 2026-11-27 af §9.51: Kommandoer udføres kun i et vindue. §9.3 dækker nu kun, at RX
+  tømmes i alle tilstande._
+- Beslutning: Helios 2.0 genbruger D333's testede løsninger. Ved konflikt gælder D333's kode
+  og Helios' parametre, som brugeren kan mærke (PRD §1 og §8).
+- Ventende: claude-setup er 8 commits bagud og har ucommittede ændringer i `PLAN.md` og
+  `README.md` på denne maskine. Ny erfaring efter vandmærket: WDT-005 (MX-specifik).
 
 ### 2026-11-26
 - De fælles erfaringer er gennemgået mod 1.0 (kode læst, intet set på hardware). Vandmærket

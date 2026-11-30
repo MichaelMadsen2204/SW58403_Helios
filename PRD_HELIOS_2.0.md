@@ -1,17 +1,19 @@
 # PRD — Helios SW58403 firmware 2.0
 
-> Version 0.1 — udkast under opbygning (#1)
+> Version 1.0 — klar til implementering (#1)
 > Mål: en ny firmware med **funktionel paritet** med Helios FW 1.0 (tag `v1.0`, `271ed26`)
 > på **uændret hardware**, med **Auto Standby** som eneste nye funktion.
 >
 > Normative referencer:
 > - **[LEGACY]** `App/src/` på tag `v1.0` — adfærdsreference og orakel
-> - **[D333]** `D:/MPLAB/d333/PRD_D333_REBUILD.md` — skabelon for arkitektur og krav
+> - **[D333]** `PRD_D333_REBUILD.md` i D333-repoet, læst på `origin/main` @ `fe1787d` — skabelon
+>   for arkitektur og krav (stien til checkout'et er forskellig på de to maskiner)
 > - **[CONV]** Firmware Conventions — Gryphon Audio Embedded Projects (som i D333)
 > - **[KNOW]** `claude-setup/knowledge/` — fælles erfaringer (ID'er som `MCC-006`)
 >
 > Nøgleord: **SKAL** = ufravigeligt krav. **BØR** = krav medmindre afvigelse begrundes.
-> **KAN** = valgfrit. Krav er nummererede (`FR-xxx`, `NFR-xxx`, `TIM-xx`). Hvor et område
+> **KAN** = valgfrit. Krav er nummererede (`FR-xxx`, `NFR-xxx`, `TIM-xx`), og det samme er
+> tests (`TST-xx`) og bænktests (`BNK-xx`). Hvor et område
 > svarer til D333, genbruges D333's nummer, så de to PRD'er kan krydsrefereres.
 >
 > Evidens for legacy-adfærd: **kode læst** `fil:linje` mod `v1.0`, medmindre andet står.
@@ -2492,8 +2494,8 @@ adfærd, er markeret **(adfærd)**.
     - **SN (legacy, kode læst):** Ifølge headeren gemmer `SN:584dddd` serienummeret
       (`app_usb_cmd.c:10`). Handleren og SN-linjen i kvitteringen er udkommenteret (`:122-143`,
       `:174-175`, `:335-339`). SN sættes og læses kun via UART (§4.12).
-    - **ERROR:** [D333]'s `ERROR` og `ERROR=CLEAR` læser og rydder FR-515's gemte fejlbyte. Helios har
-      ingen gemt fejlstatus. FR-515 gælder ikke (§4.10), 0x51:0x00 er reserveret (§9.17), og FR-830
+    - **ERROR:** [D333]'s `ERROR` og `ERROR=CLEAR` læser og rydder [D333] FR-515's gemte fejlbyte. Helios har
+      ingen gemt fejlstatus. [D333] FR-515 gælder ikke (§4.10), 0x51:0x00 er reserveret (§9.17), og FR-830
       gemmer intet.
     - **2.0:** Ingen `SN:`- eller `ERROR`-kommando og ingen SN-linje i kvitteringen. En sådan linje
       afvises som ugyldig (§9.55).
@@ -2692,8 +2694,8 @@ adfærd, er markeret **(adfærd)**.
 5. ~~**Expander-navne** (område 4).~~ **Afgjort 2026-11-27:** Navnene følger funktionen.
    `drv_mbexp` er mainboardets expander (0x23, U26 i Helios), og `drv_dacexp` er DAC-modulets
    (0x20, `drv_u26` i [D333]) (§3.1, §4.6).
-6. **Hardware-spørgsmål til DAC-modulet og U26** (område 4). Besvaret af Michael 2026-11-27,
-   undtagen det sidste punkt:
+6. ~~**Hardware-spørgsmål til DAC-modulet og U26** (område 4).~~ **Afgjort 2026-11-27 (Michael):**
+   Alle punkter er besvaret:
    - ~~U26 byte 1 bit 2.~~ **Afgjort:** U26 er en PCAL6524. P1_1 er `DAC_REGI` (DAC-modul
      tilsluttet), og P1_2 er `!DAC_MUTE/LOCK/MQA_INT`, interruptet fra DAC-modulet (§4.6).
    - ~~Autoincrement på DAC-modulets expander.~~ **Afgjort:** Den er også en PCAL6524, så AI-bitten
@@ -2708,7 +2710,7 @@ adfærd, er markeret **(adfærd)**.
      (§4.14, §9.52).
    - ~~Strømbegrænsning af VBUS.~~ **Afgjort:** VBUS går gennem en MICROSMD050F som i [D333]. Efter
      PTC'en måles den halve VBUS-spænding på `USB_VBUS_ANA` (RE4), og 2.0 overvåger den (FR-1304).
-7. **Bootloader-pinnen RA5** (§4.13, §10.7).
+7. ~~**Bootloader-pinnen RA5** (§4.13, §10.7).~~ **Afgjort 2026-11-27:** Begge punkter er besvaret:
    - ~~Hvad den er fysisk.~~ **Afgjort 2026-11-27:** En knap bag et hul i bagpladen ved USB-stikket,
      som betjenes med en papirclips, som i [D333]. Brugeren kan nå den (§10.7).
    - ~~Pull-up.~~ **Afgjort 2026-11-27:** Der er ingen ekstern pull-up. MCU'ens interne pull-up

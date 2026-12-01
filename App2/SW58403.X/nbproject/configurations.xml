@@ -452,6 +452,7 @@
           <itemPath>../src/config/default/p32MZ2064DAR176.ld</itemPath>
         </logicalFolder>
       </logicalFolder>
+      <itemPath>../src/config/default/app_mz.ld</itemPath>
     </logicalFolder>
     <logicalFolder name="SourceFiles"
                    displayName="Source Files"
@@ -847,6 +848,7 @@
   </logicalFolder>
   <sourceRootList>
     <Elem>../src/gui</Elem>
+    <Elem>../src/config/default</Elem>
   </sourceRootList>
   <projectmakefile>Makefile</projectmakefile>
   <confs>
@@ -892,6 +894,10 @@
         <makeCustomizationEnableLongLines>false</makeCustomizationEnableLongLines>
         <makeCustomizationNormalizeHexFile>false</makeCustomizationNormalizeHexFile>
       </makeCustomizationType>
+      <item path="../src/config/default/p32MZ2064DAR176.ld"
+            ex="true"
+            overriding="false">
+      </item>
       <C32>
         <property key="additional-warnings" value="false"/>
         <property key="addresss-attribute-use" value="false"/>

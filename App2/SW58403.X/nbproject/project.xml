@@ -10,6 +10,7 @@
             <make-dep-projects/>
             <sourceRootList>
                 <sourceRootElem>../src/gui</sourceRootElem>
+                <sourceRootElem>../src/config/default</sourceRootElem>
             </sourceRootList>
             <confList>
                 <confElem>

@@ -46,6 +46,11 @@ afhænger derfor ikke af MCC.
 | `test_mock_drv_time` | Tids-mocken og eksemplet på en driver-seam | NFR-014 |
 | `test_cfg_product` | Produktparametrene og headerens `_Static_assert`'er | #27, FR-200 |
 | `test_svc_power` | ON/OFF-tilstandsmaskinen: ON1–8, OFF1–4, sluk-årsager og tider | #7, TST-10, FR-106 |
+| `test_drv_ir_rc5` | RC5/RC5X-dekoderens kerne, S1-kontrakten og sample-skemaets grænsetider | TST-08, FR-700, §9.20 |
+| `test_mock_drv_ir_rc5` | Mocken af dekoderens API (frame i kø, Init-tæller) | #8, CONVENTIONS §11 |
+| `test_app_ircmd` | IR-kommando → handling, gating, overlays, slukket/dæmpet display | TST-08, FR-701–707 |
+| `test_app_ir` | Toggle og hold, power-undtagelser, wake-guard, accept-tidsstempel | TST-08, FR-702, FR-707 |
+| `test_svc_debounce` | Generisk tick-debouncer, begge flanker og starttilstand | #8, TST-57 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

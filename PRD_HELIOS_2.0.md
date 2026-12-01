@@ -1126,7 +1126,7 @@ Numrene følger [D333] FR-700–705. FR-706 og FR-707 er Helios-specifikke.
     - Filter, DSD-LP og Gain på en simple-lignende skærm behandles, og displayet tændes
       ved skærmskiftet.
     - Alle andre kommandoer tænder kun displayet. Frames med samme toggle sluges, indtil et
-      nyt tryk kommer.
+      nyt tryk kommer. Undtaget er 124, der slukker uanset toggle (FR-702, §9.66).
   - **Dæmpet display:** Displayet tændes, og kommandoen udføres.
   - **Efter en accepteret kommando** genstartes T_DIM og på action-skærmen T_ACTIONVIEW.
     "Accepteret" betyder en gyldig frame, som [D333] `app_ir` har accepteret på toggle,
@@ -1737,7 +1737,7 @@ op er Helios-specifikke.
 | TST-04 | USB-lock-gate: alle fire kombinationer af kabel og lock, statusskift under afspilning og skift mellem USB og S/PDIF | FR-404, FR-405 |
 | TST-06 | EEPROM-service: pack og unpack, defaults ved tom EEPROM, update-semantik, persist-guards og fejl ved mock-NACK | FR-1001, FR-1002, §9.42, §9.43 |
 | TST-07 | UART-parser: alle kommandoer, ugyldige rammer, grænseværdier, `$C`'s bitmaske (§6), vinduet, RX-fejl, resync på `$` og `uart eeprom error` | FR-1200, §9.45–9.51, §9.64, §9.65 |
-| TST-08 | IR: dekoderens `DecodeHalfBits`, kommando → handling, toggle og hold, gating og overlays | FR-700–707, §9.20 |
+| TST-08 | IR: dekoderens `DecodeHalfBits`, kommando → handling, toggle og hold, gating og overlays | FR-700–707, §9.20, §9.66 |
 | TST-10 | Power-tilstandsmaskinen: trinenes rækkefølge, guards og tider uden ægte delays | FR-100–106 |
 | TST-50 | `app_health`: latch, undertrykkelse, højst 5 koder, kvittering og navigation. Skal også dække `_Static_assert` for `T_bus` | FR-830 |
 | TST-51 | Boot-beslutning efter opvågning fra deep sleep, med noise-guarden på 500 ms | FR-120, §9.6 |
@@ -2657,6 +2657,16 @@ adfærd, er markeret **(adfærd)**.
       efterfølgende rammer, og der kommer ingen falske fejllinjer i UART-oraklet.
     - **Synlig adfærd:** Bytes uden `$` foran giver ikke længere `uart read error`. En ramme
       efter støj udføres korrekt.
+66. **(adfærd) 124 slukker, også mens wake-guarden står** (beslutning 2026-12-01, #8, §4.9).
+    - **Legacy (kode læst):** Wake-guarden tjekkes, før undtagelsen for 124 gælder
+      (`IR_control.c:781-788` før `shouldProcessCommand`, `:693`). Har en anden kode vækket et
+      slukket display, sluges en 124 med samme togglebit, og display-timeouts genstartes.
+    - **2.0:** FR-702's undtagelse går forud for wake-guarden i FR-707. I ON accepteres 124
+      uanset toggle, også under guarden. Andre frames med samme toggle sluges stadig.
+    - **Begrundelse:** 124 er den diskrete sluk-kode. Styringsanlæg og IR-repeatere sender ofte
+      koder med fast togglebit, og sluk skal virke, uanset hvilken kode der kom før.
+    - **Synlig adfærd:** Kun når 124 følger efter en vækkende kode med samme togglebit, fx fra
+      et styringsanlæg. Så slukker Helios, hvor 1.0 ikke reagerede.
 
 ---
 

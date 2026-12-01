@@ -9,23 +9,60 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   Den er bit-identisk med release-filerne i marken, både app og BTL (bekræftet 2026-11-30, PRD §11.2).
 - App og BTL bygger rent fra en frisk klon (bekræftet 2026-11-26), også efter oprydningen af
   backupfiler i `App/src`, og efter at `nbproject/Makefile-*.mk` er taget ud af git.
-- PRD 2.0 er version 1.0 (2026-11-30).
+- PRD 2.0 er version 1.0 og merget til main (PR #4). Den er delt i 22 issues (#5–#26),
+  mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
+  main (PR #28, `79a668a`).
+- **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
+  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`), `svc_power` (#7) (PR #32, `3f57b12`), IR (#8) (PR #33, `054baa3`) og volumen (#9) (PR #34, `ff3009d`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
+  (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
+  or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
+  Host-bygget (cmake og ninja) og Python-vagterne kører fint.
+  | Branch | Issue | Indhold | Tests |
+  |---|---|---|---|
+  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
+  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
+  | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
+  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
+  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **Flettet** 2026-12-01 (PR #33, `054baa3`). 105 |
+  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break, `SvcVolume_TakeFault()` | **Flettet** 2026-12-01 (PR #34, `ff3009d`). 63 |
+  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
+  | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
+- Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel"). De 7
+  review-beslutninger er taget 2026-12-01 og står også som kommentarer. `cfg_product` er nyt
+  issue #27.
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
 
-1. **PRD 2.0 er version 1.0 (#1):** Alle områder og §1–§11 er gennemgået, og der er ingen åbne
-   spørgsmål (se log "PRD 1.0"). Branch `docs/prd-2.0` merges til main via PR med merge-commit.
-   Michael merger.
-2. **Efter merge:** Del PRD'en i issues med `/to-issues` (tracer-bullet-skiver, D333's
-   rækkefølge som skabelon).
-3. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+1. **Ryd lokale hjælpe-branches** på arbejds-pc'en. De kræver `git branch -D`, som
+   guardrail-hooken blokerer fra Claude, så Michael sletter dem selv: `backup/app2-ir-presquash`
+   (`49e4a7e`, PR #33 er flettet), `squash/app2-volume` (= `ed74cf5`) og
+   `backup/app2-volume-presquash` (`3f41a72`, PR #34 er flettet). Når overdragelses-PR'en er
+   flettet, kan `wip/2026-11-30` også slettes, lokalt og på origin. Næste session starter en ny
+   `wip/<dato>` fra main.
+2. **Ret review-fundene** på #10–#11 i flet-rækkefølgen. Næste er #10 (`feat/app2-persist`).
+   Beslutningerne står som kommentarer på issues. Kan køres AFK.
+   - **#10 og volumengrænserne:** `cfg_settings.h` fjerner `CFG_SETTINGS_STARTLVL_MAX`/`MAXLVL_MAX`
+     og bruger `cfg_volume.h`. `svc_settings` klemmer max til 20–84 og max ≥ start (beslutning på
+     #9). PRD §9.41-rækken "startLvl, maxLvl" rettes til FR-303 via en PRD-branch til main.
+   - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
+     kommer den grønne commit. Begge squashes før merge.
+   - **#27 er stadig åben:** #8 bruger nu `CFG_PRODUCT_*`. Når #11 (uart) rebases, gælder det
+     samme for `app_uartfmt.c:24, 33`. Når #10 rebases, skal `CFG_SETTINGS_INPUT_COUNT`
+     defineres ud fra `cfg_product.h` (én kilde). #9 gør det allerede for
+     `CFG_VOLUME_FIRST_DIGITAL_INP`. Luk #27, når #11 er flettet.
+   - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
+3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → ~~volume~~ → persist → uart.
+   Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
+   så hver fletning efter den første giver en triviel konflikt.
+4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
-4. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+   UART-RX-overløb ved rammer i træk (§9.49) skal måles.
+5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-5. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -36,6 +73,267 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (overdragelsen flettet til main, hook rettet)
+
+- `wip/2026-11-30` er merget ind på `docs/overdragelse-til-main` fra main, og den har en PR mod main.
+  Den eneste konflikt var vandmærket i `CLAUDE.md`, hvor `HOST-001` fra wip blev valgt. Mains
+  afsnit om App2 og linkerscript (`app_mz.ld`, `.reset` = `0xBD000200`) manglede på wip og er
+  bevaret.
+- `claude-setup` `a7053f8`: `block-dangerous-git.ps1` bruger nu `-cmatch`, så den sikre
+  `git branch -d` ikke længere blokeres som `-D`. Testet med 8 tilfælde. Den anden maskine
+  henter rettelsen med `pull --ff-only` i `claude-setup`.
+
+### 2026-12-01 (PR #34 flettet)
+
+- Michael har flettet PR #34 (#9, volumen) som merge commit `ff3009d`. #9 er lukket.
+
+### 2026-12-01 (#9 rebaset, review-fund rettet, PR #34)
+
+- `feat/app2-volume` er rebaset på main. Den eneste konflikt var den trivielle i `CMakeLists.txt`
+  og `tests/README.md`. Includes havde allerede lagmappe.
+- `CFG_VOLUME_FIRST_DIGITAL_INP` er nu `CFG_PRODUCT_FIRST_DIGITAL_INP` (#27). Grænsen 6/7 var
+  allerede låst af testene for gain på input 6 og 7.
+- **Beslutning, I²C-fejl som hændelse (NFR-005):** `GetStatus()` er den aktuelle tilstand og ryddes
+  af en sekvens, der lykkes. `SvcVolume_TakeFault()` er læs og ryd og ryddes kun af læsning og
+  `Init`. App sender den videre til `app_health` (FR-830), ligesom D333. Beslutningen står på #9.
+  Rød fase i CI (`2976a12`): 53 tests og 1 fejl, præcis på `TakeFault() == true`.
+- OBS-fundene er lukket med tests for failsafe-ventetiden ved −1/præcis TIM-09 og for
+  `app_volrepeat` hen over tids-wrap.
+- Squashet med `cherry-pick -n` (rød ind i grøn) til 4 commits, og træet er bit-identisk med
+  `3f41a72`. Branchen er flyttet med `update-ref` med tjek af den gamle værdi. Hookens mønster for
+  `branch -D` er ufølsomt for store og små bogstaver, så det rammer også `branch -d`.
+  PR #34 er åben, og CI er grøn på `ed74cf5` (63 tests for #9).
+
+### 2026-12-01 (PR #33 flettet)
+
+- PR #33 (#8, IR) er flettet som merge commit `054baa3`, ligesom #32. Før fletningen var den
+  CLEAN, og CI var grøn på `9e29fb5`. #8 er lukket.
+- `backup/app2-ir-presquash` er ikke slettet endnu, fordi hooken blokerer `git branch -D`.
+
+### 2026-12-01 (#8 skridt 4, squash og PR #33)
+
+- **S1-kontrakten:** `drv_ir_rc5.h` siger nu, at ISR'en skal lægge `(IDLE, !IDLE)` i halvbit 0–1
+  (`DRV_IR_RC5_IDLE_LEVEL`, som D333). Kernen tjekker ikke S1's værdi: `(0,1)` afkodes. Begge
+  dele er låst af tests.
+- **Mock:** D333's API (`Init`, `GetCommand`, `SuspendDecode`) er erklæret og implementeres i #18.
+  `mock_drv_ir_rc5` er taget fra D333 1:1, med egen test.
+- **Beslutning, FR-707 som legacy:** I ON med slukket display tænder enhver tilladt kode
+  displayet og sætter wake-guarden, også 21, ukendte koder og 123 (`IR_control.c:747-767`).
+  App2's `known`-filter var en afvigelse fra PRD'en og er fjernet.
+- **Beslutning, sentinel:** `AppIr_HasAccepted()` fortæller, om der har været en accept, og 0 er
+  et almindeligt tidsstempel.
+- **Beslutning, FR-705:** IR-kilden hører ikke til #8. EEPROM ligger i #10, pinden i #18 og
+  skærmen i #21. Det står på alle fire issues.
+- Røde faser i CI: `00231ba` (FR-707) og `286b67b` (HasAccepted), med præcis de forventede
+  fejl. Squashet uden interaktiv rebase (cherry-pick `-n` parvis), og træet er bit-identisk med
+  `49e4a7e`. PR #33 er åben, og CI er grøn på `9e29fb5`.
+
+### 2026-12-01 (#8 skridt 3, mutationstests og §9.66)
+
+- Fire tests dræber de fire mutationer fra review-kommentaren på #8: 124 uanset toggle fra ON4,
+  124 før wake-guarden, Display-overlayet er ikke eksklusivt, og gain-grænsen på input 6.
+- Rød fase bevist i CI på `d3b6435` med mutationerne lagt ind i kilden: præcis de fire tests
+  fejlede. Grøn på `bdc4e19`. Kilden er `280d142` plus en kommentar.
+- **Beslutning (§9.66):** 124 slukker i ON, også mens wake-guarden står. Legacy tjekkede guarden
+  først (`IR_control.c:781-788`) og slugte en 124 med samme toggle efter en vækkende kode. FR-707
+  og TST-08 henviser til §9.66.
+
+### 2026-12-01 (PR #32 flettet, #8 skridt 1–2)
+
+- PR #32 (#7) er flettet (`3f57b12`).
+- `feat/app2-ir` er rebaset på main. Den eneste konflikt var den trivielle i `CMakeLists.txt` og
+  test-README. Branchen er force-pushet med lease (`5cfe517` → `fe3067b`).
+- Skridt 1 (`04b3776`): `app_ircmd` bruger `CFG_PRODUCT_INPUT_PHONO`, `_FIRST_DIGITAL_INP` og
+  `_INPUT_DSD`. `INPUT_MIN` og `DIRECT10` er blevet i `app_ircmd.h` som IR-semantik, og
+  `SELECT_MAX` og `DIRECT10` er bundet til `CFG_PRODUCT_INPUT_COUNT` med `_Static_assert`. De
+  fire testfiler inkluderer med lagmappe. CI er grøn.
+- Skridt 2: `AppIr_PowerFromSvc()` i `app_ir`. ON afgøres kun af `IsUserControlAllowed()`, og
+  RUNNING ON7 giver STARTING_LATE. Den tabeltestes ved at køre den rigtige `svc_power` gennem
+  hele cyklussen, et trin pr. række. §9.22 er testet (volumen i ON7 bliver blokeret, 124 slukker,
+  volumen i ON8 virker). Den røde fase er bevist i CI på `80a4168` (præcis de 4 nye tests
+  fejlede), og den grønne er `280d142`.
+
+### 2026-12-01 (#7 squashet, PR #32 åbnet)
+
+- **OBS-punkterne på #7 er afgjort: behold som D333.** `s_offReason` starter som `BUTTON` uden
+  `NONE`, og `GetStep` er tvetydig uden tilstand (D333 har begge dele, PRD §1). Headeren
+  præciserer kontrakten: læs `GetState()` før `GetStep()`, og `GetOffReason()` er kun gyldig
+  efter et accepteret sluk.
+- De røde commits (`a428820`, `a10cd1b`) er squashet ind i deres grønne (`fixup -C`), så der nu er 5 commits oven på
+  `256bcc5`. Træet er identisk med træet før squashen. Branchen er force-pushet med lease
+  (`7f30fab` → `7112fe3`), og CI er grøn.
+- PR #32 er åbnet med "Closes #7". Den nævner, at target-bygget mangler, og den uafklarede
+  observation om FR-106c i ON1–ON3.
+
+### 2026-12-01 (#7 svc-power: rebase og review-fund)
+
+- `feat/app2-svc-power` er rebaset på main (konflikten i `App2/CMakeLists.txt` var triviel) og
+  force-pushet med lease. Den har nu 6 commits oven på `256bcc5`, og HEAD er `7f30fab`.
+  CI er grøn (54 tests i `test_svc_power`).
+- Rettet: include med lagmappe i `test_svc_power.c` (§7) og en række i `App2/tests/README.md`.
+- **Venstre forsyning (FR-106d), besluttet:** Vagten er aktiv i hele STARTING og RUNNING, også
+  ON1–ON3. Legacy poller først fra ON4, fordi `app.c:166-169` springer pollen over, mens
+  `wakeUpFlg` er sat, og den ryddes i `initOnSekvens4()` (`On_Off_Control.c:946`). Det er en
+  bevidst afvigelse, og den står i PRD §9.7. TODO'en i `svc_power.c` er fjernet. PRD-rettelsen
+  ligger på feature-branchen og kommer på main med PR'en for #7.
+- **Uafklaret observation:** `PollPowerInputs_12V_ForOff()` (`app.c:168`) ligger bag samme
+  `wakeUpFlg`-return. Det er ikke undersøgt, om FR-106c ("under opstart") holder i ON1–ON3 i 1.0.
+- `SvcPower_IsUserControlAllowed()` er sand i RUNNING fra ON8 (`SVCPOWER_STEP_USER_CONTROL`), til
+  OFF starter. Den er tabeltestet over ON1–ON7, ON8, OFF1–4 og næste ON-sekvens. Rød i CI på
+  `a10cd1b` (2 forventede fejl), grøn på `7f30fab`.
+- Review-fundet om guarden i `SetPhonoStabilization` var delvist forkert, for den var allerede
+  dækket af `PhonoStabilizationIgnoredBeforeOn5`. Den manglende test af at trække phono tilbage i
+  ON5 er tilføjet.
+
+### 2026-12-01 (cfg_product, PR #31 flettet)
+
+- `App2/src/cfg/cfg_product.h` er kun data: antal input 11, phono 6, første digitale 7, DSD 7,
+  `"Helios"` og `"584"`. Med `_Static_assert` på reglerne mellem tallene. `test_cfg_product` oversætter
+  headeren på host. CI 9/9 grøn. PR #31 er flettet som `256bcc5` med "Refs #27", og issue'et er
+  stadig åbent (se Næste skridt).
+- Issue #27 sagde 10 input. Det rigtige tal er **11** (FR-200, 1.0 `screen_Action.c:483`,
+  `CFG_SETTINGS_INPUT_COUNT` på persist). Issue-teksten er rettet, og branch-basen er rettet til `main`.
+- Omfanget blev holdt smalt (Michaels valg): ingen produktblok, spændingsvariant eller PCM-/level-match-
+  grænser fra D333-skabelonen.
+
+### 2026-12-01 (PR #30 flettet, ON7/ON8-ejerskab)
+
+- PR #30 er flettet til main som merge-commit (`b50aab0`), og #5 er lukket. Branchen er ikke
+  slettet. Target-beviset er fortsat fra `5bee8d0`, og der er ingen hardwaretest endnu.
+- Beslutning om ON7/ON8 (reviewet på #7): `svc_power` ejer begrebet "brugeren må styre" med et
+  predikat, der er sandt fra ON8. App-laget har én mappefunktion til IR-konteksten (STARTING_LATE
+  = ON4–ON7, ON = ON8 og frem). RUNNING forbliver ON7, så FR-107 og §4.14 er uberørt. Beslutningen
+  er skrevet som kommentar på #7 og #8.
+- D333 `origin/main` står stadig på `fe1787d`. Der er ingen nye fælles erfaringer efter vandmærket.
+
+### 2026-12-01 (PR #29 flettet, PR #30 åbnet)
+
+- PR #29 er flettet til main som merge-commit (`e1fc1c1`), og #6 er lukket. Michael valgte at
+  flette uden endnu en gennemlæsning. Grundlaget var reviewet fra 2026-11-30 med alle fund rettet
+  og grøn CI.
+- Tjekket mod D333 `origin/main` @ `fe1787d` (som ikke har flyttet sig): Unity er bit-identisk.
+  `CONVENTIONS.md` afviger kun i §0 (Helios-noter), §1-undtagelsen for `svc_settings` og §7-noten
+  om host-stien.
+- MCC-009 er tjekket mod `feat/app2-skeleton`, og alle punkter er opfyldt: `app_mz.ld` er identisk
+  med `v1.0` og aktiv, `p32MZ2064DAR176.ld` er udelukket (`ex="true"`), `_RESET_ADDR = 0xBD000200`,
+  og RAM-reservationen er på plads. Vandmærket er flyttet til MCC-009 (`06c3eea`).
+- main er flettet ind i `feat/app2-skeleton` uden konflikt (skeleton byggede på host-infra).
+  Vagter, selvtests og host-byg er grønne lokalt. PR #30 er åbnet, og CI er grøn.
+- OBS: CI advarer om, at `actions/checkout@v4` kører på Node.js 20, som er udfaset. Det er ikke
+  akut, men kan løftes til v5 på et tidspunkt.
+
+### 2026-12-01 (PR #29 for host-infra)
+
+- PR #29 er åbnet for `feat/app2-host-infra` mod main og lukker #6. Main har kun PRD-commits fra
+  PR #28 ud over branchen, og en prøvefletning giver ingen konflikt.
+- Windows-kørsel i worktree `D:\mplab\Helios_pr29` på arbejds-pc'en: Konfiguration og byg er
+  grønne, og 7/8 ctest-mål består. `test_smoke.exe` nægtes start af Defender ASR-reglen
+  `01443614-CD74-433A-B99E-2ECDC07BFC25` (hændelse 1121 i Windows Defender/Operational), også når
+  Michael kører den selv. Den tidligere antagelse om, at det var Claude Codes sandbox, var forkert.
+- D333 har haft det samme problem siden september og har brugt CI som bevis. Hjemme-pc'en har
+  ikke reglen. **Michaels valg:** CI er også beviset for Helios' host-tests. Det står nu i CLAUDE.md
+  under Byg.
+
+### 2026-12-01 (#6 review-fund rettet)
+
+- PR #28 var flettet, da sessionen startede. Byg-resterne i `App2/` på `wip/2026-11-30` er slettet.
+- **`feat/app2-host-infra`, `c1938f1`..`ddf5a60`, CI grøn.** Opsummeringen står som kommentar på #6.
+  - Rød-beviset dømmes nu i `run_tests.ps1 -ProveRed`: netop `test_Smoke_ForcedRedFails:FAIL` skal
+    stå i loggen. Det er set i CI-loggen. ctest kører med `--no-tests=error`.
+  - Lagvagten fanger flade includes og drv→Cfg. Markørvagten læser `//`. UTF-8-vagten dækker
+    scripts, docs og `CMakeLists.txt` (Michaels valg).
+  - **§7 håndhæves på host (Michaels valg):** Host-include-stien er smal som på target (`src`,
+    `tests`, `mocks`), og vagten flager bare kryds-lags-includes. En selvtest i `18c7cbe` holdt
+    fejlagtigt en bar include nedad for grøn. Det er rettet i `e5bee95`.
+  - CONVENTIONS har fået §7-noten og §1-undtagelsen for `svc_settings` (beslutningen på #10).
+- Alle seks `feat/app2-*`-branches er grønne mod de nye vagter (kørt lokalt mod `origin`). De fem
+  testfiler med bare includes står under Næste skridt 3.
+
+### 2026-12-01 (PRD-rettelser, PR #28)
+
+- **PRD-rettelserne efter review-beslutningerne** står på `docs/prd-review-rettelser` (`8f2a3a1`),
+  og PR #28 er åbnet mod main:
+  - Auto Standby ligger på 0x0E, og 0x0D er reserveret.
+  - Volumengrænserne er ens i FR-303 og §9.41.
+  - `$E` har fået kvittering og resultatlinjer.
+  - Nye punkter: §9.64 (`uart eeprom error`) og §9.65 (resync på `$`).
+  - §9.60 siger nu, at `app_mz.ld` ikke er genereret (MCC-009).
+- **`$E`-kvitteringen:** [D333] svarer `#E:<status>;`, mens Helios altid svarer `#E:00;`, og kun
+  resultatlinjen skiller fejl fra succes. Michael har valgt at beholde `#E:00;`, og forskellen er
+  noteret i §9.50.
+- **Kode, der skal følge PRD'en** (rettes med review-fundene):
+  - `app_uartcmd.c` skal have sine TODO'er erstattet af henvisninger til §9.64 og §4.12.
+  - Filhovedet i `app_uartcmd.c` skal sige, at `$E` kvitterer efter sletningen.
+  - `app_testcmd.h:7` skal ikke længere love `read error` ved en manglende `$`.
+- **`App2/` på `wip/2026-11-30`** er kun byg-rester fra `feat/app2-skeleton` (build, dist,
+  `.generated_files` og `tests/build`), og mappen er ikke tracket. Den kan slettes.
+
+### 2026-12-01 (#5 afsluttet)
+
+- **Frisk klon:** `feat/app2-skeleton` @ `5bee8d0`. App2 og `App/` bygger begge rent med XC32 4.60,
+  bekræftet af Michael. I map-filen står `.reset` på `0xbd000200`. Beviset står som kommentar på #5,
+  og alle kriterier er krydset af. Issuet står åbent til fletning.
+- **Diff af `config/` mod 1.0 (15 filer):** Ingen håndrettelser i App2. 1.0's håndrettelser er væk
+  som forventet, og hver af dem har en plads i PRD'en: gating i `tasks.c` i Application Layer
+  (NFR-015), `APP_TriggerBootloader` i #22, `ActionTouch_*` og touch-genopretningen i #21.
+- **Fund:** 1.0 havde `DRV_TOUCH_POST_RESET_DELAY_MS 300` som håndrettelse, og optionen var ikke sat i
+  MCC, så App2 fik 10 ms. Værdien er nu sat i MCC (`PostResetDelay = 300`) som i D333, og diffen er
+  gennemgået (`5bee8d0`).
+- **Linjeskift:** Et MPLAB-byg skriver `configurations.xml` med CRLF, så filen ser ændret ud i
+  `git status`, men indholdet er uændret (GIT-001).
+
+### 2026-12-01 (review-beslutninger)
+
+- **§1 (#10):** CONVENTIONS §1 får en navngiven undtagelse. Persistens-servicen må lægge en
+  indlæst eller defaultet model i cfg (`LoadModel`/`SetLoaded`) og intet andet. D333 gør det
+  samme (`svc_settings.c:130`, `:337`). Koden ændres ikke.
+- **Volumengrænser (#9):** Én kilde i `cfg_volume.h`. Ved indlæsning: start 0–66, max 20–84 og
+  max ≥ start. Afviger fra 1.0 kun ved en korrupt max under 20.
+- **Auto Standby (#10):** Flyttes fra 0x0D til 0x0E. 1.0's kommentar `eeProm_Functions.c:503`
+  peger på spændingen på 0x0D. 0x0E skrives i v1.0 kun som 0 af defaults og læses aldrig.
+- **IR-kilde (#11):** Den interne model er EEPROM's og pinnens kodning (1 = front). Kun
+  `app_uartcmd` oversætter `$5`'s 00 = front og 01 = bag (§9.48).
+- **UART-tekster (#11):** `$E`'s resultatlinjer (D333) og `uart eeprom error` skrives ind i PRD §9.
+- **Resync (#11):** `$` genstarter rammen som i D333. Bytes uden for en ramme kasseres tavst. Det
+  bliver et nyt §9-punkt. `$`-tjekket i `app_testcmd.c:115` er dødt.
+- **cfg_product:** Nyt AFK-issue #27, branch `feat/app2-cfg-product` ud fra host-infra.
+- **Skelettet target-bygger (#5)** med XC32 4.60, bekræftet af Michael. Det krævede to ting:
+  - 141 Legato-callbacks som stubs i `App2/src/gui/gui_stubs.c`, genereret af
+    `App2/tools/gen_gui_stubs.py`, der er en port fra D333 (`8a945c5`).
+  - `app_mz.ld` kopieret fra 1.0 (`0514c4b`). MCC havde kun lagt den generiske
+    `p32MZ2064DAR176.ld` med reset på `0xBFC00000`, så BTL 1.0 ikke kunne starte appen, selvom
+    bygget var grønt. Map-filen er tjekket: `.reset` ligger på `0xBD000200`, og intet ligger i
+    `0xBFC0xxxx`.
+  - `CLAUDE.md` har nu App2's MCC-version, stub-reglen og app_mz.ld-reglen.
+- **Fælles erfaring:** MCC-009 er skrevet i `claude-setup` (`82484ab`), og vandmærket er flyttet.
+
+### 2026-11-30 (AFK-kørsel K1–K8)
+
+- **Metode:** Hver klump er kørt af en subagent med frisk kontekst, og sessionen har kun
+  styret. Det holder hovedkonteksten lille. Klumperne kørte én ad gangen. K7 kørte i sit eget
+  worktree, fordi Michael samtidig arbejdede i MCC i hovedmappen.
+- **K1:** 22 issues (#5–#26) med labels `AFK` og `HITL`.
+- **K2–K7:** Én branch pr. issue ud fra `feat/app2-host-infra`. Rød-fasen er bevist i CI på
+  asserts, undtagen i #8, hvor den kun var link-fejl. Hver branch er squashet til én commit med
+  test og implementering (CONVENTIONS §11), undtagen #7. Uafklarede punkter står i
+  TODO'er i koden.
+- **Skelet (#5):** Michael genererede `App2/SW58403.X` med MCC. Det er committet som `acb04cf`.
+  Under arbejdet stemplede MCC 1.0's tilstand i `App/` med core 5.9.0. Det er rullet tilbage
+  (`git restore`), så 1.0 er fortsat pinnet til 5.8.4.
+- **Review (K8, firmware-review):**
+  - Tre KRITISK: produktparametre i App-laget (#8 og #11) og svc_settings, der skriver til cfg (#10).
+  - Vigtigste ADVARSLER:
+    - CI-rød-beviset og `--no-tests=error` (#6).
+    - Huller i lagvagten (#6).
+    - Fire mutationer overlever i IR (#8).
+    - ZERO rydder I²C-fejl-latchen (#9).
+    - Rollback-huller (#10).
+    - RX-overløb (#11).
+  - Detaljerne står i kommentarer på #6–#11.
+- **Hullet i CONVENTIONS:** Den siger ikke, hvem der ejer en mapping mellem to modulers tilstandsrum. Et eksempel er svc_power's RUNNING fra ON7 mod IR's POWER_ON fra ON8 (§9.22).
+- Lokal hjælpe-branch `worktree-agent-a2000b427cd3558c2` kan slettes. Hook'en blokerer `branch -D`
+  fra Claude.
 
 ### 2026-11-30 (PRD 1.0)
 

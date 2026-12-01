@@ -39,17 +39,22 @@ komplet ombygning (se `DAYLOG.md`).
 - Byg App og BTL i MPLAB X. En frisk klon bygger rent (bekræftet 2026-11-26).
 - `src/config/` er MCC-genereret og rettes aldrig i hånden. Læs hele diffen efter en
   regenerering (MCC-001).
+- **Host-tests (`App2/`): CI er beviset.** På arbejds-pc'en blokerer Defender ASR-reglen
+  "prevalence, age, or trusted list" nybyggede test-`.exe` ("Adgang nægtet", ctest
+  `BAD_COMMAND`, hændelse 1121), ligesom i D333. Lokalt kompileres og bygges der med CI's
+  flag, og Python-vagterne køres. Test-pass bekræftes med `gh run list` efter push.
+  Hjemme-pc'en kan køre hele suiten lokalt.
 - Host-tests erstatter ikke target-verifikation. Påstå aldrig, at noget virker på
   hardware, før Michael har bekræftet det på bænken.
 
 ## Fælles erfaringer
 
 Gennemgået til og med: USBH-011, SVC-009, BTL-017, WDT-005, MCC-009, I2C-005, GUI-002,
-HIL-010, PS-007, GIT-002.
+HIL-010, PS-007, GIT-002, HOST-001.
 
 Relevante filer i `D:/Github/claude-setup/knowledge/` for dette projekt: `mcc-harmony.md`,
 `legato-gui.md`, `usb-host.md`, `bootloader.md`, `usb-servicestick.md`, `i2c.md`,
-`watchdog.md`, `baenk-automatisering.md`, `powershell.md`, `git.md`. Format og regler:
+`watchdog.md`, `baenk-automatisering.md`, `powershell.md`, `git.md`, `host-tests.md`. Format og regler:
 `knowledge/README.md`.
 
 ## Sessionsafslutning

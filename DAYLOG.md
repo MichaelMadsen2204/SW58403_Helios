@@ -12,15 +12,15 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - PRD 2.0 er version 1.0 og merget til main (PR #4). Den er delt i 22 issues (#5–#26),
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
-- **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`). Resten
-  ligger stadig på feature-branches. Alt er kun bevist på host
+- **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
+  samme er skelettet (#5) (PR #30, `b50aab0`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
   (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
   or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
   Host-bygget (cmake og ninja) og Python-vagterne kører fint.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
-  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | Bygger fra frisk klon 2026-12-01 (`5bee8d0`), alle kriterier i #5 opfyldt. PR #30 åben, CI grøn |
+  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
@@ -35,25 +35,26 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Flet PR #30** (`feat/app2-skeleton`, #5) efter dit review. main er flettet ind, og CI er grøn.
-   Target-beviset er fra `5bee8d0`. Fletningen rørte ikke MPLAB-projektet.
-2. **Beslut ejerskabet af mappingen** mellem `svc_power`'s RUNNING (ON7) og IR's POWER_ON (ON8),
-   se reviewet på #7. Skal ligge fast, før power og ir rettes.
-3. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
-   Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
+1. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
+   Beslutningerne står som kommentarer på #7–#11. Kan køres AFK.
+   - **ON7/ON8 (besluttet 2026-12-01, kommentar på #7 og #8):** `svc_power` får et predikat
+     (fx `SvcPower_IsUserControlAllowed()`, sandt fra ON8), og app-laget får én mappefunktion
+     (tilstand, trin) → `AppIrcmd_Power_t`, som tabeltestes. RUNNING starter fortsat ved ON7.
+     `GetState() == RUNNING` er ingen adgangskontrol for brugerkommandoer.
    - Testfilerne på `svc-power` (`test_svc_power.c`) og `ir` (`test_app_ir.c`, `test_app_ircmd.c`,
      `test_drv_ir_rc5.c`, `test_svc_debounce.c`) skal inkludere med lagmappe (§7, den smalle
      include-sti fra #6).
-4. **Flet-rækkefølge:** host-infra → skeleton → cfg-product → power → ir → volume → persist → uart.
+2. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → cfg-product → power → ir → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
-   så hver fletning efter den første giver en triviel konflikt. #5 er klar til at blive flettet,
-   når host-infra er inde.
-5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+   så hver fletning efter den første giver en triviel konflikt.
+3. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
+   Flet den ind på main ved en passende lejlighed.
+4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -64,6 +65,16 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PR #30 flettet, ON7/ON8-ejerskab)
+
+- PR #30 er flettet til main som merge-commit (`b50aab0`), og #5 er lukket. Branchen er ikke
+  slettet. Target-beviset er fortsat fra `5bee8d0`, og der er ingen hardwaretest endnu.
+- Beslutning om ON7/ON8 (reviewet på #7): `svc_power` ejer begrebet "brugeren må styre" med et
+  predikat, der er sandt fra ON8. App-laget har én mappefunktion til IR-konteksten (STARTING_LATE
+  = ON4–ON7, ON = ON8 og frem). RUNNING forbliver ON7, så FR-107 og §4.14 er uberørt. Beslutningen
+  er skrevet som kommentar på #7 og #8.
+- D333 `origin/main` står stadig på `fe1787d`. Der er ingen nye fælles erfaringer efter vandmærket.
 
 ### 2026-12-01 (PR #29 flettet, PR #30 åbnet)
 

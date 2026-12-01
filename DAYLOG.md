@@ -13,7 +13,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
 - **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
-  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`), `svc_power` (#7) (PR #32, `3f57b12`) og IR (#8) (PR #33, `054baa3`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
+  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`), `svc_power` (#7) (PR #32, `3f57b12`), IR (#8) (PR #33, `054baa3`) og volumen (#9) (PR #34, `ff3009d`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
   (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
   or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
   Host-bygget (cmake og ninja) og Python-vagterne kører fint.
@@ -24,7 +24,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **Flettet** 2026-12-01 (PR #33, `054baa3`). 105 |
-  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break, `SvcVolume_TakeFault()` | **PR #34 åben** (rebaset, squashet, `ed74cf5`, CI grøn). 63 |
+  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break, `SvcVolume_TakeFault()` | **Flettet** 2026-12-01 (PR #34, `ff3009d`). 63 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
 - Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel"). De 7
@@ -36,12 +36,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Gennemgå og flet PR #34** (#9, `feat/app2-volume`, `ed74cf5`). Alle review-fund er lukket.
-2. **Ryd lokale hjælpe-branches** på arbejds-pc'en. Guardrail-hooken blokerer `git branch -d/-D`
+1. **Ryd lokale hjælpe-branches** på arbejds-pc'en. Guardrail-hooken blokerer `git branch -d/-D`
    fra Claude, så Michael sletter dem selv: `backup/app2-ir-presquash` (`49e4a7e`, PR #33 er
-   flettet), `squash/app2-volume` (= `ed74cf5`) og `backup/app2-volume-presquash` (`3f41a72`, kan
-   slettes, når PR #34 er flettet).
-3. **Ret review-fundene** på #10–#11 i flet-rækkefølgen. Næste er #10 (`feat/app2-persist`).
+   flettet), `squash/app2-volume` (= `ed74cf5`) og `backup/app2-volume-presquash` (`3f41a72`, PR #34 er
+   flettet).
+2. **Ret review-fundene** på #10–#11 i flet-rækkefølgen. Næste er #10 (`feat/app2-persist`).
    Beslutningerne står som kommentarer på issues. Kan køres AFK.
    - **#10 og volumengrænserne:** `cfg_settings.h` fjerner `CFG_SETTINGS_STARTLVL_MAX`/`MAXLVL_MAX`
      og bruger `cfg_volume.h`. `svc_settings` klemmer max til 20–84 og max ≥ start (beslutning på
@@ -53,17 +52,17 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      defineres ud fra `cfg_product.h` (én kilde). #9 gør det allerede for
      `CFG_VOLUME_FIRST_DIGITAL_INP`. Luk #27, når #11 er flettet.
    - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
-4. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → volume → persist → uart.
+3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → ~~volume~~ → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
-5. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
+4. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
    Flet den ind på main ved en passende lejlighed.
-6. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-7. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-8. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -74,6 +73,10 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PR #34 flettet)
+
+- Michael har flettet PR #34 (#9, volumen) som merge commit `ff3009d`. #9 er lukket.
 
 ### 2026-12-01 (#9 rebaset, review-fund rettet, PR #34)
 

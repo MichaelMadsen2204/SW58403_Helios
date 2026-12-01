@@ -154,6 +154,15 @@ void test_AppIrcmd_ExclusiveOverlay_OtherTwoOverlayCommandsIgnored(void)
     TEST_ASSERT_TRUE(AppIrcmd_IsAllowed(APPIRCMD_CMD_GAIN, &s_ctx));
 }
 
+/* Display-overlayet er ikke eksklusivt: alle tre overlay-kommandoer er tilladt dér. */
+void test_AppIrcmd_DisplayOverlay_OverlayCommandsAllowed(void)
+{
+    s_ctx.screen = APPIRCMD_SCREEN_OVERLAY_DISPLAY;
+    TEST_ASSERT_TRUE(AppIrcmd_IsAllowed(APPIRCMD_CMD_FILTER, &s_ctx));
+    TEST_ASSERT_TRUE(AppIrcmd_IsAllowed(APPIRCMD_CMD_DSD_LP, &s_ctx));
+    TEST_ASSERT_TRUE(AppIrcmd_IsAllowed(APPIRCMD_CMD_GAIN, &s_ctx));
+}
+
 /* ============================ Power (FR-706) ============================ */
 
 void test_AppIrcmd_Power_12TogglesByState(void)
@@ -291,6 +300,8 @@ void test_AppIrcmd_IsDirectInputAllowed_Bounds(void)
 
 void test_AppIrcmd_Gain_OnlyOnDigitalInput(void)
 {
+    AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_GAIN);
+    s_ctx.curInp = CFG_PRODUCT_FIRST_DIGITAL_INP - 1u;   /* grænsen: phono (6) er analog */
     AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_GAIN);
     s_ctx.curInp = CFG_PRODUCT_FIRST_DIGITAL_INP;
     AssertKind(APPIRCMD_ACT_GAIN_TOGGLE, APPIRCMD_CMD_GAIN);
@@ -465,6 +476,7 @@ int main(void)
     RUN_TEST(test_AppIrcmd_Menu_Only12And124Allowed);
     RUN_TEST(test_AppIrcmd_OverlayShown_InputVolumeMuteIgnored);
     RUN_TEST(test_AppIrcmd_ExclusiveOverlay_OtherTwoOverlayCommandsIgnored);
+    RUN_TEST(test_AppIrcmd_DisplayOverlay_OverlayCommandsAllowed);
     RUN_TEST(test_AppIrcmd_Power_12TogglesByState);
     RUN_TEST(test_AppIrcmd_Power_123OnlyInStandby_124OnlyInOn);
     RUN_TEST(test_AppIrcmd_DirectSelect_ValidInputSelected);

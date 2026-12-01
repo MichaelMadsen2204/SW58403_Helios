@@ -104,6 +104,8 @@ AppIrcmd_Action_t AppIr_HandleFrame(uint8_t cmd, bool toggle, const AppIrcmd_Con
     }
     else if (IgnoresToggle(cmd, ctx->power))
     {
+        /* Før wake-guarden: 124 slukker også, når en anden kode lige har vækket displayet med
+           samme toggle (§9.66). Legacy tjekkede guarden først. */
         accepted = true;
     }
     else if (s_wakeGuard)

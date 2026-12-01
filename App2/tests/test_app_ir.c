@@ -3,7 +3,8 @@
  *
  * PRD §4.9: FR-702 (nyt tryk, hold på volumen med 200 ms, Helios' power-undtagelser), FR-703
  * (blokerede frames rører ingen tilstand, §9.21), FR-707 (accept-tidsstempel, wake-guard og
- * Auto Standby) og §9.25 (hold fra sidste accept, ikke blokerende). Tiden styres af
+ * Auto Standby), §9.25 (hold fra sidste accept, ikke blokerende) og §9.66 (124 går forud for
+ * wake-guarden). Tiden styres af
  * mock_drv_time. Testene af D333's app_ir (SW_U3_REBUILD @ fe1787d) er overført, hvor
  * adfærden er den samme.
  */
@@ -142,6 +143,14 @@ void test_AppIr_On_124AcceptedRegardlessOfToggle(void)
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_OFF, DeliverAt(APPIRCMD_CMD_POWER_OFF, false, T0_MS + 114u));
 }
 
+/* §9.22: 124 er tilladt fra ON4, og undtagelsen fra toggle-kravet gælder også dér. */
+void test_AppIr_StartingLate_124AcceptedRegardlessOfToggle(void)
+{
+    s_ctx.power = APPIRCMD_POWER_STARTING_LATE;
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_OFF, DeliverAt(APPIRCMD_CMD_POWER_OFF, false, T0_MS));
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_OFF, DeliverAt(APPIRCMD_CMD_POWER_OFF, false, T0_MS + 114u));
+}
+
 void test_AppIr_On_12RequiresNewPress(void)
 {
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_OFF, DeliverAt(APPIRCMD_CMD_ON_OFF, false, T0_MS));
@@ -216,6 +225,16 @@ void test_AppIr_DisplayOff_WakeOnlyThenSameToggleSwallowed(void)
     TEST_ASSERT_EQUAL_UINT32(T0_MS, AppIr_GetLastAcceptMs());
 
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_VOL_UP, DeliverAt(APPIRCMD_CMD_VOL_UP, true, T0_MS + 500u));
+}
+
+/* §9.66: FR-702's undtagelse går forud for wake-guarden, så 124 med samme toggle slukker. */
+void test_AppIr_WakeGuard_124SameToggleStillPowersOff(void)
+{
+    s_ctx.display = APPIRCMD_DISPLAY_OFF;
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_WAKE_DISPLAY, DeliverAt(APPIRCMD_CMD_VOL_UP, false, T0_MS));
+
+    s_ctx.display = APPIRCMD_DISPLAY_ON;
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_OFF, DeliverAt(APPIRCMD_CMD_POWER_OFF, false, T0_MS + 114u));
 }
 
 /* ============================ Power fra svc_power (§9.22, beslutning 2026-12-01) ============================ */
@@ -343,6 +362,7 @@ int main(void)
     RUN_TEST(test_AppIr_CommandChangeUnderSameToggle_Rejected);
     RUN_TEST(test_AppIr_Standby_12And123AcceptedRegardlessOfToggle);
     RUN_TEST(test_AppIr_On_124AcceptedRegardlessOfToggle);
+    RUN_TEST(test_AppIr_StartingLate_124AcceptedRegardlessOfToggle);
     RUN_TEST(test_AppIr_On_12RequiresNewPress);
     RUN_TEST(test_AppIr_12HeldFromStandby_DoesNotPowerOffDuringStartup);
     RUN_TEST(test_AppIr_Standby_OtherFramesDiscardedWithoutSideEffects);
@@ -350,6 +370,7 @@ int main(void)
     RUN_TEST(test_AppIr_GetLastAcceptMs_ZeroAfterInit);
     RUN_TEST(test_AppIr_AcceptedWithoutAction_StillCountsAsActivity);
     RUN_TEST(test_AppIr_DisplayOff_WakeOnlyThenSameToggleSwallowed);
+    RUN_TEST(test_AppIr_WakeGuard_124SameToggleStillPowersOff);
     RUN_TEST(test_AppIr_PowerFromSvc_TableOverWholeCycle);
     RUN_TEST(test_AppIr_PowerFromSvc_OffDuringStartupIsStopping);
     RUN_TEST(test_AppIr_On7_VolumeBlockedButPowerOffAccepted);

@@ -73,8 +73,8 @@ static bool SampleAndDecode(uint8_t cmd7, bool toggle, uint32_t hbUs, uint32_t l
     uint8_t sampled[DRV_IR_RC5_HALFBITS];
     Expand(BuildFrame(cmd7, toggle), wave);
 
-    sampled[0] = 1u;
-    sampled[1] = 0u;
+    sampled[0] = DRV_IR_RC5_IDLE_LEVEL;            /* S1-kontrakten i drv_ir_rc5.h */
+    sampled[1] = (uint8_t)!DRV_IR_RC5_IDLE_LEVEL;
     for (uint8_t k = DRV_IR_RC5_FIRST_SAMPLED_HALFBIT; k < DRV_IR_RC5_HALFBITS; ++k)
     {
         sampled[k] = LevelAt(wave, hbUs, DrvIrRc5_SampleTimeUs(k) + latencyUs);
@@ -198,6 +198,42 @@ void test_DrvIrRc5_DecodeHalfBits_RejectsLowLowPair(void)
     TEST_ASSERT_FALSE(DrvIrRc5_DecodeHalfBits(hb, DRV_IR_RC5_HALFBITS, &cmd, &tg));
 }
 
+/* S1-kontrakten (drv_ir_rc5.h): halvbit 0–1 samples ikke, men indgår i Manchester-tjekket.
+ * En ISR, der ikke lægger (IDLE, !IDLE) ind, taber frames: (1,1) og (0,0) afvises. */
+void test_DrvIrRc5_DecodeHalfBits_S1PairMustBeValidManchester(void)
+{
+    uint8_t hb[DRV_IR_RC5_HALFBITS];
+    uint8_t cmd = 0u;
+    bool tg = false;
+
+    Expand(BuildFrame(1u, false), hb);
+    TEST_ASSERT_EQUAL_UINT8(DRV_IR_RC5_IDLE_LEVEL, hb[0]);   /* S1 = 1 = (IDLE, !IDLE) */
+    TEST_ASSERT_EQUAL_UINT8(!DRV_IR_RC5_IDLE_LEVEL, hb[1]);
+
+    hb[1] = DRV_IR_RC5_IDLE_LEVEL;   /* (1,1) */
+    TEST_ASSERT_FALSE(DrvIrRc5_DecodeHalfBits(hb, DRV_IR_RC5_HALFBITS, &cmd, &tg));
+
+    hb[0] = (uint8_t)!DRV_IR_RC5_IDLE_LEVEL;   /* (0,0) */
+    hb[1] = (uint8_t)!DRV_IR_RC5_IDLE_LEVEL;
+    TEST_ASSERT_FALSE(DrvIrRc5_DecodeHalfBits(hb, DRV_IR_RC5_HALFBITS, &cmd, &tg));
+}
+
+/* Kernen tjekker ikke S1's værdi (som D333 og legacy): S1 = 0 afkodes. Testen låser adfærden,
+ * så en ændring er bevidst. */
+void test_DrvIrRc5_DecodeHalfBits_S1ValueNotChecked(void)
+{
+    uint8_t hb[DRV_IR_RC5_HALFBITS];
+    uint8_t cmd = 0u;
+    bool tg = true;
+
+    Expand(BuildFrame(13u, false), hb);
+    hb[0] = 0u;   /* S1 = 0 = (0,1) */
+    hb[1] = 1u;
+    TEST_ASSERT_TRUE(DrvIrRc5_DecodeHalfBits(hb, DRV_IR_RC5_HALFBITS, &cmd, &tg));
+    TEST_ASSERT_EQUAL_UINT8(13u, cmd);
+    TEST_ASSERT_FALSE(tg);
+}
+
 void test_DrvIrRc5_DecodeHalfBits_RejectsShortBufferAndNull(void)
 {
     uint8_t hb[DRV_IR_RC5_HALFBITS];
@@ -285,6 +321,8 @@ int main(void)
     RUN_TEST(test_DrvIrRc5_DecodeHalfBits_RejectsForeignSystem);
     RUN_TEST(test_DrvIrRc5_DecodeHalfBits_RejectsManchesterError);
     RUN_TEST(test_DrvIrRc5_DecodeHalfBits_RejectsLowLowPair);
+    RUN_TEST(test_DrvIrRc5_DecodeHalfBits_S1PairMustBeValidManchester);
+    RUN_TEST(test_DrvIrRc5_DecodeHalfBits_S1ValueNotChecked);
     RUN_TEST(test_DrvIrRc5_DecodeHalfBits_RejectsShortBufferAndNull);
     RUN_TEST(test_DrvIrRc5_SampleTimeUs_FollowsTim23);
     RUN_TEST(test_DrvIrRc5_SampleTimeUs_NominalFrameAllCommandsDecode);

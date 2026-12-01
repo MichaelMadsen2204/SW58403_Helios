@@ -9,8 +9,9 @@
  *   - Tiderne er Helios 1.0's (TIM-23): første sample 1333 µs efter flanken, derefter hver
  *     889 µs. D333 bruger 448 / 910 µs, afstemt efter D333's modtager.
  *
- * Kun kernen findes indtil videre. Sampling i ISR'en, bus-guarden (§9.12) og GetCommand
- * kommer med target-wiringen i #18 og bevises på Helios' modtager (BNK-11, #25).
+ * API'et nedenfor er D333's. Kun kernen er implementeret indtil videre; Init, GetCommand og
+ * SuspendDecode (ISR-sampling og bus-guarden, §9.12) implementeres med target-wiringen i #18
+ * og bevises på Helios' modtager (BNK-11, #25). App-tests bruger tests/mocks/mock_drv_ir_rc5.
  * Headeren må ikke inkludere Harmony.
  */
 #pragma once
@@ -23,7 +24,15 @@
 #define DRV_IR_RC5_BITS          14u     /* S1, S2, toggle, 5 bit system, 6 bit kommando */
 #define DRV_IR_RC5_HALFBITS      28u     /* Manchester: 2 halvbit pr. bit */
 
-/* Halvbit 0 og 1 er S1 (hvile = 1, så den faldende flanke, ISR'en kaldes på). De samples ikke. */
+/*
+ * Halvbit 0 og 1 er S1, som altid er logisk 1 = (1,0): hvile og så den faldende flanke, ISR'en
+ * kaldes på. De samples ikke, men ISR'en SKAL lægge dem i bufferen før kaldet til
+ * DecodeHalfBits: halfBits[0] = DRV_IR_RC5_IDLE_LEVEL, halfBits[1] = !DRV_IR_RC5_IDLE_LEVEL
+ * (som D333). Kernen kræver gyldig Manchester i alle 14 par, også S1, men tjekker ikke S1's
+ * værdi: (0,0) og (1,1) afvises, (0,1) afkodes. Uinitialiserede pladser 0–1 giver derfor
+ * tilfældigt tabte frames.
+ */
+#define DRV_IR_RC5_IDLE_LEVEL             1u   /* modtagerens udgang i hvile (TSOP: aktiv lav) */
 #define DRV_IR_RC5_FIRST_SAMPLED_HALFBIT  2u
 
 /* Sample-skemaet (TIM-23, Helios 1.0 IR_control.c:444-467): fra den faldende flanke midt i S1
@@ -31,13 +40,27 @@
 #define DRV_IR_RC5_T_OFFSET_US   1333u
 #define DRV_IR_RC5_T_HALFBIT_US  889u
 
+/* Init: registrér CN-interrupt-callback på IR_RC5 og nulstil afkoder-tilstanden. Afkodningen er
+ * aktiv fra Init; gating (FR-703) sker i app_ir. Implementeres i #18. */
+void DrvIrRc5_Init(void);
+
+/* Hent seneste afkodede frame. Returnerer true og udfylder cmd (0–127) og toggle, hvis en ny
+ * gyldig frame (system 16) er klar siden sidste kald; ellers false. Implementeres i #18. */
+bool DrvIrRc5_GetCommand(uint8_t* cmd, bool* toggle);
+
+/* Suspendér eller genoptag sample-afkodningen i CN-ISR'en under I²C (bus-guard, §9.12). Tæller
+ * dybde, så balancerede, nestede kald er sikre. En frame under suspension tabes; fjernbetjeningen
+ * gentager. Implementeres i #18. */
+void DrvIrRc5_SuspendDecode(bool suspend);
+
 /* ===== Host-testet kerne — ingen produktionskaldere uden for modulet ===== */
 
 /*
  * Oversæt halvbit-niveauer (modtagerens udgang, 0/1) til kommando og toggle.
- * halfBits skal have mindst DRV_IR_RC5_HALFBITS elementer. (1,0) → bit 1, (0,1) → bit 0, andet
- * er en Manchester-fejl. Returnerer true og udfylder cmd (0–127) og toggle, når framen er gyldig
- * og systemet er 16; ellers false, og udparametrene røres ikke.
+ * halfBits skal have mindst DRV_IR_RC5_HALFBITS elementer, også halvbit 0–1 (S1, se
+ * DRV_IR_RC5_FIRST_SAMPLED_HALFBIT). (1,0) → bit 1, (0,1) → bit 0, andet er en Manchester-fejl.
+ * Returnerer true og udfylder cmd (0–127) og toggle, når framen er gyldig og systemet er 16;
+ * ellers false, og udparametrene røres ikke.
  */
 bool DrvIrRc5_DecodeHalfBits(const uint8_t* halfBits, uint8_t halfCount,
                              uint8_t* cmd, bool* toggle);

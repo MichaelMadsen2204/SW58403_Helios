@@ -16,7 +16,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | Base for resten |
-  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld` | Target-bygget i arbejdsmappen 2026-12-01 |
+  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | Bygger fra frisk klon 2026-12-01 (`5bee8d0`), alle kriterier i #5 opfyldt |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
@@ -31,9 +31,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Afslut #5:** Byg `feat/app2-skeleton` fra en frisk klon (App2 og `App/`), og gennemgå
-   `config/`-diffen. Skelettet target-bygger allerede i arbejdsmappen, og map-filen er tjekket.
-2. **PRD-rettelser efter review-beslutningerne** (log 2026-12-01), på en PRD-branch til main:
+1. **PRD-rettelser efter review-beslutningerne** (log 2026-12-01), på en PRD-branch til main:
    - §9.41: max 20–84 og max ≥ start, som FR-303.
    - Auto Standby på 0x0E i stedet for 0x0D: FR-1000, FR-815, §9.41 og §4.11-noten.
    - `$E`-resultatlinjerne i §9.50 og §4.12, og `uart eeprom error` i §4.12 og som et nyt §9-punkt.
@@ -41,18 +39,19 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - §9 (`.persist`-punktet): "Helios' `app_mz.ld` er genereret" er forkert. Filen er
      Microchips skabelon og findes ikke i MCC-tilstanden (MCC-009).
    - Mekanisk arbejde, der kan køres af en Sonnet-subagent.
-3. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først og derefter
+2. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først og derefter
    `cfg_product` (#27). Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
    - CONVENTIONS §1 får undtagelsen for `svc_settings` (#10).
-4. **Flet-rækkefølge:** host-infra → skeleton → cfg-product → power → ir → volume → persist → uart.
+3. **Flet-rækkefølge:** host-infra → skeleton → cfg-product → power → ir → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
-   så hver fletning efter den første giver en triviel konflikt.
-5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+   så hver fletning efter den første giver en triviel konflikt. #5 er klar til at blive flettet,
+   når host-infra er inde.
+4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -63,6 +62,20 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#5 afsluttet)
+
+- **Frisk klon:** `feat/app2-skeleton` @ `5bee8d0`. App2 og `App/` bygger begge rent med XC32 4.60,
+  bekræftet af Michael. I map-filen står `.reset` på `0xbd000200`. Beviset står som kommentar på #5,
+  og alle kriterier er krydset af. Issuet står åbent til fletning.
+- **Diff af `config/` mod 1.0 (15 filer):** Ingen håndrettelser i App2. 1.0's håndrettelser er væk
+  som forventet, og hver af dem har en plads i PRD'en: gating i `tasks.c` i Application Layer
+  (NFR-015), `APP_TriggerBootloader` i #22, `ActionTouch_*` og touch-genopretningen i #21.
+- **Fund:** 1.0 havde `DRV_TOUCH_POST_RESET_DELAY_MS 300` som håndrettelse, og optionen var ikke sat i
+  MCC, så App2 fik 10 ms. Værdien er nu sat i MCC (`PostResetDelay = 300`) som i D333, og diffen er
+  gennemgået (`5bee8d0`).
+- **Linjeskift:** Et MPLAB-byg skriver `configurations.xml` med CRLF, så filen ser ændret ud i
+  `git status`, men indholdet er uændret (GIT-001).
 
 ### 2026-12-01 (review-beslutninger)
 

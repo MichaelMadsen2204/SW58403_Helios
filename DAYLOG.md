@@ -36,10 +36,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Ryd lokale hjælpe-branches** på arbejds-pc'en. Guardrail-hooken blokerer `git branch -d/-D`
-   fra Claude, så Michael sletter dem selv: `backup/app2-ir-presquash` (`49e4a7e`, PR #33 er
-   flettet), `squash/app2-volume` (= `ed74cf5`) og `backup/app2-volume-presquash` (`3f41a72`, PR #34 er
-   flettet).
+1. **Ryd lokale hjælpe-branches** på arbejds-pc'en. De kræver `git branch -D`, som
+   guardrail-hooken blokerer fra Claude, så Michael sletter dem selv: `backup/app2-ir-presquash`
+   (`49e4a7e`, PR #33 er flettet), `squash/app2-volume` (= `ed74cf5`) og
+   `backup/app2-volume-presquash` (`3f41a72`, PR #34 er flettet). Når overdragelses-PR'en er
+   flettet, kan `wip/2026-11-30` også slettes, lokalt og på origin. Næste session starter en ny
+   `wip/<dato>` fra main.
 2. **Ret review-fundene** på #10–#11 i flet-rækkefølgen. Næste er #10 (`feat/app2-persist`).
    Beslutningerne står som kommentarer på issues. Kan køres AFK.
    - **#10 og volumengrænserne:** `cfg_settings.h` fjerner `CFG_SETTINGS_STARTLVL_MAX`/`MAXLVL_MAX`
@@ -55,14 +57,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → ~~volume~~ → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
-4. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
-   Flet den ind på main ved en passende lejlighed.
-5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -73,6 +73,16 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (overdragelsen flettet til main, hook rettet)
+
+- `wip/2026-11-30` er merget ind på `docs/overdragelse-til-main` fra main, og den har en PR mod main.
+  Den eneste konflikt var vandmærket i `CLAUDE.md`, hvor `HOST-001` fra wip blev valgt. Mains
+  afsnit om App2 og linkerscript (`app_mz.ld`, `.reset` = `0xBD000200`) manglede på wip og er
+  bevaret.
+- `claude-setup` `a7053f8`: `block-dangerous-git.ps1` bruger nu `-cmatch`, så den sikre
+  `git branch -d` ikke længere blokeres som `-D`. Testet med 8 tilfælde. Den anden maskine
+  henter rettelsen med `pull --ff-only` i `claude-setup`.
 
 ### 2026-12-01 (PR #34 flettet)
 

@@ -63,6 +63,7 @@ static uint8_t             s_balance;
 static uint8_t             s_startLevel;
 static uint8_t             s_maxLevel;
 static SvcVolume_Status_t  s_status;
+static bool                s_faultEvent;   /* læs og ryd, se SvcVolume_TakeFault */
 
 static uint8_t ClampU8(uint8_t v, uint8_t lo, uint8_t hi)
 {
@@ -112,6 +113,7 @@ void SvcVolume_Init(void)
     s_startLevel = CFG_VOLUME_START_LEVEL_DEF;
     s_maxLevel = CFG_VOLUME_MAX_LEVEL_DEF;
     s_status = SVCVOLUME_OK;
+    s_faultEvent = false;
 }
 
 uint8_t SvcVolume_CalcIndex(uint8_t level, uint8_t balance, const SvcVolume_Context_t *ctx,
@@ -178,6 +180,7 @@ static void EnterFault(void)
     }
 
     s_status = SVCVOLUME_ERR_I2C;
+    s_faultEvent = true;
     s_targetLevel = s_level;           /* niveauet klatrer ikke under en fejl (D333 #182) */
     s_pending = SVCVOLUME_REQ_NONE;    /* forældet anmodning droppes */
     s_failsafePending = (s_running != SVCVOLUME_REQ_FAILSAFE);
@@ -239,7 +242,7 @@ static void FinishSequence(void)
     }
     if (s_running != SVCVOLUME_REQ_FAILSAFE)
     {
-        s_status = SVCVOLUME_OK;       /* en ny anmodning, der lykkes, rydder fejlen */
+        s_status = SVCVOLUME_OK;       /* rydder tilstanden, ikke hændelsen (s_faultEvent) */
     }
     s_running = SVCVOLUME_REQ_NONE;
     s_state = SVCVOLUME_STATE_IDLE;
@@ -417,3 +420,10 @@ bool SvcVolume_IsAutoMuteLevel(void)
 }
 
 SvcVolume_Status_t SvcVolume_GetStatus(void) { return s_status; }
+
+bool SvcVolume_TakeFault(void)
+{
+    const bool ev = s_faultEvent;
+    s_faultEvent = false;
+    return ev;
+}

@@ -12,9 +12,10 @@
  * (NFR-011, TIM-09). En ny anmodning erstatter en ventende (latest wins, NFR-004). En sekvens,
  * der er i gang, afbrydes aldrig, for relæerne står i overlap midt i den.
  *
- * Fejlvej (NFR-005): Fejler en skrivning, afbrydes sekvensen, fejlen låses (GetStatus), den
- * ventende anmodning droppes, og ét failsafe-forsøg kører relæerne til indeks 0. Selve muten
- * (input-relæerne) ejes ikke af dette modul; kalderen mutes på SvcVolume_GetStatus().
+ * Fejlvej (NFR-005): Fejler en skrivning, afbrydes sekvensen, fejltilstanden sættes
+ * (GetStatus), en fejlhændelse gemmes (TakeFault), den ventende anmodning droppes, og ét
+ * failsafe-forsøg kører relæerne til indeks 0. Selve muten (input-relæerne) ejes ikke af dette
+ * modul; kalderen mutes på SvcVolume_GetStatus() og rapporterer SvcVolume_TakeFault() opad.
  *
  * Alle funktioner er main-loop only.
  */
@@ -118,5 +119,12 @@ bool SvcVolume_IsBusy(void);
 /* Auto-mute-betingelsen (FR-305): niveau 0 på et input, der ikke er AV. */
 bool SvcVolume_IsAutoMuteLevel(void);
 
-/* Låst fejlstatus (NFR-005). Ryddes af Init og af en senere sekvens, der lykkes. */
+/* Aktuel fejltilstand (NFR-005). Sættes, når en skrivning fejler, og ryddes af Init og af en
+   senere sekvens, der lykkes, så apparatet ikke hænger i mute efter en forbigående fejl. */
 SvcVolume_Status_t SvcVolume_GetStatus(void);
+
+/* Fejlhændelse (NFR-005, "rapportér opad"): true, hvis en skrivning er fejlet siden sidste
+   kald. Læs og ryd: kun dette kald og Init rydder den, ikke en sekvens, der lykkes (fx muten
+   efter fejlen, §9.11). App sender den videre til app_health (FR-830), som låser den, ligesom
+   D333 har latchen i app_health. Beslutning 2026-12-01 på #9. */
+bool SvcVolume_TakeFault(void);

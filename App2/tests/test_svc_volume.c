@@ -657,6 +657,38 @@ void test_SvcVolume_InitClearsFault(void)
     TEST_ASSERT_FALSE(SvcVolume_IsBusy());
 }
 
+/* NFR-005: Muten efter en fejl (ZERO, §9.11) lykkes og rydder tilstanden, men hændelsen
+   skal stadig kunne læses opad (beslutning 2026-12-01 på #9). */
+void test_SvcVolume_FaultEventSurvivesSuccessfulZero(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_FailOnNthWrite(1u, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* fejler */
+    SvcVolume_RequestZero();                               /* mute efter fejlen */
+    RunUntilIdle();
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_GetStatus());   /* tilstanden er ryddet */
+    TEST_ASSERT_TRUE(SvcVolume_TakeFault());               /* hændelsen er ikke */
+    TEST_ASSERT_FALSE(SvcVolume_TakeFault());              /* læs og ryd */
+}
+
+void test_SvcVolume_NoFaultEventWithoutFault(void)
+{
+    SettleAtLevel(30u);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    RunUntilIdle();
+    TEST_ASSERT_FALSE(SvcVolume_TakeFault());
+}
+
+void test_SvcVolume_InitClearsFaultEvent(void)
+{
+    MockDrvVolctl_SetReturnValue(DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    RunUntilIdle();
+    SvcVolume_Init();
+    TEST_ASSERT_FALSE(SvcVolume_TakeFault());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -716,5 +748,8 @@ int main(void)
     RUN_TEST(test_SvcVolume_SuccessfulSequenceClearsFault);
     RUN_TEST(test_SvcVolume_StepDuringFaultDoesNotClimb);
     RUN_TEST(test_SvcVolume_InitClearsFault);
+    RUN_TEST(test_SvcVolume_FaultEventSurvivesSuccessfulZero);
+    RUN_TEST(test_SvcVolume_NoFaultEventWithoutFault);
+    RUN_TEST(test_SvcVolume_InitClearsFaultEvent);
     return UNITY_END();
 }

@@ -20,7 +20,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
-  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | Bygger fra frisk klon 2026-12-01 (`5bee8d0`), alle kriterier i #5 opfyldt |
+  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | Bygger fra frisk klon 2026-12-01 (`5bee8d0`), alle kriterier i #5 opfyldt. PR #30 åben, CI grøn |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
@@ -35,10 +35,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **PR for `feat/app2-skeleton` (#5)**, som er den næste i flet-rækkefølgen. Branchen skal flettes med
-   main (triviel konflikt i `App2/CMakeLists.txt` og `App2/tests/README.md`). Tag først stilling
-   til den nye fælles erfaring **MCC-009** (generisk linkerscript bag bootloader) og tjek den
-   mod `app_mz.ld`.
+1. **Flet PR #30** (`feat/app2-skeleton`, #5) efter dit review. main er flettet ind, og CI er grøn.
+   Target-beviset er fra `5bee8d0`. Fletningen rørte ikke MPLAB-projektet.
 2. **Beslut ejerskabet af mappingen** mellem `svc_power`'s RUNNING (ON7) og IR's POWER_ON (ON8),
    se reviewet på #7. Skal ligge fast, før power og ir rettes.
 3. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
@@ -67,7 +65,7 @@ Noter:
 
 ## Log
 
-### 2026-12-01 (PR #29 flettet)
+### 2026-12-01 (PR #29 flettet, PR #30 åbnet)
 
 - PR #29 er flettet til main som merge-commit (`e1fc1c1`), og #6 er lukket. Michael valgte at
   flette uden endnu en gennemlæsning. Grundlaget var reviewet fra 2026-11-30 med alle fund rettet
@@ -75,6 +73,13 @@ Noter:
 - Tjekket mod D333 `origin/main` @ `fe1787d` (som ikke har flyttet sig): Unity er bit-identisk.
   `CONVENTIONS.md` afviger kun i §0 (Helios-noter), §1-undtagelsen for `svc_settings` og §7-noten
   om host-stien.
+- MCC-009 er tjekket mod `feat/app2-skeleton`, og alle punkter er opfyldt: `app_mz.ld` er identisk
+  med `v1.0` og aktiv, `p32MZ2064DAR176.ld` er udelukket (`ex="true"`), `_RESET_ADDR = 0xBD000200`,
+  og RAM-reservationen er på plads. Vandmærket er flyttet til MCC-009 (`06c3eea`).
+- main er flettet ind i `feat/app2-skeleton` uden konflikt (skeleton byggede på host-infra).
+  Vagter, selvtests og host-byg er grønne lokalt. PR #30 er åbnet, og CI er grøn.
+- OBS: CI advarer om, at `actions/checkout@v4` kører på Node.js 20, som er udfaset. Det er ikke
+  akut, men kan løftes til v5 på et tidspunkt.
 
 ### 2026-12-01 (PR #29 for host-infra)
 

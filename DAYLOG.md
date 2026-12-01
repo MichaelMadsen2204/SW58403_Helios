@@ -31,14 +31,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **PRD-rettelser efter review-beslutningerne** (log 2026-12-01), på en PRD-branch til main:
-   - §9.41: max 20–84 og max ≥ start, som FR-303.
-   - Auto Standby på 0x0E i stedet for 0x0D: FR-1000, FR-815, §9.41 og §4.11-noten.
-   - `$E`-resultatlinjerne i §9.50 og §4.12, og `uart eeprom error` i §4.12 og som et nyt §9-punkt.
-   - Resync på `$` som et nyt §9-punkt, med henvisning fra §10.5.
-   - §9 (`.persist`-punktet): "Helios' `app_mz.ld` er genereret" er forkert. Filen er
-     Microchips skabelon og findes ikke i MCC-tilstanden (MCC-009).
-   - Mekanisk arbejde, der kan køres af en Sonnet-subagent.
+1. **Flet PR #28** (PRD-rettelserne, `docs/prd-review-rettelser`) til main, når den er læst.
 2. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først og derefter
    `cfg_product` (#27). Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
    - CONVENTIONS §1 får undtagelsen for `svc_settings` (#10).
@@ -62,6 +55,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PRD-rettelser, PR #28)
+
+- **PRD-rettelserne efter review-beslutningerne** står på `docs/prd-review-rettelser` (`8f2a3a1`),
+  og PR #28 er åbnet mod main:
+  - Auto Standby ligger på 0x0E, og 0x0D er reserveret.
+  - Volumengrænserne er ens i FR-303 og §9.41.
+  - `$E` har fået kvittering og resultatlinjer.
+  - Nye punkter: §9.64 (`uart eeprom error`) og §9.65 (resync på `$`).
+  - §9.60 siger nu, at `app_mz.ld` ikke er genereret (MCC-009).
+- **`$E`-kvitteringen:** [D333] svarer `#E:<status>;`, mens Helios altid svarer `#E:00;`, og kun
+  resultatlinjen skiller fejl fra succes. Michael har valgt at beholde `#E:00;`, og forskellen er
+  noteret i §9.50.
+- **Kode, der skal følge PRD'en** (rettes med review-fundene):
+  - `app_uartcmd.c` skal have sine TODO'er erstattet af henvisninger til §9.64 og §4.12.
+  - Filhovedet i `app_uartcmd.c` skal sige, at `$E` kvitterer efter sletningen.
+  - `app_testcmd.h:7` skal ikke længere love `read error` ved en manglende `$`.
+- **`App2/` på `wip/2026-11-30`** er kun byg-rester fra `feat/app2-skeleton` (build, dist,
+  `.generated_files` og `tests/build`), og mappen er ikke tracket. Den kan slettes.
 
 ### 2026-12-01 (#5 afsluttet)
 

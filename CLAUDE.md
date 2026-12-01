@@ -14,6 +14,11 @@ komplet ombygning (se `DAYLOG.md`).
 - **App2:** `App2/SW58403.X`, kilde i `App2/src` (`app/ cfg/ svc/ drv/ gui/`). Legato-callbacks
   ligger som stubs i `src/gui/gui_stubs.c`, som er genereret af `App2/tools/gen_gui_stubs.py`.
   Kør scriptet efter hver Legato-ændring, og ret aldrig filen i hånden.
+- **Linkerscript:** `src/config/default/app_mz.ld` (App og App2) er Microchips skabelon til en
+  app bag en bootloader. Den er **ikke** MCC-genereret, selvom den ligger i `config/`, og MCC
+  opretter den ikke i et nyt projekt. Den skal være aktiv, mens `p32MZ2064DAR176.ld` skal være
+  udelukket fra bygget. Ellers linker appen med reset på `0xBFC00000`, og BTL 1.0 kan ikke starte
+  den (PRD §4.13). Tjek `.reset` = `0xBD000200` i map-filen efter hver ændring af projektet.
 - **App:** `App/SW58403.X`, kilde i `App/src`. Legato GUI (480×272, PDA TM4301B), USB host
   MSD, I²C ×3, UART1.
 - **BTL:** `BTL/SW58403BL.X`, kilde i `BTL/src`. Filsystem-bootloader over USB MSD.

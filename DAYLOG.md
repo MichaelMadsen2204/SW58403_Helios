@@ -13,8 +13,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
 - **2.0 er på feature-branches, ikke på main.** Intet er merget. Alt er kun bevist på host
-  (CI på ubuntu). De nye `.exe` kan ikke køre lokalt i Claude Codes sandbox, men host-bygget
-  (cmake og ninja) og Python-vagterne kan.
+  (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
+  or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
+  Host-bygget (cmake og ninja) og Python-vagterne kører fint.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI. Review-fund rettet 2026-12-01 (`ddf5a60`) | Base for resten, klar til PR |
@@ -33,7 +34,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Åbn PR for `feat/app2-host-infra`** (#6) mod main. Review-fundene er rettet, og CI er grøn.
+1. **Windows-bevis for PR #29** (`feat/app2-host-infra`, #6): Kør `run_tests.ps1` og `-ProveRed` på
+   hjemme-pc'en, hvor ASR-reglen formentlig ikke gælder, og flet derefter. På arbejds-pc'en er 7/8
+   grønne, og kun `test_smoke.exe` er blokeret.
 2. **Beslut ejerskabet af mappingen** mellem `svc_power`'s RUNNING (ON7) og IR's POWER_ON (ON8),
    se reviewet på #7. Skal ligge fast, før power og ir rettes.
 3. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
@@ -61,6 +64,15 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PR #29 for host-infra)
+
+- PR #29 er åbnet for `feat/app2-host-infra` mod main og lukker #6. Main har kun PRD-commits fra
+  PR #28 ud over branchen, og en prøvefletning giver ingen konflikt.
+- Windows-kørsel i worktree `D:\mplab\Helios_pr29` på arbejds-pc'en: Konfiguration og byg er
+  grønne, og 7/8 ctest-mål består. `test_smoke.exe` nægtes start af Defender ASR-reglen
+  `01443614-CD74-433A-B99E-2ECDC07BFC25` (hændelse 1121 i Windows Defender/Operational), også når
+  Michael kører den selv. Den tidligere antagelse om, at det var Claude Codes sandbox, var forkert.
 
 ### 2026-12-01 (#6 review-fund rettet)
 

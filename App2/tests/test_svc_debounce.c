@@ -14,7 +14,7 @@
  * Ingen mocks: tid og niveau gives som parametre.
  */
 #include "unity.h"
-#include "svc_debounce.h"
+#include "svc/svc_debounce.h"
 
 #define N_MS         SVCDEBOUNCE_T_BUTTON_MS   /* generisk N i de fleste tests */
 #define T_WRAP_START (0xFFFFFFFFu - 4u)        /* første afvigende sample 5 ms før wrap */

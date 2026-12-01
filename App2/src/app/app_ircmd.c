@@ -106,7 +106,7 @@ bool AppIrcmd_IsDirectInputAllowed(uint8_t inp, uint8_t maxInp, bool phonoPresen
     {
         return false;
     }
-    return (inp != APPIRCMD_INPUT_PHONO) || phonoPresent;
+    return (inp != CFG_PRODUCT_INPUT_PHONO) || phonoPresent;
 }
 
 uint8_t AppIrcmd_NextInput(uint8_t cur, uint8_t maxInp, bool phonoPresent, bool up)
@@ -114,7 +114,7 @@ uint8_t AppIrcmd_NextInput(uint8_t cur, uint8_t maxInp, bool phonoPresent, bool 
     int step = up ? 1 : -1;
     int n    = (int)cur + step;
 
-    if (!phonoPresent && (n == (int)APPIRCMD_INPUT_PHONO))
+    if (!phonoPresent && (n == (int)CFG_PRODUCT_INPUT_PHONO))
     {
         n += step;
     }
@@ -133,15 +133,15 @@ uint8_t AppIrcmd_NextPcmFilter(uint8_t cur)
 /* Gælder overlay-kommandoen for det aktuelle input? (kommandotabellen, IR_control.c:356-426) */
 static bool IsOverlayCommandApplicable(uint8_t cmd, const AppIrcmd_Context_t* ctx)
 {
-    bool usb = (ctx->curInp == APPIRCMD_INPUT_DSD_CAPABLE);
+    bool usb = (ctx->curInp == CFG_PRODUCT_INPUT_DSD);
     switch (cmd)
     {
         case APPIRCMD_CMD_GAIN:
-            return ctx->curInp >= APPIRCMD_INPUT_FIRST_DIGITAL;
+            return ctx->curInp >= CFG_PRODUCT_FIRST_DIGITAL_INP;
         case APPIRCMD_CMD_DSD_LP:
             return usb && ctx->dsdActive;
         case APPIRCMD_CMD_FILTER:
-            return (usb && !ctx->dsdActive) || (ctx->curInp > APPIRCMD_INPUT_DSD_CAPABLE);
+            return (usb && !ctx->dsdActive) || (ctx->curInp > CFG_PRODUCT_INPUT_DSD);
         default:
             return false;
     }

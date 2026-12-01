@@ -10,7 +10,7 @@
  * tolerance, ikke modtagerens — den bevises på bænken (BNK-11, #25).
  */
 #include "unity.h"
-#include "drv_ir_rc5.h"
+#include "drv/drv_ir_rc5.h"
 
 /* Testlokale tider (µs). Grænserne er udledt af skemaet: sample k ligger ved
  * 1333 + (k-2)·889 µs fra den faldende flanke og skal ramme halvbit k = [(k-1)·H, k·H).

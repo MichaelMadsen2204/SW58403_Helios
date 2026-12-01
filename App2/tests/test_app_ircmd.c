@@ -7,7 +7,7 @@
  * timeren) og §9.26 (kode 21). Modulet er rent: ingen mocks.
  */
 #include "unity.h"
-#include "app_ircmd.h"
+#include "app/app_ircmd.h"
 
 #define CMD_SPACE        128u   /* RC5 + RC5X */
 #define LVL_SOME         20u
@@ -206,9 +206,9 @@ void test_AppIrcmd_DirectSelect_AboveMaxInpRejected(void)
 
 void test_AppIrcmd_DirectSelect_PhonoOnlyWithModule(void)
 {
-    AssertKind(APPIRCMD_ACT_SELECT_INPUT, APPIRCMD_INPUT_PHONO);
+    AssertKind(APPIRCMD_ACT_SELECT_INPUT, CFG_PRODUCT_INPUT_PHONO);
     s_ctx.phonoPresent = false;
-    AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_INPUT_PHONO);
+    AssertKind(APPIRCMD_ACT_NONE, CFG_PRODUCT_INPUT_PHONO);
 }
 
 /* §9.23: et inputvalg, der intet ændrer, gør intet. */
@@ -292,7 +292,7 @@ void test_AppIrcmd_IsDirectInputAllowed_Bounds(void)
 void test_AppIrcmd_Gain_OnlyOnDigitalInput(void)
 {
     AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_GAIN);
-    s_ctx.curInp = APPIRCMD_INPUT_FIRST_DIGITAL;
+    s_ctx.curInp = CFG_PRODUCT_FIRST_DIGITAL_INP;
     AssertKind(APPIRCMD_ACT_GAIN_TOGGLE, APPIRCMD_CMD_GAIN);
     s_ctx.curInp = INP_SPDIF;
     AssertKind(APPIRCMD_ACT_GAIN_TOGGLE, APPIRCMD_CMD_GAIN);
@@ -300,7 +300,7 @@ void test_AppIrcmd_Gain_OnlyOnDigitalInput(void)
 
 void test_AppIrcmd_DsdLp_OnlyInput7WithDsd(void)
 {
-    s_ctx.curInp = APPIRCMD_INPUT_DSD_CAPABLE;
+    s_ctx.curInp = CFG_PRODUCT_INPUT_DSD;
     AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_DSD_LP);
     s_ctx.dsdActive = true;
     AssertKind(APPIRCMD_ACT_DSD_LP_TOGGLE, APPIRCMD_CMD_DSD_LP);
@@ -311,7 +311,7 @@ void test_AppIrcmd_DsdLp_OnlyInput7WithDsd(void)
 void test_AppIrcmd_Filter_Input7WithoutDsdOrInput8Up(void)
 {
     AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_FILTER);          /* analogt */
-    s_ctx.curInp = APPIRCMD_INPUT_DSD_CAPABLE;
+    s_ctx.curInp = CFG_PRODUCT_INPUT_DSD;
     AssertKind(APPIRCMD_ACT_FILTER_CYCLE, APPIRCMD_CMD_FILTER);
     s_ctx.dsdActive = true;
     AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_FILTER);
@@ -340,7 +340,7 @@ void test_AppIrcmd_SimpleView_FirstPressOnlyShowsOverlay(void)
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_SHOW_OVERLAY, a.kind);
     TEST_ASSERT_EQUAL_UINT8(APPIRCMD_SCREEN_OVERLAY_GAIN, a.param);
 
-    s_ctx.curInp    = APPIRCMD_INPUT_DSD_CAPABLE;
+    s_ctx.curInp    = CFG_PRODUCT_INPUT_DSD;
     s_ctx.dsdActive = true;
     a = Map(APPIRCMD_CMD_DSD_LP);
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_SHOW_OVERLAY, a.kind);
@@ -368,7 +368,7 @@ void test_AppIrcmd_OnOwnOverlay_ExecutesAndRestartsTimer(void)
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_GAIN_TOGGLE, a.kind);
     TEST_ASSERT_TRUE(a.restartViewTimer);
 
-    s_ctx.curInp    = APPIRCMD_INPUT_DSD_CAPABLE;
+    s_ctx.curInp    = CFG_PRODUCT_INPUT_DSD;
     s_ctx.dsdActive = true;
     s_ctx.screen    = APPIRCMD_SCREEN_OVERLAY_DSD_LP;
     a = Map(APPIRCMD_CMD_DSD_LP);

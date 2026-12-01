@@ -14,6 +14,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "cfg/cfg_product.h"
+
 /* RC5-koder (Helios 1.0 app.h:101-113, PRD §4.9). 64–127 er RC5X. */
 #define APPIRCMD_CMD_INPUT10      0u    /* direkte valg af input 10 (kun med DAC-modul) */
 #define APPIRCMD_CMD_SELECT_MAX   11u   /* 1..11 = direkte valg af input 1..11 */
@@ -31,14 +33,15 @@
 #define APPIRCMD_CMD_POWER_ON     123u  /* RC5X diskret tænd */
 #define APPIRCMD_CMD_POWER_OFF    124u  /* RC5X diskret sluk */
 
-/* Helios' inputnumre, som kommandotabellens betingelser bruger (PRD §4.9, IR_control.c:146-158).
- * TODO (#1, CONVENTIONS §5): bind til cfg_product med _Static_assert, når Configuration Layer
- * findes i App2. Indtil da spejler de Helios 1.0. */
+/* Inputnumrene (phono, første digitale, DSD) kommer fra cfg_product (#27). Her står kun det, der
+ * er IR-semantik (PRD §4.9, IR_control.c:146-158). */
 #define APPIRCMD_INPUT_MIN            1u
 #define APPIRCMD_INPUT_DIRECT10       10u  /* kode 0 vælger input 10 */
-#define APPIRCMD_INPUT_PHONO          6u   /* findes kun med phono-modul */
-#define APPIRCMD_INPUT_FIRST_DIGITAL  7u   /* 7 = USB (DSD mulig), 8.. = S/PDIF */
-#define APPIRCMD_INPUT_DSD_CAPABLE    7u
+
+_Static_assert(APPIRCMD_CMD_SELECT_MAX == CFG_PRODUCT_INPUT_COUNT,
+               "kode 1..N vælger input 1..N, så N er produktets inputantal");
+_Static_assert(APPIRCMD_INPUT_DIRECT10 <= CFG_PRODUCT_INPUT_COUNT,
+               "kode 0 skal vælge et input, produktet har");
 
 /* PCM-filtret cykler 1–7 og går fra 7 til 1 (FR-701, §10.2). */
 #define APPIRCMD_PCM_FILTER_MIN       1u

@@ -8,7 +8,7 @@
  * adfærden er den samme.
  */
 #include "unity.h"
-#include "app_ir.h"
+#include "app/app_ir.h"
 #include "mock_drv_time.h"
 
 #define T0_MS  1000u   /* starttid; ≠ 0, så "ingen accept" (0) kan skelnes */

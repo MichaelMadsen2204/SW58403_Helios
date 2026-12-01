@@ -1,0 +1,130 @@
+/*
+ * svc_volume.h — Service Layer: relæ-volumen pr. kanal med balance, level match, AV og
+ * make-before-break (PRD §4.3: FR-300–305, FR-320, FR-355, FR-860; TIM-09; NFR-004, NFR-005).
+ *
+ * Mekanismen er D333's `svc_volume` (@ fe1787d, bænkbevist D333 #54, #169). Tabeller, grænser,
+ * faser og tider er Helios 1.0's (PRD §1): indeks 0–84, to expandere (U16 venstre, U20 højre),
+ * tre MBB-faser skiftevis L og R med 2 ms efter hver skrivning (`Level_Control.c:125-165`).
+ *
+ * Forskel fra D333: make-before-break er en ikke-blokerende tilstandsmaskine. Request-
+ * funktionerne sætter kun en ventende anmodning (CONVENTIONS §3 form 1, udskudt anmodning);
+ * SvcVolume_Tick() udfører skrivningerne og venter med tidsstempler fra DrvTime_NowMs()
+ * (NFR-011, TIM-09). En ny anmodning erstatter en ventende (latest wins, NFR-004). En sekvens,
+ * der er i gang, afbrydes aldrig, for relæerne står i overlap midt i den.
+ *
+ * Fejlvej (NFR-005): Fejler en skrivning, afbrydes sekvensen, fejltilstanden sættes
+ * (GetStatus), en fejlhændelse gemmes (TakeFault), den ventende anmodning droppes, og ét
+ * failsafe-forsøg kører relæerne til indeks 0. Selve muten (input-relæerne) ejes ikke af dette
+ * modul; kalderen mutes på SvcVolume_GetStatus() og rapporterer SvcVolume_TakeFault() opad.
+ *
+ * Alle funktioner er main-loop only.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* TIM-09: ventetid efter hver skrivning i make-before-break (`Level_Control.c:133-164`). */
+#define SVCVOLUME_T_MBB_WRITE_MS  2u
+/* Tre faser × to kanaler (FR-301). */
+#define SVCVOLUME_MBB_WRITES      6u
+
+typedef enum
+{
+    SVCVOLUME_OK = 0,
+    SVCVOLUME_ERR_I2C,        /* en skrivning fejlede; låst til en sekvens lykkes */
+} SvcVolume_Status_t;
+
+typedef enum
+{
+    SVCVOLUME_CH_LEFT = 0,
+    SVCVOLUME_CH_RIGHT,
+    SVCVOLUME_CH_COUNT
+} SvcVolume_Channel_t;
+
+/* Kontekst for indeks-beregningen (FR-302). Sættes af App ved input-skift. */
+typedef struct
+{
+    uint8_t inp;          /* aktuelt input 1–11; 1–6 analoge, 7 og op digitale */
+    bool    avActive;     /* inputtet er udpeget AV (FR-355) */
+    uint8_t levelMatch;   /* level match for inputtet, 0–8 relæ-trin (FR-860) */
+    bool    digiGain;     /* digital gain er slået til (kun digitale inputs) */
+} SvcVolume_Context_t;
+
+/* Nulstil alt: niveau 0, balance midt, defaults for start/max, kontekst analogt input 1. */
+void SvcVolume_Init(void);
+
+/* Kør tilstandsmaskinen ét skridt. Kaldes fra main-loopet. */
+void SvcVolume_Tick(void);
+
+/*
+ * Ren beregning af relæ-indekset for én kanal (FR-302, FR-320, FR-355, §9.10):
+ *   AV:                      CFG_VOLUME_AV_INDEX (66), uden balance, level match og gain
+ *   Analogt input:           niveau + balance + level match
+ *   Digitalt med gain:       niveau + 6 + balance
+ *   Digitalt uden gain:      niveau + balance
+ * Alle veje har loft ved 84. Balance over 12 og level match over 8 klemmes.
+ */
+uint8_t SvcVolume_CalcIndex(uint8_t level, uint8_t balance, const SvcVolume_Context_t *ctx,
+                            SvcVolume_Channel_t ch);
+
+/* Gem konteksten. Skriver intet; kalderen bestiller SvcVolume_RequestRestore(). */
+void SvcVolume_SetContext(const SvcVolume_Context_t *ctx);
+
+/* Balance 0–12, midte 6 (FR-320). Klemmes til 12. Skriver intet (som SetContext). */
+void    SvcVolume_SetBalance(uint8_t balance);
+uint8_t SvcVolume_GetBalance(void);
+
+/*
+ * Start- og maxniveau (FR-303): start 0–66, max 20–84. Startniveauet følger maxniveauet ned,
+ * og maxniveauet følger startniveauet op. LoadLimits klemmer ved indlæsning (EEPROM).
+ */
+void    SvcVolume_SetStartLevel(uint8_t start);
+void    SvcVolume_SetMaxLevel(uint8_t max);
+void    SvcVolume_LoadLimits(uint8_t start, uint8_t max);
+uint8_t SvcVolume_GetStartLevel(void);
+uint8_t SvcVolume_GetMaxLevel(void);
+
+/*
+ * Bestil et absolut niveau (UART, tænding). Afvises (false), hvis niveauet er over max
+ * (`uart_control.c:341-344`).
+ */
+bool SvcVolume_RequestLevel(uint8_t level);
+
+/* Bestil startniveauet (ved tænding, FR-303). */
+void SvcVolume_RequestStartLevel(void);
+
+/*
+ * Ét trin op eller ned (touch, IR, repeat; FR-304). Afvises (false) på et AV-input (FR-355),
+ * ned fra 0 og op fra max. Trinnet regnes fra det senest bestilte niveau.
+ */
+bool SvcVolume_RequestStep(bool up);
+
+/* Skriv indeks 0 på begge kanaler uden at ændre niveauet (mute, §9.11). */
+void SvcVolume_RequestZero(void);
+
+/* Skriv niveauet igen ud fra den aktuelle kontekst og balance (input-skift, unmute, menu). */
+void SvcVolume_RequestRestore(void);
+
+/* Det senest bestilte niveau (det GUI viser). Ved en fejl falder det tilbage til det
+   bekræftede niveau, så det ikke klatrer, mens relæerne står stille (D333 #182). */
+uint8_t SvcVolume_GetLevel(void);
+
+/* Sidst bekræftede relæ-indeks for kanalen (opdateres kun, når alle seks skrivninger lykkedes). */
+uint8_t SvcVolume_GetIndex(SvcVolume_Channel_t ch);
+
+/* true, mens en make-before-break-sekvens kører eller en anmodning venter. */
+bool SvcVolume_IsBusy(void);
+
+/* Auto-mute-betingelsen (FR-305): niveau 0 på et input, der ikke er AV. */
+bool SvcVolume_IsAutoMuteLevel(void);
+
+/* Aktuel fejltilstand (NFR-005). Sættes, når en skrivning fejler, og ryddes af Init og af en
+   senere sekvens, der lykkes, så apparatet ikke hænger i mute efter en forbigående fejl. */
+SvcVolume_Status_t SvcVolume_GetStatus(void);
+
+/* Fejlhændelse (NFR-005, "rapportér opad"): true, hvis en skrivning er fejlet siden sidste
+   kald. Læs og ryd: kun dette kald og Init rydder den, ikke en sekvens, der lykkes (fx muten
+   efter fejlen, §9.11). App sender den videre til app_health (FR-830), som låser den, ligesom
+   D333 har latchen i app_health. Beslutning 2026-12-01 på #9. */
+bool SvcVolume_TakeFault(void);

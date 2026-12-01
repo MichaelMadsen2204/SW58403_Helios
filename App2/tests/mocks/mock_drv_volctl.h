@@ -1,0 +1,35 @@
+/*
+ * mock_drv_volctl.h — host-mock af volumen-expanderne (drv/drv_volctl.h, U16 og U20).
+ *
+ * Optager hver DrvVolctl_WriteRaw()-skrivning i en log med kanal, de tre bytes og tidspunktet
+ * fra DrvTime_NowMs(). Så kan testen se make-before-break-fasernes rækkefølge, relæmønstre og
+ * ventetiden mellem skrivningerne (FR-301, TIM-09). Mønster fra D333 `tests/mocks/
+ * mock_drv_volctl` @ fe1787d, udvidet med kanal og tidsstempel.
+ */
+#pragma once
+
+#include "drv/drv_volctl.h"
+#include <stdint.h>
+
+#define MOCK_DRV_VOLCTL_LOG_SIZE 64u
+
+typedef struct
+{
+    DrvVolctl_Channel_t ch;
+    uint8_t             b[3];
+    uint32_t            atMs;
+} MockDrvVolctl_Write_t;
+
+void MockDrvVolctl_Reset(void);
+
+/* Vedvarende returværdi for alle skrivninger. */
+void MockDrvVolctl_SetReturnValue(DrvVolctl_Status_t value);
+
+/* Fejl på ét bestemt kald (1-baseret, samme tæller som GetWriteCount). n = 0 slår det fra. */
+void MockDrvVolctl_FailOnNthWrite(uint32_t n, DrvVolctl_Status_t status);
+
+/* Antal WriteRaw-kald siden Reset (også dem ud over loggens størrelse). */
+uint32_t MockDrvVolctl_GetWriteCount(void);
+
+/* Skrivning nr. i (0-baseret). Bytes optages, før en evt. fejl returneres. */
+MockDrvVolctl_Write_t MockDrvVolctl_GetWrite(uint32_t i);

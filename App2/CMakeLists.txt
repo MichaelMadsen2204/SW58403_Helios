@@ -82,6 +82,14 @@ add_unity_test(test_app_ir tests/test_app_ir.c ${SRC_DIR}/app/app_ir.c ${SRC_DIR
 # Generisk tick-debouncer (#8; genbruges af TST-57).
 add_unity_test(test_svc_debounce tests/test_svc_debounce.c ${SRC_DIR}/svc/svc_debounce.c)
 
+# Volumen, level match og make-before-break (#9, TST-02, FR-301).
+add_unity_test(test_svc_volume tests/test_svc_volume.c ${SRC_DIR}/svc/svc_volume.c
+               ${SRC_DIR}/cfg/cfg_volume.c ${MOCK_DIR}/mock_drv_volctl.c ${MOCK_DIR}/mock_drv_time.c)
+
+# Tryk-hold-gentagelse for volumen (#9, TST-02, FR-304).
+add_unity_test(test_app_volrepeat tests/test_app_volrepeat.c ${SRC_DIR}/app/app_volrepeat.c
+               ${MOCK_DIR}/mock_drv_time.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

@@ -6,24 +6,31 @@ Legacy-filerne i App/ er Windows-1252 (fx app.c), så æ, ø og å i kommentarer
 når de kopieres ind i 2.0 uden konvertering. Compileren opdager det ikke — kommentarer
 oversættes ikke — så vagten er den eneste maskinelle spærre.
 
-Tjekker alle .c- og .h-filer under de givne rødder, undtagen config/ (MCC-genereret, ejes ikke
-af os) og build/ (byggeoutput). En fil, der ikke kan afkodes som UTF-8, er et fund. BOM er
-tilladt (gyldig UTF-8).
+Tjekker alle tekstfiler (TEXT_SUFFIXES) under de givne rødder, undtagen config/ (MCC-genereret,
+ejes ikke af os) og build/ (byggeoutput). Siden review af #6 er scripts og docs med, ikke kun
+.c/.h: de har også æøå og kan kopieres fra legacy. En rod kan også være en enkelt fil (fx
+App2/CMakeLists.txt, hvis mappe ikke scannes rekursivt). En fil, der ikke kan afkodes som UTF-8,
+er et fund. BOM er tilladt (gyldig UTF-8).
 
-Brug:  python3 tools/check_utf8.py [<rod> ...]     (default: App2/src og App2/tests)
+Brug:  python3 tools/check_utf8.py [<rod eller fil> ...]
+       (default: App2/src, App2/tests, App2/tools og App2/CMakeLists.txt)
 Exit:  0 = rent, 1 = fund, 2 = en rod findes ikke.
 """
 import sys
 from pathlib import Path
 
 APP2 = Path(__file__).resolve().parent.parent
-DEFAULT_ROOTS = (APP2 / "src", APP2 / "tests")
+DEFAULT_ROOTS = (APP2 / "src", APP2 / "tests", APP2 / "tools", APP2 / "CMakeLists.txt")
 EXCLUDED_DIRS = {"config", "build"}
+TEXT_SUFFIXES = (".c", ".h", ".py", ".ps1", ".md", ".txt", ".cmake")
 
 
 def iter_sources(root: Path):
+    if root.is_file():
+        yield root
+        return
     for path in sorted(root.rglob("*")):
-        if path.suffix not in (".c", ".h") or not path.is_file():
+        if path.suffix.lower() not in TEXT_SUFFIXES or not path.is_file():
             continue
         if EXCLUDED_DIRS.intersection(path.relative_to(root).parts):
             continue
@@ -44,7 +51,7 @@ def check_file(path: Path):
 def main(argv) -> int:
     roots = [Path(a).resolve() for a in argv[1:]] or list(DEFAULT_ROOTS)
     for root in roots:
-        if not root.is_dir():
+        if not root.exists():
             print(f"check_utf8: finder ikke {root}", file=sys.stderr)
             return 2
 

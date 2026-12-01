@@ -92,7 +92,8 @@ add_test(NAME check_layering_selftest COMMAND ${PY} ${TOOLS}/test_check_layering
 add_test(NAME check_markers           COMMAND ${PY} ${TOOLS}/check_markers.py ${SRC_DIR})
 add_test(NAME check_markers_selftest  COMMAND ${PY} ${TOOLS}/test_check_markers.py)
 
-# NFR-017: kildefiler er UTF-8.
+# NFR-017: kildefiler er UTF-8 — kode, scripts og docs (review af #6).
 add_test(NAME check_utf8              COMMAND ${PY} ${TOOLS}/check_utf8.py
-                                              ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+                                              ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tests ${TOOLS}
+                                              ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
 add_test(NAME check_utf8_selftest     COMMAND ${PY} ${TOOLS}/test_check_utf8.py)

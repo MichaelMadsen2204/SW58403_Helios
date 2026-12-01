@@ -66,6 +66,9 @@ endif()
 # Tids-mocken (NFR-014) og eksemplet på en driver-seam (#6).
 add_unity_test(test_mock_drv_time tests/test_mock_drv_time.c ${MOCK_DIR}/mock_drv_time.c)
 
+# Produktparametrene (#27). Kun data, men testen oversætter headerens _Static_assert'er.
+add_unity_test(test_cfg_product tests/test_cfg_product.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

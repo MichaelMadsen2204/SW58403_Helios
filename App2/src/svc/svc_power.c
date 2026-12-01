@@ -182,11 +182,9 @@ static bool IsOffAllowed(SvcPower_OffReason_t reason)
             return starting || running;
 
         case SVCPOWER_OFF_LEFT_SUPPLY:
-            /* TODO(PRD §4.1 FR-106d, §9.7): Det er ikke afklaret, om legacy-pollen af AC_RESET
-             * (On_Off_Control.c:1255-1309) kører i hele opstarten eller kun fra powerOnFlg.
-             * Indtil videre gælder hele STARTING og RUNNING, som for 12V-linket. "Én gang pr.
-             * ON-periode" holdes af tilstanden, for efter en accepteret sluk er vi i STOPPING
-             * eller STANDBY til næste RequestOn. */
+            /* Hele STARTING og RUNNING, også ON1-ON3, hvor legacy først poller fra ON4 (PRD §9.7).
+             * "Én gang pr. ON-periode" holdes af tilstanden, for efter en accepteret sluk er vi i
+             * STOPPING eller STANDBY til næste RequestOn. */
             return starting || running;
 
         case SVCPOWER_OFF_AUTO_STANDBY:

@@ -364,7 +364,7 @@ switchmode-forsyning, som [D333] gør.
 - **12V-linket falder:** debounced i 30 ms, i ON og under opstart, uanset hvad der tændte
   (`:113-159`, `:213-223`).
 - **Venstre forsyning falder ud:** `AC_RESET` er lav i 5 polls med 10 ms imellem
-  (`:1255-1309`).
+  (`:1255-1309`). Pollen kører først fra ON4, hvor `wakeUpFlg` ryddes (`app.c:166-169`, `:946`).
 
 Desuden gælder for 12V-linket: en manuel sluk, mens linket er aktivt, blokerer for at linket
 tænder igen, indtil det har været inaktivt (`:170-195`, `:225-231`).
@@ -408,8 +408,8 @@ tidsstempler, ikke `SYS_TIME`-callbacks. Trin, rækkefølge og tider er Helios' 
   - (b) IR `KeyOnOff` i ON.
   - (c) Faldende flanke på 12V-linket i ON og under opstart, 30 ms debounce, uanset hvad der
     tændte.
-  - (d) Udfald af venstre forsyning: `AC_RESET` lav i 5 × 10 ms, én gang pr. ON-periode
-    (§9.7).
+  - (d) Udfald af venstre forsyning: `AC_RESET` lav i 5 × 10 ms, i ON og under opstart, én
+    gang pr. ON-periode (§9.7).
   - (e) Auto Standby (FR-107).
 
   Der er ingen fejl-triggere fra DAC-modulet eller U26 (§4.6).
@@ -1861,6 +1861,10 @@ adfærd, er markeret **(adfærd)**.
      Deep sleep nulstiller den via reset, men IDLE-vejen gør ikke. Efter en manuel sluk med
      aktivt 12V-link ignoreres et nyt udfald derfor i næste ON-periode.
    - **2.0:** Låsen nulstilles ved starten af hver ON-sekvens.
+   - **Vagten er aktiv i hele opstarten** (beslutning 2026-12-01, #7). Legacy poller først fra
+     ON4, fordi `app.c:166-169` springer pollen over, så længe `wakeUpFlg` er sat, og den ryddes
+     først i `initOnSekvens4()` (`On_Off_Control.c:946`). 2.0 accepterer udfaldet fra ON1, som
+     for 12V-linket (FR-106c).
 8. **OFF gemmer kun uden for opstart** (beslutning 2026-11-27), som [D333] FR-105.
    - **Legacy:** Input og digital setup gemmes ved hver OFF, også under opstart
      (`On_Off_Control.c:1106-1107`). EEPROM læses allerede i `initAmp()` (`:622`), men under

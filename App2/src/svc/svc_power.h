@@ -23,6 +23,7 @@
  *   STARTING 1..6  (ON1..ON6, startupFlg = 1)
  *   RUNNING  7, 8  (7 = ON7 holder sine 500 ms, 8 = ON8 udført; forbliver 8 til sluk)
  *   STOPPING 1..4  (OFF-trin 1..4)
+ * Trinnummeret er kun entydigt sammen med tilstanden: læs altid GetState() først (som D333).
  *
  * Alle funktioner er main-loop only.
  */
@@ -107,7 +108,12 @@ void SvcPower_SetPhonoStabilization(bool phono);
 SvcPower_State_t     SvcPower_GetState(void);
 uint8_t              SvcPower_GetStep(void);         /* se tabellen øverst */
 bool                 SvcPower_IsStartupActive(void); /* STARTING (legacy startupFlg) */
-SvcPower_OffReason_t SvcPower_GetOffReason(void);    /* årsag til seneste accepterede sluk */
+/*
+ * Årsag til seneste accepterede sluk. Kun gyldig efter en accepteret RequestOff (STOPPING og den
+ * følgende STANDBY). Før første sluk returneres SVCPOWER_OFF_BUTTON, som Init sætter. Der er
+ * bevidst ingen NONE-værdi (som D333, OBS på #7 afgjort 2026-12-01).
+ */
+SvcPower_OffReason_t SvcPower_GetOffReason(void);
 
 /*
  * Må den igangværende OFF-sekvens gemme indstillinger (§9.8, FR-105)? Kun når OFF startede fra

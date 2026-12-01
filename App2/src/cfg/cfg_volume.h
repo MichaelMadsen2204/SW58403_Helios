@@ -10,6 +10,8 @@
 
 #include <stdint.h>
 
+#include "cfg/cfg_product.h"
+
 /* Relæ-indeks 0–84 (FR-300). Indeks 0 er det laveste niveau. */
 #define CFG_VOLUME_TABLE_SIZE        85u
 #define CFG_VOLUME_MAX_INDEX         84u   /* loft på alle veje (§9.10) */
@@ -37,8 +39,9 @@ extern const uint8_t k_CfgVolume_BalanceRight[CFG_VOLUME_BALANCE_STEPS];
 /* Level match: 0–8 relæ-trin pr. analogt input 1–6 (FR-860). */
 #define CFG_VOLUME_LEVEL_MATCH_MAX   8u
 
-/* Første digitale input. Input 1–6 er analoge (legacy `Level_Control.c:45`: curInp >= 7). */
-#define CFG_VOLUME_FIRST_DIGITAL_INP 7u
+/* Første digitale input. Input 1–6 er analoge (legacy `Level_Control.c:45`: curInp >= 7).
+   Én kilde: værdien ejes af cfg_product (#27). */
+#define CFG_VOLUME_FIRST_DIGITAL_INP CFG_PRODUCT_FIRST_DIGITAL_INP
 
 /* Digital gain svarer til 6 relæ-trin (FR-302). */
 #define CFG_VOLUME_DIGITAL_GAIN_STEPS 6u

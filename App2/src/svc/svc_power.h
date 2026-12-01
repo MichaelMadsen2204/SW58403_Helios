@@ -56,6 +56,8 @@
 #define SVCPOWER_STEP_STABILIZE    5u
 /* Første trin i RUNNING (ON7: startupFlg = 0, FR-107's RUNNING begynder). */
 #define SVCPOWER_STEP_RUN_FIRST    7u
+/* Trinnet, hvorfra brugeren må styre volumen, input, mute m.m. (ON8; §9.22, #7). */
+#define SVCPOWER_STEP_USER_CONTROL 8u
 
 typedef enum
 {
@@ -89,7 +91,7 @@ void SvcPower_RequestOn(void);
  * kalderen skal læse tilstanden igen efter kaldet. En ugyldig anmodning ignoreres:
  *   BUTTON, IR      STARTING fra ON4 og RUNNING (FR-106a/b, §9.22)
  *   LINK            STARTING og RUNNING (FR-106c)
- *   LEFT_SUPPLY     STARTING og RUNNING (FR-106d; se TODO i svc_power.c)
+ *   LEFT_SUPPLY     STARTING og RUNNING (FR-106d, også ON1-ON3; PRD §9.7)
  *   AUTO_STANDBY    kun RUNNING (FR-107)
  * Under STOPPING og i STANDBY ignoreres alle.
  */
@@ -112,3 +114,11 @@ SvcPower_OffReason_t SvcPower_GetOffReason(void);    /* årsag til seneste accep
  * RUNNING, dvs. efter opstarten. Kalderen tjekker desuden selv, at indstillingerne er indlæst.
  */
 bool SvcPower_ShouldSaveOnOff(void);
+
+/*
+ * Må brugeren styre forstærkeren (volumen, input, mute m.m.), uanset om kommandoen kommer fra
+ * IR, UART eller touch? Sand fra ON8, til en OFF-sekvens starter (beslutning 2026-12-01, #7).
+ * Den eneste adgangskontrol for brugerkommandoer: RUNNING begynder allerede i ON7, så
+ * GetState() == RUNNING må ikke bruges til det (§9.22).
+ */
+bool SvcPower_IsUserControlAllowed(void);

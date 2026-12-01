@@ -254,3 +254,9 @@ uint8_t              SvcPower_GetStep(void)         { return s_step; }
 bool                 SvcPower_IsStartupActive(void) { return s_state == SVCPOWER_STARTING; }
 SvcPower_OffReason_t SvcPower_GetOffReason(void)    { return s_offReason; }
 bool                 SvcPower_ShouldSaveOnOff(void) { return s_offFromRunning; }
+
+bool SvcPower_IsUserControlAllowed(void)
+{
+    /* ON8 er RUNNINGs sidste trin og varer til sluk; RequestOff skifter straks til STOPPING. */
+    return (s_state == SVCPOWER_RUNNING) && (s_step >= SVCPOWER_STEP_USER_CONTROL);
+}

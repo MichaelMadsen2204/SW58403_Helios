@@ -218,6 +218,17 @@ void test_SvcPower_PhonoStabilizationIgnoredBeforeOn5(void)
     TEST_ASSERT_EQUAL_UINT8(6u, SvcPower_GetStep());
 }
 
+void test_SvcPower_PhonoStabilizationCanBeWithdrawnInOn5(void)
+{
+    /* App kan vurdere phono-kravet igen i ON5; det sidste kald gælder. */
+    StartOnAt(0u);
+    RunOnToStep(5u);
+    SvcPower_SetPhonoStabilization(true);
+    SvcPower_SetPhonoStabilization(false);
+    TickAt(BND_ON6);
+    TEST_ASSERT_EQUAL_UINT8(6u, SvcPower_GetStep());
+}
+
 void test_SvcPower_PhonoStabilizationResetByNewOnSequence(void)
 {
     StartOnAt(0u);
@@ -588,6 +599,64 @@ void test_SvcPower_ShouldNotSaveOnOffDuringStartup(void)
     TEST_ASSERT_FALSE(SvcPower_ShouldSaveOnOff());
 }
 
+/* ===================== Brugerkontrol fra ON8 (§9.22, beslutning 2026-12-01) ===================== */
+
+void test_SvcPower_UserControlNotAllowedInStandby(void)
+{
+    TEST_ASSERT_FALSE(SvcPower_IsUserControlAllowed());
+}
+
+void test_SvcPower_UserControlNotAllowedFromOn1ToOn7(void)
+{
+    /* Tabel over hele opstarten, også ON7, hvor RUNNING allerede er begyndt. */
+    StartOnAt(0u);
+    for (uint8_t step = 1u; step < SVCPOWER_STEP_USER_CONTROL; step++)
+    {
+        RunOnToStep(step);
+        TEST_ASSERT_EQUAL_UINT8(step, SvcPower_GetStep());
+        TEST_ASSERT_FALSE_MESSAGE(SvcPower_IsUserControlAllowed(), "brugerkontrol før ON8");
+    }
+    TEST_ASSERT_EQUAL(SVCPOWER_RUNNING, SvcPower_GetState());
+}
+
+void test_SvcPower_UserControlAllowedFromOn8(void)
+{
+    RunToRunning();
+    TEST_ASSERT_EQUAL_UINT8(SVCPOWER_STEP_USER_CONTROL, SvcPower_GetStep());
+    TEST_ASSERT_TRUE(SvcPower_IsUserControlAllowed());
+}
+
+void test_SvcPower_UserControlRevokedWhenOffStarts(void)
+{
+    RunToRunning();
+    StartOffAt(BND_ON8 + 1000u, SVCPOWER_OFF_BUTTON);
+    TEST_ASSERT_FALSE(SvcPower_IsUserControlAllowed());
+    TickAt(BND_OFF2);
+    TickAt(BND_OFF3);
+    TickAt(BND_OFF4);
+    TEST_ASSERT_EQUAL_UINT8(4u, SvcPower_GetStep());
+    TEST_ASSERT_FALSE(SvcPower_IsUserControlAllowed());
+    TickAt(BND_STBY);
+    TEST_ASSERT_EQUAL(SVCPOWER_STANDBY, SvcPower_GetState());
+    TEST_ASSERT_FALSE(SvcPower_IsUserControlAllowed());
+}
+
+void test_SvcPower_UserControlReturnsAtOn8OfNextOnSequence(void)
+{
+    RunToRunning();
+    StartOffAt(BND_ON8 + 1000u, SVCPOWER_OFF_BUTTON);
+    TickAt(BND_OFF2);
+    TickAt(BND_OFF3);
+    TickAt(BND_OFF4);
+    TickAt(BND_STBY);
+
+    StartOnAt(100000u);
+    RunOnToStep(7u);
+    TEST_ASSERT_FALSE(SvcPower_IsUserControlAllowed());
+    RunOnToStep(8u);
+    TEST_ASSERT_TRUE(SvcPower_IsUserControlAllowed());
+}
+
 /* ===================== NowMs()-wrap midt i en sekvens ===================== */
 
 void test_SvcPower_OnSequenceTimingHoldsAcrossNowMsWrap(void)
@@ -660,6 +729,7 @@ int main(void)
     RUN_TEST(test_SvcPower_On5Stabilizes18sByDefault);
     RUN_TEST(test_SvcPower_On5Stabilizes23sWithPhono);
     RUN_TEST(test_SvcPower_PhonoStabilizationIgnoredBeforeOn5);
+    RUN_TEST(test_SvcPower_PhonoStabilizationCanBeWithdrawnInOn5);
     RUN_TEST(test_SvcPower_PhonoStabilizationResetByNewOnSequence);
     RUN_TEST(test_SvcPower_On6EntersRunningAfter1s);
     RUN_TEST(test_SvcPower_On7SetsLogoSolid);
@@ -697,6 +767,12 @@ int main(void)
 
     RUN_TEST(test_SvcPower_ShouldSaveOnOffWhenOffFromRunning);
     RUN_TEST(test_SvcPower_ShouldNotSaveOnOffDuringStartup);
+
+    RUN_TEST(test_SvcPower_UserControlNotAllowedInStandby);
+    RUN_TEST(test_SvcPower_UserControlNotAllowedFromOn1ToOn7);
+    RUN_TEST(test_SvcPower_UserControlAllowedFromOn8);
+    RUN_TEST(test_SvcPower_UserControlRevokedWhenOffStarts);
+    RUN_TEST(test_SvcPower_UserControlReturnsAtOn8OfNextOnSequence);
 
     RUN_TEST(test_SvcPower_OnSequenceTimingHoldsAcrossNowMsWrap);
     RUN_TEST(test_SvcPower_StepDoesNotAdvanceEarlyWhenWrapFallsInsideStep);

@@ -13,7 +13,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
 - **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
-  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`) og `svc_power` (#7) (PR #32, `3f57b12`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
+  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`), `svc_power` (#7) (PR #32, `3f57b12`) og IR (#8) (PR #33, `054baa3`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
   (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
   or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
   Host-bygget (cmake og ninja) og Python-vagterne kører fint.
@@ -23,7 +23,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
-  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **PR #33 åben** (squashet, `9e29fb5`, CI grøn). 105 |
+  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **Flettet** 2026-12-01 (PR #33, `054baa3`). 105 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
@@ -36,10 +36,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Gennemgå og flet PR #33** (#8, `feat/app2-ir`, `9e29fb5`). Alt fra reviewet er lukket.
-   Backup af historikken før squash ligger lokalt som `backup/app2-ir-presquash` (`49e4a7e`) på
-   arbejds-pc'en. Den kan slettes, når PR'en er flettet.
-2. **Ret review-fundene** på #9–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
+1. **Slet `backup/app2-ir-presquash`** (`49e4a7e`) på arbejds-pc'en. PR #33 er flettet, men
+   guardrail-hooken blokerer `git branch -D` fra Claude, så Michael sletter den selv.
+2. **Ret review-fundene** på #9–#11 i flet-rækkefølgen. Næste er #9 (`feat/app2-volume`). Beslutningerne står som kommentarer på
    issues. Kan køres AFK.
    - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
      kommer den grønne commit. Begge squashes før merge.
@@ -48,7 +47,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      `CFG_VOLUME_FIRST_DIGITAL_INP` og `CFG_SETTINGS_INPUT_COUNT` defineres ud fra
      `cfg_product.h` (én kilde). Luk #27, når #11 er flettet.
    - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
-3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ir → volume → persist → uart.
+3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
 4. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
@@ -69,6 +68,12 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PR #33 flettet)
+
+- PR #33 (#8, IR) er flettet som merge commit `054baa3`, ligesom #32. Før fletningen var den
+  CLEAN, og CI var grøn på `9e29fb5`. #8 er lukket.
+- `backup/app2-ir-presquash` er ikke slettet endnu, fordi hooken blokerer `git branch -D`.
 
 ### 2026-12-01 (#8 skridt 4, squash og PR #33)
 

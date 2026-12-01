@@ -7,9 +7,18 @@ komplet ombygning (se `DAYLOG.md`).
 
 - **MCU:** PIC32MZ2064DAR176 (PIC32MZ DA), DFP `PIC32MZ-DA_DFP` 1.5.231.
 - **Toolchain:** XC32 **4.60**, MPLAB X v6.25. Byg ikke med andre versioner. App er genereret
-  med MCC 5.6.4 / core 5.8.4, BTL med MCC 5.6.2 / core 5.8.2 (se
-  `mcc-manifest-generated-success.yml` i hvert `.X`). MCC-versionen står i
-  regenererings-commit'en (MCC-008).
+  med MCC 5.6.4 / core 5.8.4, BTL med MCC 5.6.2 / core 5.8.2, og App2 (2.0) med MCC 5.7.0 /
+  core 5.9.0 (se `mcc-manifest-generated-success.yml` i hvert `.X`). MCC-versionen står i
+  regenererings-commit'en (MCC-008). Åbn ikke `App/` i en nyere MCC, for den stempler 1.0's
+  tilstand med den nye core.
+- **App2:** `App2/SW58403.X`, kilde i `App2/src` (`app/ cfg/ svc/ drv/ gui/`). Legato-callbacks
+  ligger som stubs i `src/gui/gui_stubs.c`, som er genereret af `App2/tools/gen_gui_stubs.py`.
+  Kør scriptet efter hver Legato-ændring, og ret aldrig filen i hånden.
+- **Linkerscript:** `src/config/default/app_mz.ld` (App og App2) er Microchips skabelon til en
+  app bag en bootloader. Den er **ikke** MCC-genereret, selvom den ligger i `config/`, og MCC
+  opretter den ikke i et nyt projekt. Den skal være aktiv, mens `p32MZ2064DAR176.ld` skal være
+  udelukket fra bygget. Ellers linker appen med reset på `0xBFC00000`, og BTL 1.0 kan ikke starte
+  den (PRD §4.13). Tjek `.reset` = `0xBD000200` i map-filen efter hver ændring af projektet.
 - **App:** `App/SW58403.X`, kilde i `App/src`. Legato GUI (480×272, PDA TM4301B), USB host
   MSD, I²C ×3, UART1.
 - **BTL:** `BTL/SW58403BL.X`, kilde i `BTL/src`. Filsystem-bootloader over USB MSD.
@@ -35,7 +44,7 @@ komplet ombygning (se `DAYLOG.md`).
 
 ## Fælles erfaringer
 
-Gennemgået til og med: USBH-011, SVC-009, BTL-017, WDT-005, MCC-008, I2C-005, GUI-002,
+Gennemgået til og med: USBH-011, SVC-009, BTL-017, WDT-005, MCC-009, I2C-005, GUI-002,
 HIL-010, PS-007, GIT-002.
 
 Relevante filer i `D:/Github/claude-setup/knowledge/` for dette projekt: `mcc-harmony.md`,

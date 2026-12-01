@@ -13,7 +13,7 @@ Host-tests er ikke target-verifikation. Grønt her siger intet om hardware.
 cd D:\mplab\SW58403_Helios
 pwsh App2/tests/run_tests.ps1            # konfigurér, byg, kør ctest; exit 0 = alt grønt
 pwsh App2/tests/run_tests.ps1 -Clean     # slet byggemappen først
-pwsh App2/tests/run_tests.ps1 -ProveRed  # rød-beviset: SKAL give exit != 0
+pwsh App2/tests/run_tests.ps1 -ProveRed  # rød-beviset: exit 0, når netop test_Smoke_ForcedRedFails fejler
 ```
 
 Scriptet finder `cmake` og `ninja` på PATH og ellers i STM32CubeIDE 2.0.0's plugins. `gcc`

@@ -23,7 +23,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
-  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()` | 95. Rebaset på main, CFG_PRODUCT og §7-includes, mappefunktion, mutationstests. CI grøn på `bdc4e19`. Mangler skridt 4, FR-705, squash og PR |
+  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **PR #33 åben** (squashet, `9e29fb5`, CI grøn). 105 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
@@ -36,15 +36,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Gør #8 færdig** (`feat/app2-ir`, `bdc4e19`). Skridt 1–3 er gjort (se log). Tilbage:
-   - **Skridt 4:** Dokumentér `DecodeHalfBits`-kontrakten (halvbit 0–1, `drv_ir_rc5.h`), giv
-     `drv_ir_rc5` en mock (§11), og markér og test FR-707-fortolkningen (kode 21, ukendte koder og
-     123 i ON vækker ikke). OBS: sentinel 0 i `GetLastAcceptMs` ved wrap.
-   - **FR-705 (IR-kilde front/bag) mangler helt.** Det skal besluttes, om den hører til #8 eller
-     wiringen (#18). Kodningen er besluttet på #11: FRONT=1/REAR=0 internt.
-   - Squash de røde commits (`80a4168` ind i `280d142`, `d3b6435` ind i `bdc4e19`) og åbn PR
-     med "Closes #8".
-   - `test_app_ir` linker nu den rigtige `svc_power` med `mock_drv_sysio`.
+1. **Gennemgå og flet PR #33** (#8, `feat/app2-ir`, `9e29fb5`). Alt fra reviewet er lukket.
+   Backup af historikken før squash ligger lokalt som `backup/app2-ir-presquash` (`49e4a7e`) på
+   arbejds-pc'en. Den kan slettes, når PR'en er flettet.
 2. **Ret review-fundene** på #9–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
    issues. Kan køres AFK.
    - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
@@ -75,6 +69,24 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#8 skridt 4, squash og PR #33)
+
+- **S1-kontrakten:** `drv_ir_rc5.h` siger nu, at ISR'en skal lægge `(IDLE, !IDLE)` i halvbit 0–1
+  (`DRV_IR_RC5_IDLE_LEVEL`, som D333). Kernen tjekker ikke S1's værdi: `(0,1)` afkodes. Begge
+  dele er låst af tests.
+- **Mock:** D333's API (`Init`, `GetCommand`, `SuspendDecode`) er erklæret og implementeres i #18.
+  `mock_drv_ir_rc5` er taget fra D333 1:1, med egen test.
+- **Beslutning, FR-707 som legacy:** I ON med slukket display tænder enhver tilladt kode
+  displayet og sætter wake-guarden, også 21, ukendte koder og 123 (`IR_control.c:747-767`).
+  App2's `known`-filter var en afvigelse fra PRD'en og er fjernet.
+- **Beslutning, sentinel:** `AppIr_HasAccepted()` fortæller, om der har været en accept, og 0 er
+  et almindeligt tidsstempel.
+- **Beslutning, FR-705:** IR-kilden hører ikke til #8. EEPROM ligger i #10, pinden i #18 og
+  skærmen i #21. Det står på alle fire issues.
+- Røde faser i CI: `00231ba` (FR-707) og `286b67b` (HasAccepted), med præcis de forventede
+  fejl. Squashet uden interaktiv rebase (cherry-pick `-n` parvis), og træet er bit-identisk med
+  `49e4a7e`. PR #33 er åben, og CI er grøn på `9e29fb5`.
 
 ### 2026-12-01 (#8 skridt 3, mutationstests og §9.66)
 

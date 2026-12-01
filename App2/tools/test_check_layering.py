@@ -29,6 +29,11 @@ Brug:  python3 tools/test_check_layering.py      (ctest: check_layering_selftest
 
 HELIOS-PORT (#6): kopieret fra D333 @ fe1787d. Tilføjet: tomt src-træ er grønt (App2/src er
 næsten tomt ved start, og guarden skal køre rent på det).
+
+Tilføjet efter review af #6:
+  * flad include af højere lag fra drv/ ("app_owner.h", "app.h", "cfg_product.h") -> FEJL
+  * kald fra drv/ til Cfg-laget                                                   -> FEJL
+  * flad include nedad og definitions.h                                           -> OK
 """
 import subprocess
 import sys
@@ -236,7 +241,49 @@ class CheckLayeringSelfTest(unittest.TestCase):
         files = mutated(drv_x_c='#include "app/app_owner.h"\n' + DRV_X_C)
         rc, out, err = run_guard(files)
         self.assertEqual(1, rc, out)
-        self.assertIn('#include "app/..."', err)
+        self.assertIn('#include "app/app_owner.h"', err)
+
+    # --- Helios #6 review: flade includes og Cfg fra drv/ ---
+    # Alle lagmapper ligger på host-bygets include-sti (App2/CMakeLists.txt), så "app_owner.h"
+    # oversætter lige så rent som "app/app_owner.h". Laget læses da af filnavnets præfiks.
+
+    def test_flad_include_af_hoejere_lag_fra_driver_er_fejl(self):
+        files = mutated(drv_x_c='#include "app_owner.h"\n' + DRV_X_C)
+        rc, out, err = run_guard(files)
+        self.assertEqual(1, rc, out)
+        self.assertIn('drv/drv_x.c:1  #include "app_owner.h"', err)
+
+    def test_flad_include_af_app_h_fra_driver_er_fejl(self):
+        # app.h er kompositionsrodens header og hører til Application Layer.
+        files = mutated(drv_x_c='#include "app.h"\n' + DRV_X_C)
+        rc, out, err = run_guard(files)
+        self.assertEqual(1, rc, out)
+        self.assertIn('#include "app.h"', err)
+
+    def test_flad_include_af_cfg_fra_driver_er_fejl(self):
+        files = mutated(drv_x_c='#include "cfg_product.h"\n' + DRV_X_C)
+        rc, out, err = run_guard(files)
+        self.assertEqual(1, rc, out)
+        self.assertIn('#include "cfg_product.h"', err)
+
+    def test_kald_fra_driver_til_cfg_er_fejl(self):
+        # §1: Hardware Layer kender ingen af de øvrige lag — heller ikke Configuration Layer.
+        files = mutated(drv_x_c=DRV_X_C + "int DrvX_Max(void) { return CfgProduct_MaxVol(); }\n")
+        rc, out, err = run_guard(files)
+        self.assertEqual(1, rc, out)
+        self.assertIn("drv/drv_x.c:5  CfgProduct_MaxVol()", err)
+        self.assertIn("OPAD", err)
+
+    def test_flad_include_nedad_og_definitions_h_er_groent(self):
+        # Negativ kontrol: en flad include af et lavere lag, og Harmonys definitions.h (ikke et
+        # lag-præfiks), må ikke give fund. Det transitive app.h via definitions.h er hul D og
+        # fanges på kaldene, ikke her.
+        files = mutated(
+            drv_x_c='#include "definitions.h"\n' + DRV_X_C,
+            svc_y_c='#include "drv_x.h"\n#include "drv_time.h"\n' + SVC_Y_C,
+        )
+        rc, out, err = run_guard(files)
+        self.assertEqual(0, rc, err)
 
 
 if __name__ == "__main__":

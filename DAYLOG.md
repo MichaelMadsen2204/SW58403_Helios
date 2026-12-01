@@ -34,9 +34,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Windows-bevis for PR #29** (`feat/app2-host-infra`, #6): Kør `run_tests.ps1` og `-ProveRed` på
-   hjemme-pc'en, hvor ASR-reglen formentlig ikke gælder, og flet derefter. På arbejds-pc'en er 7/8
-   grønne, og kun `test_smoke.exe` er blokeret.
+1. **Flet PR #29** (`feat/app2-host-infra`, #6) efter dit review. CI er beviset (Michaels valg
+   2026-12-01, som i D333). Kørslen på hjemme-pc'en er valgfri.
 2. **Beslut ejerskabet af mappingen** mellem `svc_power`'s RUNNING (ON7) og IR's POWER_ON (ON8),
    se reviewet på #7. Skal ligge fast, før power og ir rettes.
 3. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
@@ -73,6 +72,9 @@ Noter:
   grønne, og 7/8 ctest-mål består. `test_smoke.exe` nægtes start af Defender ASR-reglen
   `01443614-CD74-433A-B99E-2ECDC07BFC25` (hændelse 1121 i Windows Defender/Operational), også når
   Michael kører den selv. Den tidligere antagelse om, at det var Claude Codes sandbox, var forkert.
+- D333 har haft det samme problem siden september og har brugt CI som bevis. Hjemme-pc'en har
+  ikke reglen. **Michaels valg:** CI er også beviset for Helios' host-tests. Det står nu i CLAUDE.md
+  under Byg.
 
 ### 2026-12-01 (#6 review-fund rettet)
 

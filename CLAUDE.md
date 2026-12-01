@@ -30,6 +30,11 @@ komplet ombygning (se `DAYLOG.md`).
 - Byg App og BTL i MPLAB X. En frisk klon bygger rent (bekræftet 2026-11-26).
 - `src/config/` er MCC-genereret og rettes aldrig i hånden. Læs hele diffen efter en
   regenerering (MCC-001).
+- **Host-tests (`App2/`): CI er beviset.** På arbejds-pc'en blokerer Defender ASR-reglen
+  "prevalence, age, or trusted list" nybyggede test-`.exe` ("Adgang nægtet", ctest
+  `BAD_COMMAND`, hændelse 1121), ligesom i D333. Lokalt kompileres og bygges der med CI's
+  flag, og Python-vagterne køres. Test-pass bekræftes med `gh run list` efter push.
+  Hjemme-pc'en kan køre hele suiten lokalt.
 - Host-tests erstatter ikke target-verifikation. Påstå aldrig, at noget virker på
   hardware, før Michael har bekræftet det på bænken.
 

@@ -37,14 +37,9 @@ jobs:
         shell: pwsh
         run: ./App2/tests/run_tests.ps1
 
-      # Rød-beviset: en bevidst rød test SKAL give exit != 0 hele vejen op.
-      - name: Rød-bevis (forventet exit != 0)
+      # Rød-beviset: scriptet dømmer selv, at netop test_Smoke_ForcedRedFails fejler, og at
+      # konfigurér og byg er grønne. Exit 0 = beviset holder. En fejl i konfigurér eller byg
+      # giver exit != 0 og dermed et rødt step (før blev den fejlagtigt talt som bevis).
+      - name: Rød-bevis
         shell: pwsh
-        run: |
-          & ./App2/tests/run_tests.ps1 -ProveRed
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "::error::Rød-beviset gav exit 0 — en rød test slår ikke igennem."
-            exit 1
-          }
-          Write-Host "Rød-beviset gav exit $LASTEXITCODE som forventet."
-          exit 0
+        run: ./App2/tests/run_tests.ps1 -ProveRed

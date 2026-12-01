@@ -11,7 +11,8 @@ review. Under #179 nåede tre uautoriserede varianter ind i træet før de blev 
 en `gæld:`-markør uden issue-nummer er en TODO uden ejer. Grep alene rækker ikke: markørerne er
 flerlinjede, så nøgleord og issue-nummer står sjældent på samme linje.
 
-Tjekker, kun i kommentarer under en src-rod (ekskl. config/ = genereret kode):
+Tjekker, kun i kommentarer under en src-rod (ekskl. config/ = genereret kode). Både /* */ og
+// tæller; på hinanden følgende //-linjer læses som én blok (Helios, review af #6):
 
   1. Nøgleord i MARKØR-POSITION (lige efter "/*", eller først på en fortsættelseslinje) skal
      være ét af de fire sanktionerede og efterfulgt af kolon.
@@ -40,8 +41,53 @@ FORBIDDEN = (
 
 # Et ord i markør-position: lige efter "/*" eller først på en fortsættelseslinje.
 MARKER_POS = re.compile(r"(?:/\*+\s*|^\s+)([A-Za-zÆØÅæøå][A-Za-zÆØÅæøå0-9-]*)\s*:")
-COMMENT_BLOCK = re.compile(r"/\*.*?\*/", re.S)
 ISSUE_REF = re.compile(r"#\d+")
+
+
+def iter_comments(text):
+    """(linjenr, kommentartekst) for hver kommentar i `text`, i /* */-form.
+
+    /* */-blokke gives uændret. //-kommentarer (review af #6: før slap `// gæld:` igennem) samles,
+    så linjer med KUN en //-kommentar lige efter hinanden bliver én blok — en gæld:-markør må have
+    sit issue-nummer på næste linje, som i /* */. Blokken omskrives til /* */-form: første "//"
+    bliver "/*", de følgende til indrykning, så MARKER_POS ser markør- og fortsættelsespositioner
+    præcis som i en blokkommentar. Strenge og tegn-literaler springes over, så "//" i en streng
+    eller inde i /* */ ikke tælles.
+    """
+    i, n = 0, len(text)
+    run = None           # [startlinje, sidste linje, [linjer]] for den igangværende //-gruppe
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "*":
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            yield text.count("\n", 0, i) + 1, text[i:j]
+            i = j
+        elif c == "/" and nxt == "/":
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            line = text.count("\n", 0, i) + 1
+            line_start = text.rfind("\n", 0, i) + 1
+            alone = text[line_start:i].strip() == ""
+            body = text[i + 2:j]
+            if run and alone and line == run[1] + 1:
+                run[1] = line
+                run[2].append("   " + body)
+            else:
+                if run:
+                    yield run[0], "\n".join(run[2])
+                run = [line, line, ["/*" + body]]
+            i = j
+        elif c in "\"'":
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            i = j + 1
+        else:
+            i += 1
+    if run:
+        yield run[0], "\n".join(run[2])
 
 
 def iter_sources(root: Path):
@@ -55,9 +101,7 @@ def check_file(path: Path):
     findings = []
     text = path.read_text(encoding="utf-8", errors="replace")
 
-    for block in COMMENT_BLOCK.finditer(text):
-        body = block.group(0)
-        line_no = text.count("\n", 0, block.start()) + 1
+    for line_no, body in iter_comments(text):
 
         for pattern, hint in FORBIDDEN:
             if pattern.search(body):

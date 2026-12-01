@@ -43,15 +43,13 @@ set(MOCK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tests/mocks)
 function(add_unity_test name)
   add_executable(${name} ${ARGN})
   target_link_libraries(${name} PRIVATE unity)
+  # Samme include-sti som target (CONVENTIONS §7): kun src-roden, ingen lagmapper. Så afviser
+  # host-compileren en bar kryds-lags-include ("drv_x.h" fra svc/), som target heller ikke finder.
+  # Testfiler inkluderer derfor også med lagmappe: #include "svc/svc_power.h". (Review af #6.)
   target_include_directories(${name} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tests
     ${MOCK_DIR}
-    ${SRC_DIR}              # lags-rod: kryds-lags-includes som "drv/drv_time.h"
-    ${SRC_DIR}/drv
-    ${SRC_DIR}/cfg
-    ${SRC_DIR}/svc
-    ${SRC_DIR}/app
-    ${SRC_DIR}/gui)
+    ${SRC_DIR})
   target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
   add_test(NAME ${name} COMMAND ${name})
 endfunction()
@@ -92,7 +90,8 @@ add_test(NAME check_layering_selftest COMMAND ${PY} ${TOOLS}/test_check_layering
 add_test(NAME check_markers           COMMAND ${PY} ${TOOLS}/check_markers.py ${SRC_DIR})
 add_test(NAME check_markers_selftest  COMMAND ${PY} ${TOOLS}/test_check_markers.py)
 
-# NFR-017: kildefiler er UTF-8.
+# NFR-017: kildefiler er UTF-8 — kode, scripts og docs (review af #6).
 add_test(NAME check_utf8              COMMAND ${PY} ${TOOLS}/check_utf8.py
-                                              ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+                                              ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tests ${TOOLS}
+                                              ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
 add_test(NAME check_utf8_selftest     COMMAND ${PY} ${TOOLS}/test_check_utf8.py)

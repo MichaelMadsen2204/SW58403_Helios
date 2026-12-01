@@ -19,7 +19,8 @@ håndhævelse — præcis det hul B (0.24) fastslog rådner.
 
 TO SLAGS BRUD, begge FEJL siden #335 — men med forskellige lovlige veje ud:
 
-  * OPADGÅENDE kald (drv→svc/app/gui, svc→app/gui, cfg→app/gui, app→gui)      -> FEJL
+  * OPADGÅENDE kald (drv→svc/cfg/app/gui, svc→app/gui, cfg→app/gui, app→gui)  -> FEJL
+    (drv→cfg tilføjet i Helios #6: §1 siger, at Hardware Layer ingen af de øvrige lag kender.)
     Utvetydigt §1-brud. Der er nul af dem i koden, så enhver rød kørsel er en ny regression.
     Den ENESTE vej ud er at vende afhængigheden (callback/getter) eller flytte logikken.
 
@@ -113,7 +114,8 @@ ROOT_FILES = ("app.c", "app.h", "main.c")
 
 # Opadgående kald — utvetydigt §1-brud. Nøgle = kaldende lag, værdi = forbudte målpræfikser.
 FORBIDDEN_UP = {
-    "drv": {"Svc", "App", "Gui"},
+    "drv": {"Svc", "Cfg", "App", "Gui"},   # §1: Hardware Layer kender ingen af de øvrige lag
+
     "svc": {"App", "Gui"},
     "cfg": {"App", "Gui"},
     "app": {"Gui"},
@@ -151,12 +153,29 @@ CONSUMER_LAYERS = ("app", "svc")
 # <Præfiks><Modul>_<Funktion>( — modul-delen med '_' er det der udelukker ApplyLockGateCore.
 CALL = re.compile(r"\b(Gui|App|Cfg|Svc|Drv)([A-Z][A-Za-z0-9]*_[A-Za-z0-9_]*)\s*\(")
 
-# Direkte kryds-lags-include: #include "app/app_fan.h". Matches på RÅ tekst (strengen ville
-# ellers være strippet). Transitive includes via definitions.h er netop det vi IKKE kan se —
-# og som er hele grunden til at kald-tjekket ovenfor findes.
-INCLUDE = re.compile(r'^\s*#\s*include\s+"([a-z]+)/', re.MULTILINE)
+# Direkte kryds-lags-include: #include "app/app_fan.h" ELLER fladt #include "app_fan.h".
+# Matches på RÅ tekst (strengen ville ellers være strippet). Transitive includes via
+# definitions.h er netop det vi IKKE kan se — og som er hele grunden til at kald-tjekket findes.
+#
+# HELIOS (#6 review): host-byget har alle lagmapper på include-stien (CMakeLists.txt,
+# add_unity_test), så den flade form oversætter lige så rent som "app/app_fan.h". Laget læses da
+# af mappen, hvis der er en, og ellers af filnavnets præfiks (app_*.h, app.h, cfg_*.h ...).
+# Filer uden lag-præfiks (definitions.h, unity.h, stdint.h) er ikke kryds-lags-includes.
+# Den bare form er desuden et §7-brud i sig selv, også nedad: target finder den ikke. Den er kun
+# lovlig, når headeren ligger i samme mappe som den, der inkluderer (samme lag, eller src-roden).
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"]+)"', re.MULTILINE)
+INCLUDE_FLAT_LAYER = re.compile(r"^(gui|app|cfg|svc|drv)(?:_[^/]*)?\.h$")
 
 INCLUDE_LAYER_PREFIX = {"gui": "Gui", "app": "App", "cfg": "Cfg", "svc": "Svc", "drv": "Drv"}
+
+
+def include_layer(path):
+    """Laget (nøgle i INCLUDE_LAYER_PREFIX) som en include-sti peger ind i, eller None."""
+    if "/" in path:
+        top = path.split("/", 1)[0]
+        return top if top in INCLUDE_LAYER_PREFIX else None
+    m = INCLUDE_FLAT_LAYER.match(path)
+    return m.group(1) if m else None
 
 
 def strip_comments_and_strings(text):
@@ -313,14 +332,27 @@ def main(argv):
                             f"driver-ejerskab' (0.27) eller 'peer-driver-wiring' (0.26)."
                         ))
 
-        for inc_dir in sorted(set(INCLUDE.findall(raw))):
-            inc_prefix = INCLUDE_LAYER_PREFIX.get(inc_dir)
+        own_dir = None if is_root else layer
+        for m in INCLUDE.finditer(raw):
+            inc_path = m.group(1)
+            inc_layer = include_layer(inc_path)
+            inc_prefix = INCLUDE_LAYER_PREFIX.get(inc_layer)
+            line = raw.count("\n", 0, m.start()) + 1
             if inc_prefix in up:
                 upward += 1
-                errors.append((rel, 0,
-                    f"FEJL      {rel}  #include \"{inc_dir}/...\" — {layer}/ inkluderer et "
-                    f"HØJERE lags header. §1-brud allerede ved include'en, uanset om der kaldes "
-                    f"noget endnu."
+                errors.append((rel, line,
+                    f"FEJL      {rel}:{line}  #include \"{inc_path}\" — {layer}/ inkluderer et "
+                    f"HØJERE lags header ({inc_prefix}). §1-brud allerede ved include'en, uanset "
+                    f"om der kaldes noget endnu."
+                ))
+            elif (inc_layer and "/" not in inc_path and inc_layer != own_dir
+                    and not (path.parent / inc_path).is_file()):
+                # §7: quote-include søger kildefilens egen mappe og -I-stierne. Target har kun
+                # ../src (+ config/default), så en bar header fra et andet lag findes ikke dér.
+                errors.append((rel, line,
+                    f"FEJL      {rel}:{line}  #include \"{inc_path}\" — bar kryds-lags-include. "
+                    f"§7: skriv lagmappen med (\"{inc_layer}/{inc_path}\"). Target-buildets "
+                    f"include-sti er kun ../src, så den bare form bygger ikke på target."
                 ))
 
     # Krav 1 (0.27): undtagelsen hviler på at driveren har ÉN forbruger. Får den to — med eller

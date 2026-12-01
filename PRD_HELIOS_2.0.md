@@ -648,7 +648,7 @@ grænser og tider er Helios' egne.
   Alle veje har loft ved 84 (§9.10).
 - **FR-303 (start- og maxniveau):**
   - Startniveauet ligger mellem 0 og 66, og maxniveauet mellem 20 og 84.
-  - De følger hinanden som i legacy og klemmes ind i grænserne ved indlæsning.
+  - Ved indlæsning klemmes start til 0–66 og max til 20–84, og er max derefter under start, hæves den til start (§9.41).
   - Defaults er start 0 og max 84.
   - +/− på `volSettingsScreen` giver tryk-hold-gentagelse som FR-304 (§9.34).
   - Værdierne gemmes, når skærmen forlades.
@@ -1268,7 +1268,7 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
 - **FR-815 (`autoStandby`-menuskærm):** Følger [D333] FR-815.
   - Valget er OFF eller 1–10 t i trin på 1 t. Default er OFF.
   - +/− giver tryk-hold-gentagelse som FR-304 (§9.34).
-  - Værdien gemmes, når skærmen forlades, på adressen `0x0D` (§4.11).
+  - Værdien gemmes, når skærmen forlades, på adressen `0x0E` (§4.11).
   - Menupunktet er altid synligt. Det står nederst til venstre i `mainMenuScreen`, på samme række
     som Exit, og de 10 eksisterende knapper flytter sig ikke (beslutning 2026-11-27).
 - **FR-816 (`autoStandbyWarning`-overlay):** Følger [D333] FR-816 med `T_AUTOSTBY_WARN` = 30 s
@@ -1377,8 +1377,9 @@ beholder deres indstillinger. Auto Standby er den eneste nye byte.
 | 0x09–0x0A | `dsdLpFilter`, `digiGain` | 0, 1 | FR-402 |
 | 0x0B | pickup | MM (§9.37). Restore bevarer (§10.4) | FR-850 |
 | 0x0C | green bias-tabel (0 og 1) | 0 | FR-410 |
-| 0x0D | **Auto Standby**: 0 = fra og 1–10 = timer. 0xFF og over 10 = fra | 0 | FR-815 |
-| 0x0E–0x0F | reserveret. 1.0's defaults skriver 0 | 0 | |
+| 0x0D | reserveret. 1.0's defaults skriver 0. 2.0 tolker den ikke | 0 | §4.11-noten |
+| 0x0E | **Auto Standby**: 0 = fra og 1–10 = timer. 0xFF og over 10 = fra | 0 | FR-815 |
+| 0x0F | reserveret. 1.0's defaults skriver 0 | 0 | |
 | 0x10–0x15 | level match for input 1–6 (0–8) | 0 | FR-860 |
 | 0x16–0x1F | reserveret. 1.0's defaults skriver 0 | 0 | |
 | 0x20–0x77 | 11 inputnavne à 8 B, `0x20 + 8 × (n − 1)` | default-navne | §4.10 |
@@ -1389,11 +1390,14 @@ beholder deres indstillinger. Auto Standby er den eneste nye byte.
 | 0x87–0xFF | ledig, aldrig skrevet af 1.0 | | |
 | 0x51:0x00 | fejlstatus i 1.0, aldrig kaldt. Reserveret, og 2.0 bruger den ikke | | §9.17 |
 
-- **Auto Standby på 0x0D:** Byten læses og skrives med Page0. En enhed fra marken har 0 (hvis
-  1.0's restore er kørt) eller 0xFF, og begge betyder fra. 1.0 læser ikke byten, så en
-  nedgradering er sikker. [D333] har den på 0x060 uden for Page0, fordi D333's Page0 er fuld.
-- **Kommentaren i 1.0** (`eeProm_Functions.c:503`) siger, at spændingssettingen ligger på 0x0D.
-  Koden bruger 0x86 (`:32`).
+- **Auto Standby på 0x0E** (beslutning 2026-12-01, #10): Byten læses og skrives med Page0.
+  I v1.0 skrives 0x0E kun af defaults (værdien 0), og den læses aldrig. En enhed fra marken har
+  derfor 0 eller 0xFF, og begge betyder fra. 1.0 læser ikke byten, så en nedgradering er sikker.
+  [D333] har den på 0x060 uden for Page0, fordi D333's Page0 er fuld.
+- **0x0D bruges ikke:** Kommentaren i 1.0 (`eeProm_Functions.c:503`) siger, at spændingssettingen
+  ligger på 0x0D, mens koden bruger 0x86 (`:32`). En firmware fra før 1.0 eller fra produktionen
+  kan derfor have skrevet 1 på 0x0D, og det ville give Auto Standby efter 1 time. Repoet kan ikke
+  afgøre det, så byten forbliver reserveret.
 
 **FR-1001 og FR-1002:** Som [D333] (§9.43).
 
@@ -1422,13 +1426,13 @@ fejlvejene.
   kun `$`, `:` og `;` (§9.45) og rydder aldrig OERR (§9.46).
 - **Vinduet:** actionScreen og simpleView efter opstart samt `APP_STATE_IDLE` (`app.c:192`, `:214`,
   `:280`, §9.51).
-- **Afvigelser i 2.0:** §9.44–9.51. Fejlsvarene bevares (§10.5).
+- **Afvigelser i 2.0:** §9.44–9.51, §9.64 og §9.65. Fejlsvarene bevares (§10.5).
 
 **FR-1200 (protokol):**
 
 - **Linjen er 115200 8N1** som Helios 1.0. Teststativer afhænger af den (§1). [D333] kører 230400.
 - **Rammen** er `$<c>:<vv>;`, hvor `<c>` er ét tegn og `<vv>` to decimale cifre (§9.45).
-  Kvitteringen er `#<c>:<vv>;\r\n`.
+  Kvitteringen er `#<c>:<vv>;\r\n`. Et `$` starter altid en ny ramme (§9.65).
 - **Vinduet:** Kommandoer udføres på actionScreen, simpleView og hovedmenuen efter opstart og i
   fejltilstand. Uden for vinduet kasseres bytes uden svar (§9.51).
 - **Fejlsvar** er 1.0's tekster (§10.5).
@@ -1443,19 +1447,20 @@ fejlvejene.
 | `$5:vv;` | IR-kilde. `00` er front og `01` bag. Over 1 ignoreres | `#5:<faktisk>;` | §9.48 |
 | `$6:00;` | Fabriksreset. Andre værdier kvitteres kun | `#6:vv;` før handlingen | §9.42 |
 | `$8:00;` | Livsprøve med FW og spændingssetting. Andre værdier kvitteres kun | `#8:00;` og `<FW>  -  Voltage Setting = High` eller `Low` | legacy, HIL-003 |
-| `$9:00;` | Serienummer fra EEPROM. Andre værdier kvitteres kun | `#9:00;` og SN-linjen | legacy |
-| `$T`, `$H`, `$t`, `$S:0v;` | SN-cifre. `S` danner SN, skriver det og gemmer | `#c:0v;`, over 9 tavs | legacy, §10.5 |
+| `$9:00;` | Serienummer fra EEPROM. Andre værdier kvitteres kun | `#9:00;` og SN-linjen, eller `uart eeprom error` | legacy, §9.64 |
+| `$T`, `$H`, `$t`, `$S:0v;` | SN-cifre. `S` danner SN, skriver det og gemmer | `#c:0v;`, over 9 tavs. `S` sender også SN-linjen eller `uart eeprom error` | legacy, §10.5, §9.64 |
 | `$B:0v;` | AC-resultatets pin | `#B:00;` eller `#B:01;`, over 9 tavs | legacy, §10.5 |
 | `$C:00;`, `$C:01;` | Fejlstatus som bitmaske, side 0 eller 1. Andre værdier kvitteres kun | `#C:xx;` | §6, §9.50 |
 | `$D:00;`, `$D:01;` | Fritekst-kontakten fra eller til | `#D:<faktisk>;` | §9.44 |
-| `$E:00;` | Slet EEPROM til 0xFF | `#E:00;` | §9.50 |
+| `$E:00;` | Slet EEPROM til 0xFF | Efter sletningen `#E:00;` og `EEPROM erased to 0xFF - power-cycle now` eller `EEPROM erase FAILED` | §9.50 |
 | `$I:01;`, `$I:02;` | I²C2: bus-clear eller registerdump | `#I:vv;` og en `[I2C2]`-linje | §9.50 |
 | `$M:vv;` | DDR2-memtest af 1 MB-vindue vv | `#M:vv;` og en resultatlinje | §9.50 |
 | `$N:vv;` | NACK-simulering. `00` genopretter | `#N:vv;` | §9.50 |
 | `$W:vv;` | Watchdog: `00` dump, `01`–`03` hæng, `04` hæng i boot-stien | `#W:vv;` | §9.50 |
 
 - Teksten efter `#8:00;` og `#9:00;` er 1.0's (`uart_control.c:421-422`, `:432`).
-- Formatet for resultatlinjerne fra `I`, `M`, `N` og `W` følger [D333].
+- Formatet for resultatlinjerne fra `E`, `I`, `M`, `N` og `W` følger [D333].
+- `uart eeprom error` er ny i 2.0 (§9.64).
 
 **FR-1201 (statuslinjer):**
 - `#0:01;` sendes, når tændsekvensen er færdig (`On_Off_Control.c:1093`).
@@ -1731,7 +1736,7 @@ op er Helios-specifikke.
 | TST-03 | Inputskift: analog ↔ digital og digital ↔ digital (uden analog sekvens), relæbits, −6 dB og `maxInp` ud fra modulerne | FR-200–207, §9.14 |
 | TST-04 | USB-lock-gate: alle fire kombinationer af kabel og lock, statusskift under afspilning og skift mellem USB og S/PDIF | FR-404, FR-405 |
 | TST-06 | EEPROM-service: pack og unpack, defaults ved tom EEPROM, update-semantik, persist-guards og fejl ved mock-NACK | FR-1001, FR-1002, §9.42, §9.43 |
-| TST-07 | UART-parser: alle kommandoer, ugyldige rammer, grænseværdier, `$C`'s bitmaske (§6), vinduet og RX-fejl | FR-1200, §9.45–9.51 |
+| TST-07 | UART-parser: alle kommandoer, ugyldige rammer, grænseværdier, `$C`'s bitmaske (§6), vinduet, RX-fejl, resync på `$` og `uart eeprom error` | FR-1200, §9.45–9.51, §9.64, §9.65 |
 | TST-08 | IR: dekoderens `DecodeHalfBits`, kommando → handling, toggle og hold, gating og overlays | FR-700–707, §9.20 |
 | TST-10 | Power-tilstandsmaskinen: trinenes rækkefølge, guards og tider uden ægte delays | FR-100–106 |
 | TST-50 | `app_health`: latch, undertrykkelse, højst 5 koder, kvittering og navigation. Skal også dække `_Static_assert` for `T_bus` | FR-830 |
@@ -2207,7 +2212,7 @@ adfærd, er markeret **(adfærd)**.
       | Byte | Gyldigt | Ugyldig giver |
       |---|---|---|
       | curInp | 1–11 (over 11 skriver defaults, som legacy) | 0 giver 1 |
-      | startLvl, maxLvl | clamp som legacy (0–66, startLvl–84) | clamp |
+      | startLvl, maxLvl | startLvl 0–66 og maxLvl 20–84. Er maxLvl derefter under startLvl, hæves den til startLvl (FR-303) | clamp |
       | balance | 0–12 | 6 (midten) |
       | dispMode (bit 0–6) | 0–5 | modeDim |
       | irSource | 0 og 1 | 1 (front) |
@@ -2216,12 +2221,17 @@ adfærd, er markeret **(adfærd)**.
       | dsdLpFilter, digiGain, greenBias | 0 og 1 | 0, 1, 0 |
       | pickup | §9.37 | MM |
       | inpSens[1..6] | 0–8 | 0 |
-      | Auto Standby (0x0D) | 0–10 | 0 (fra) |
+      | Auto Standby (0x0E) | 0–10 | 0 (fra) |
 
+    - **Volumengrænserne** (beslutning 2026-12-01, #9): Grænserne har én kilde, og svc_volume og
+      persistensen klemmer ens. 1.0 har kun gulvet på 20 i menuen (`Screen_Volume_Settings.c:57-60`)
+      og klemmer ved indlæsning kun max til start–84 (`eeProm_Functions.c:47-52`). En gemt max under
+      20 kan kun komme fra en korrupt byte eller en firmware fra før 1.0, og den gav et apparat, der
+      virker næsten dødt. I 2.0 bliver den 20.
     - **Forskel fra [D333]:** [D333] tolker en irSource uden for front som bag og avInp som en
       bitmaske uden validering (`app_settings.c:36`, `:73`).
     - **Synlig adfærd:** Kun ved en korrupt byte. Så starter den indstilling på sin default i
-      stedet for en udefineret værdi.
+      stedet for en udefineret værdi. En max under 20 bliver 20.
 42. **(adfærd) Én vej til defaults, og fabriksreset genindlæser alt** (beslutning 2026-11-27,
     §4.11), som [D333] FR-1010 og FR-1011.
     - **Legacy (kode læst):**
@@ -2339,7 +2349,13 @@ adfærd, er markeret **(adfærd)**.
     - **`$C:00;`** og **`$C:01;`** svarer `#C:xx;` med FR-830's fejlflag som bitmaske i to sider
       (§6). [D333]'s `$C` svarer med effekttrinnets fejlbyte, som Helios ikke har.
     - **`$E:00;`** sletter hele EEPROM'en til 0xFF, så første boot kan testes ([D333] §9.15). Der
-      kræves en power-cycle bagefter.
+      kræves en power-cycle bagefter. Som i [D333] sendes kvitteringen efter sletningen, og den
+      efterfølges af én resultatlinje: `EEPROM erased to 0xFF - power-cycle now` eller
+      `EEPROM erase FAILED` (beslutning 2026-12-01, #11). Kvitteringen er altid `#E:00;`, så kun
+      linjen skiller fejl fra succes (SVC-005, HIL-003). [D333] kvitterer i stedet med
+      statuskoden (`#E:<status>;`, `app_uartcmd.c:224`). Helios følger sin egen form, hvor
+      kvitteringen gentager værdien. Resultatlinjen går uden om fritekst-kontakten som
+      kvitteringen.
     - **`$W:vv;`** er watchdog-diagnostik ([D333] §9.33):
       - `00` dumper registrene,
       - `01` og `02` hænger bevidst med og uden interrupts,
@@ -2532,8 +2548,8 @@ adfærd, er markeret **(adfærd)**.
         persistent RAM.
       - BTL 1.0's data begynder på `0x80000010` (`btl.ld:276`), og BTL rydder kun ord 0, når mønstret
         matcher (`BTL app.c:120-126`).
-    - **[D333]** (`drv_sysio.c:153-170`, bænkbevist 2026-10-21) har samme genererede `app_mz.ld` og
-      retter den ikke:
+    - **[D333]** (`drv_sysio.c:153-170`, bænkbevist 2026-10-21) har samme `app_mz.ld` og retter den
+      ikke:
       - Reboot-loftets slot ligger i `.persist` (`app_mz.ld:1097`), som er den første ikke-tomme
         sektion i `kseg0_data_mem`. Altså på `0x80000000`, oven i triggeren.
       - Slottet er én cachelinje (16 B), alignet og tilgået via kseg1. Magic er `RBL1` og dermed ≠
@@ -2544,8 +2560,13 @@ adfærd, er markeret **(adfærd)**.
       - I en debug-session flytter `.dbg_data` slottet. Så virker loftet ikke, men intet bliver
         farligt.
     - **2.0:**
-      - Som [D333]. Helios' `app_mz.ld` er genereret, identisk med `v1.0` og har den samme
-        `.persist`-sektion, så linkerscriptet rettes ikke (NFR-015).
+      - Som [D333]. `app_mz.ld` er ikke MCC-genereret, selvom den ligger i `src/config/default/`.
+        Den er Microchips skabelon til en app bag en bootloader, og MCC-tilstanden nævner den ikke
+        (MCC-009). MCC lægger kun den generiske `p32MZ2064DAR176.ld`, som skal være udelukket fra
+        bygget.
+      - 2.0 bruger en kopi af `v1.0`'s `app_mz.ld` med den samme `.persist`-sektion. Den rettes
+        ikke, så den forbliver identisk med det linkerscript, BTL 1.0 er bevist med. Map-filen
+        skal vise `.reset` på `0xBD000200` og intet i `0xBFC0xxxx`.
       - Vagten porteres og peger på `BTL/src/config/default/bootloader/bootloader_common.h` og
         Helios' `app_mz.ld`. Den køres efter hver regenerering af App eller BTL (MCC-001, BTL-007).
       - Det er rettet i forhold til #1, hvor der stod, at reservationen skulle rettes.
@@ -2606,6 +2627,32 @@ adfærd, er markeret **(adfærd)**.
       AI-bitten sættes (§9.62). En forkert Fs står højst én TIM-80.
     - **Bænk (BNK-19):** Afgør, hvilken mekanisme 1.0 har, og bevis 2.0.
     - **Synlig adfærd:** Fs retter sig selv inden for ca. 1 s uden inputskift.
+64. **(ny tekst) `uart eeprom error` ved `$9` og `$S`** (beslutning 2026-12-01, #11, §4.12).
+    - **Legacy (kode læst):** `$9` og `$S` har ingen fejlvej (`uart_control.c:432`, `:437-473`).
+      Kan EEPROM'en ikke læses eller skrives, svarer de, som om alt gik godt.
+    - **2.0:** Kvitteringen sendes som i 1.0. Derefter sendes `uart eeprom error` i stedet for
+      SN-linjen, når:
+      - `$9` ikke kan læse SN, eller et lagret ciffer er over 9,
+      - `$S` skal bruge lagrede cifre, fordi ikke alle fire er sendt, og de ikke kan læses,
+      - `$S` ikke kan gemme SN. SN-linjen er da allerede sendt.
+    - Når `$S` fejler, bevares de ventende cifre, så et nyt `$S` kan prøve igen.
+    - Teksten følger 1.0's `uart …`-form (§10.5) og går uden om fritekst-kontakten som de andre
+      fejlsvar (§9.44).
+    - **Synlig adfærd:** Kun ved en EEPROM-fejl. Så får teststativet en fejltekst i stedet for
+      et falsk SN.
+65. **(adfærd) `$` starter altid en ny ramme** (beslutning 2026-12-01, #11, §4.12), som [D333]
+    `app_testcmd.c`.
+    - **Legacy (kode læst):** Parseren tjekker `$`, `:` og `;` på de faste positioner 0, 2 og 5
+      i det, den har læst fra FIFO'en (`uart_control.c:330`). Alt andet giver `uart read error`
+      (`:483`). En ekstra byte foran rammen giver derfor en fejl i stedet for en udført ramme.
+    - **2.0:**
+      - Et `$` starter altid en ny ramme, også midt i en påbegyndt ramme.
+      - Bytes uden for en ramme kasseres tavst.
+      - `uart read error` sendes, når en ramme, der starter med `$`, har forkert `:` eller `;`.
+    - **Begrundelse:** Støj ved port-åbning (HIL-010) og en tabt byte forskyder ikke de
+      efterfølgende rammer, og der kommer ingen falske fejllinjer i UART-oraklet.
+    - **Synlig adfærd:** Bytes uden `$` foran giver ikke længere `uart read error`. En ramme
+      efter støj udføres korrekt.
 
 ---
 
@@ -2635,7 +2682,8 @@ adfærd, er markeret **(adfærd)**.
    - Kun en tom eller ugyldig byte giver default, og det er MM i 2.0 (§9.37).
 5. **UART-fejlsvarene er 1.0's** (beslutning 2026-11-27, §4.12).
    - Fejl svares med fri tekst (`uart_control.c:334`, `:477`, `:483`):
-     - `uart read error` ved en ugyldig ramme,
+     - `uart read error` ved en ugyldig ramme. I 2.0 kun ved en ramme, der starter med `$`
+       (§9.65),
      - `uart parse error` ved en ugyldig værdi, og i 2.0 også ved ikke-cifre (§9.45),
      - `uart unknown command '<c>'` ved en ukendt kommando.
    - En værdi over 9 på `T`, `H`, `t`, `S` og `B` giver hverken kvittering eller fejl

@@ -17,12 +17,15 @@
 
 .PARAMETER ProveRed
     Rød-beviset: bygger i en separat mappe med HELIOS_SMOKE_FORCE_RED=ON, så test_smoke har en
-    bevidst fejlende test. Scriptet SKAL da returnere exit != 0.
+    bevidst fejlende test, og kører kun test_smoke. Scriptet dømmer selv beviset og returnerer 0,
+    når konfigurér og byg er grønne, ctest fejler, og loggen viser netop
+    test_Smoke_ForcedRedFails:FAIL (og test_Smoke_PipelineIsGreen:PASS). Alt andet giver exit != 0,
+    også en fejl i konfigurér eller byg.
 
 .EXAMPLE
     pwsh App2/tests/run_tests.ps1
 .EXAMPLE
-    pwsh App2/tests/run_tests.ps1 -ProveRed; $LASTEXITCODE   # forventet: != 0
+    pwsh App2/tests/run_tests.ps1 -ProveRed; $LASTEXITCODE   # forventet: 0 (beviset holder)
 #>
 [CmdletBinding()]
 param(
@@ -79,7 +82,7 @@ catch {
 Write-Host "cmake: $cmake"
 Write-Host "ninja: $ninja"
 Write-Host "gcc:   $gcc"
-Write-Host "build: $BuildDir$(if ($ProveRed) { '   (RØD-BEVIS: forventet exit != 0)' })"
+Write-Host "build: $BuildDir$(if ($ProveRed) { '   (RØD-BEVIS: test_smoke skal fejle)' })"
 
 if ($Clean -and (Test-Path -LiteralPath $BuildDir)) {
     Remove-Item -LiteralPath $BuildDir -Recurse -Force -Confirm:$false
@@ -93,7 +96,31 @@ Invoke-Step 'Konfigurér' $cmake @(
     "-DHELIOS_SMOKE_FORCE_RED=$forceRed"
 )
 Invoke-Step 'Byg' $cmake @('--build', $BuildDir)
-Invoke-Step 'Kør tests (ctest)' $ctest @('--test-dir', $BuildDir, '--output-on-failure')
 
-Write-Host 'Alle host-tests og vagter er grønne.' -ForegroundColor Green
+if (-not $ProveRed) {
+    # --no-tests=error: et byg uden testmål (fx en CMake-fejl, der tømmer listen) er rødt, ikke grønt.
+    Invoke-Step 'Kør tests (ctest)' $ctest @('--test-dir', $BuildDir, '--output-on-failure', '--no-tests=error')
+    Write-Host 'Alle host-tests og vagter er grønne.' -ForegroundColor Green
+    exit 0
+}
+
+# Rød-beviset dømmes her, ikke på exit != 0 alene: konfigurér og byg er grønne (ellers er vi
+# allerede stoppet ovenfor), test_smoke SKAL fejle, og fejlen SKAL være netop den tvungne test.
+# Outputtet læses fra en logfil, ikke gennem en pipeline (PS-003).
+$RedLog = Join-Path $BuildDir 'red_proof.log'
+Write-Host '==> Kør rød-bevis (ctest -R test_smoke)' -ForegroundColor Cyan
+& $ctest --test-dir $BuildDir -R '^test_smoke$' --output-on-failure --no-tests=error --output-log $RedLog
+$rc = $LASTEXITCODE
+$log = (Test-Path -LiteralPath $RedLog) ? (Get-Content -LiteralPath $RedLog -Raw) : ''
+
+$failures = @()
+if ($rc -eq 0) { $failures += 'ctest gav exit 0 — den tvungne røde test slog ikke igennem.' }
+if ($log -notmatch 'test_Smoke_ForcedRedFails:FAIL') { $failures += "loggen viser ikke 'test_Smoke_ForcedRedFails:FAIL'." }
+if ($log -notmatch 'test_Smoke_PipelineIsGreen:PASS') { $failures += "loggen viser ikke 'test_Smoke_PipelineIsGreen:PASS'." }
+
+if ($failures.Count -gt 0) {
+    foreach ($f in $failures) { Write-Host "RØD-BEVIS FEJLET: $f" -ForegroundColor Red }
+    exit 1
+}
+Write-Host "Rød-beviset holder: test_Smoke_ForcedRedFails fejlede som forventet (ctest exit $rc)." -ForegroundColor Green
 exit 0

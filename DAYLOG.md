@@ -16,7 +16,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | Base for resten |
-  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet | **Ikke target-bygget** |
+  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld` | Target-bygget i arbejdsmappen 2026-12-01 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
@@ -31,14 +31,15 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Byg skelettet (#5):** Byg `App2/SW58403.X` med XC32 4.60 i MPLAB X v6.25 på
-   `feat/app2-skeleton`. Opdatér derefter toolchain-linjen i `CLAUDE.md` med App2's
-   MCC-version.
+1. **Afslut #5:** Byg `feat/app2-skeleton` fra en frisk klon (App2 og `App/`), og gennemgå
+   `config/`-diffen. Skelettet target-bygger allerede i arbejdsmappen, og map-filen er tjekket.
 2. **PRD-rettelser efter review-beslutningerne** (log 2026-12-01), på en PRD-branch til main:
    - §9.41: max 20–84 og max ≥ start, som FR-303.
    - Auto Standby på 0x0E i stedet for 0x0D: FR-1000, FR-815, §9.41 og §4.11-noten.
    - `$E`-resultatlinjerne i §9.50 og §4.12, og `uart eeprom error` i §4.12 og som et nyt §9-punkt.
    - Resync på `$` som et nyt §9-punkt, med henvisning fra §10.5.
+   - §9 (`.persist`-punktet): "Helios' `app_mz.ld` er genereret" er forkert. Filen er
+     Microchips skabelon og findes ikke i MCC-tilstanden (MCC-009).
    - Mekanisk arbejde, der kan køres af en Sonnet-subagent.
 3. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først og derefter
    `cfg_product` (#27). Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
@@ -78,6 +79,15 @@ Noter:
 - **Resync (#11):** `$` genstarter rammen som i D333. Bytes uden for en ramme kasseres tavst. Det
   bliver et nyt §9-punkt. `$`-tjekket i `app_testcmd.c:115` er dødt.
 - **cfg_product:** Nyt AFK-issue #27, branch `feat/app2-cfg-product` ud fra host-infra.
+- **Skelettet target-bygger (#5)** med XC32 4.60, bekræftet af Michael. Det krævede to ting:
+  - 141 Legato-callbacks som stubs i `App2/src/gui/gui_stubs.c`, genereret af
+    `App2/tools/gen_gui_stubs.py`, der er en port fra D333 (`8a945c5`).
+  - `app_mz.ld` kopieret fra 1.0 (`0514c4b`). MCC havde kun lagt den generiske
+    `p32MZ2064DAR176.ld` med reset på `0xBFC00000`, så BTL 1.0 ikke kunne starte appen, selvom
+    bygget var grønt. Map-filen er tjekket: `.reset` ligger på `0xBD000200`, og intet ligger i
+    `0xBFC0xxxx`.
+  - `CLAUDE.md` har nu App2's MCC-version, stub-reglen og app_mz.ld-reglen.
+- **Fælles erfaring:** MCC-009 er skrevet i `claude-setup` (`82484ab`), og vandmærket er flyttet.
 
 ### 2026-11-30 (AFK-kørsel K1–K8)
 

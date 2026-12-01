@@ -12,13 +12,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - PRD 2.0 er version 1.0 og merget til main (PR #4). Den er delt i 22 issues (#5–#26),
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
-- **2.0 er på feature-branches, ikke på main.** Intet er merget. Alt er kun bevist på host
+- **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`). Resten
+  ligger stadig på feature-branches. Alt er kun bevist på host
   (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
   or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
   Host-bygget (cmake og ninja) og Python-vagterne kører fint.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
-  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI. Review-fund rettet 2026-12-01 (`ddf5a60`) | Base for resten, klar til PR |
+  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | Bygger fra frisk klon 2026-12-01 (`5bee8d0`), alle kriterier i #5 opfyldt |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
@@ -34,8 +35,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Flet PR #29** (`feat/app2-host-infra`, #6) efter dit review. CI er beviset (Michaels valg
-   2026-12-01, som i D333). Kørslen på hjemme-pc'en er valgfri.
+1. **PR for `feat/app2-skeleton` (#5)**, som er den næste i flet-rækkefølgen. Branchen skal flettes med
+   main (triviel konflikt i `App2/CMakeLists.txt` og `App2/tests/README.md`). Tag først stilling
+   til den nye fælles erfaring **MCC-009** (generisk linkerscript bag bootloader) og tjek den
+   mod `app_mz.ld`.
 2. **Beslut ejerskabet af mappingen** mellem `svc_power`'s RUNNING (ON7) og IR's POWER_ON (ON8),
    se reviewet på #7. Skal ligge fast, før power og ir rettes.
 3. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
@@ -63,6 +66,15 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PR #29 flettet)
+
+- PR #29 er flettet til main som merge-commit (`e1fc1c1`), og #6 er lukket. Michael valgte at
+  flette uden endnu en gennemlæsning. Grundlaget var reviewet fra 2026-11-30 med alle fund rettet
+  og grøn CI.
+- Tjekket mod D333 `origin/main` @ `fe1787d` (som ikke har flyttet sig): Unity er bit-identisk.
+  `CONVENTIONS.md` afviger kun i §0 (Helios-noter), §1-undtagelsen for `svc_settings` og §7-noten
+  om host-stien.
 
 ### 2026-12-01 (PR #29 for host-infra)
 

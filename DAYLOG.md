@@ -20,9 +20,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
-  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D) | 45 |
+  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
-- Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel").
+- Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel"). De 7
+  review-beslutninger er taget 2026-12-01 og står også som kommentarer. `cfg_product` er nyt
+  issue #27.
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
@@ -32,18 +34,18 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 1. **Byg skelettet (#5):** Byg `App2/SW58403.X` med XC32 4.60 i MPLAB X v6.25 på
    `feat/app2-skeleton`. Opdatér derefter toolchain-linjen i `CLAUDE.md` med App2's
    MCC-version.
-2. **Beslutninger fra reviewet**, før review-fundene rettes:
-   - CONVENTIONS §1: `svc_settings` skriver ind i cfg-laget. Skal §1 have en undtagelse, eller skal indlæsningen flyttes?
-   - Volumengrænser: Én kilde for dem, og hvordan skal max klemmes (FR-303 mod §9.41)?
-   - 0x0D: Har en firmware fra før 1.0 eller fra produktionen skrevet spændingen dér?
-   - IR-kilde: Skal 1 betyde front eller bag? Det skal være ens i EEPROM og UART.
-   - Tekster i UART-svarene, der ikke står i PRD'en: `$E`-teksterne og "uart eeprom error". Skal de i PRD §9 eller fjernes?
-   - Den manglende "uart read error"-melding: Skal den i PRD §9?
-   - Issue for `cfg_product`, som skal holde produktparametrene, der i dag er hardkodet i #8 og #11.
-3. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først. Kan køres AFK.
-4. **Flet-rækkefølge:** host-infra → skeleton → power → ir → volume → persist → uart. Alle
-   branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`, så
-   hver fletning efter den første giver en triviel konflikt.
+2. **PRD-rettelser efter review-beslutningerne** (log 2026-12-01), på en PRD-branch til main:
+   - §9.41: max 20–84 og max ≥ start, som FR-303.
+   - Auto Standby på 0x0E i stedet for 0x0D: FR-1000, FR-815, §9.41 og §4.11-noten.
+   - `$E`-resultatlinjerne i §9.50 og §4.12, og `uart eeprom error` i §4.12 og som et nyt §9-punkt.
+   - Resync på `$` som et nyt §9-punkt, med henvisning fra §10.5.
+   - Mekanisk arbejde, der kan køres af en Sonnet-subagent.
+3. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først og derefter
+   `cfg_product` (#27). Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
+   - CONVENTIONS §1 får undtagelsen for `svc_settings` (#10).
+4. **Flet-rækkefølge:** host-infra → skeleton → cfg-product → power → ir → volume → persist → uart.
+   Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
+   så hver fletning efter den første giver en triviel konflikt.
 5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
@@ -60,6 +62,22 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (review-beslutninger)
+
+- **§1 (#10):** CONVENTIONS §1 får en navngiven undtagelse. Persistens-servicen må lægge en
+  indlæst eller defaultet model i cfg (`LoadModel`/`SetLoaded`) og intet andet. D333 gør det
+  samme (`svc_settings.c:130`, `:337`). Koden ændres ikke.
+- **Volumengrænser (#9):** Én kilde i `cfg_volume.h`. Ved indlæsning: start 0–66, max 20–84 og
+  max ≥ start. Afviger fra 1.0 kun ved en korrupt max under 20.
+- **Auto Standby (#10):** Flyttes fra 0x0D til 0x0E. 1.0's kommentar `eeProm_Functions.c:503`
+  peger på spændingen på 0x0D. 0x0E skrives i v1.0 kun som 0 af defaults og læses aldrig.
+- **IR-kilde (#11):** Den interne model er EEPROM's og pinnens kodning (1 = front). Kun
+  `app_uartcmd` oversætter `$5`'s 00 = front og 01 = bag (§9.48).
+- **UART-tekster (#11):** `$E`'s resultatlinjer (D333) og `uart eeprom error` skrives ind i PRD §9.
+- **Resync (#11):** `$` genstarter rammen som i D333. Bytes uden for en ramme kasseres tavst. Det
+  bliver et nyt §9-punkt. `$`-tjekket i `app_testcmd.c:115` er dødt.
+- **cfg_product:** Nyt AFK-issue #27, branch `feat/app2-cfg-product` ud fra host-infra.
 
 ### 2026-11-30 (AFK-kørsel K1–K8)
 

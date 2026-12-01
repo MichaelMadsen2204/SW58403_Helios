@@ -24,7 +24,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **Flettet** 2026-12-01 (PR #33, `054baa3`). 105 |
-  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
+  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break, `SvcVolume_TakeFault()` | **PR #34 åben** (rebaset, squashet, `ed74cf5`, CI grøn). 63 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
 - Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel"). De 7
@@ -36,28 +36,34 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Slet `backup/app2-ir-presquash`** (`49e4a7e`) på arbejds-pc'en. PR #33 er flettet, men
-   guardrail-hooken blokerer `git branch -D` fra Claude, så Michael sletter den selv.
-2. **Ret review-fundene** på #9–#11 i flet-rækkefølgen. Næste er #9 (`feat/app2-volume`). Beslutningerne står som kommentarer på
-   issues. Kan køres AFK.
+1. **Gennemgå og flet PR #34** (#9, `feat/app2-volume`, `ed74cf5`). Alle review-fund er lukket.
+2. **Ryd lokale hjælpe-branches** på arbejds-pc'en. Guardrail-hooken blokerer `git branch -d/-D`
+   fra Claude, så Michael sletter dem selv: `backup/app2-ir-presquash` (`49e4a7e`, PR #33 er
+   flettet), `squash/app2-volume` (= `ed74cf5`) og `backup/app2-volume-presquash` (`3f41a72`, kan
+   slettes, når PR #34 er flettet).
+3. **Ret review-fundene** på #10–#11 i flet-rækkefølgen. Næste er #10 (`feat/app2-persist`).
+   Beslutningerne står som kommentarer på issues. Kan køres AFK.
+   - **#10 og volumengrænserne:** `cfg_settings.h` fjerner `CFG_SETTINGS_STARTLVL_MAX`/`MAXLVL_MAX`
+     og bruger `cfg_volume.h`. `svc_settings` klemmer max til 20–84 og max ≥ start (beslutning på
+     #9). PRD §9.41-rækken "startLvl, maxLvl" rettes til FR-303 via en PRD-branch til main.
    - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
      kommer den grønne commit. Begge squashes før merge.
    - **#27 er stadig åben:** #8 bruger nu `CFG_PRODUCT_*`. Når #11 (uart) rebases, gælder det
-     samme for `app_uartfmt.c:24, 33`. Når #9 og #10 rebases, skal
-     `CFG_VOLUME_FIRST_DIGITAL_INP` og `CFG_SETTINGS_INPUT_COUNT` defineres ud fra
-     `cfg_product.h` (én kilde). Luk #27, når #11 er flettet.
+     samme for `app_uartfmt.c:24, 33`. Når #10 rebases, skal `CFG_SETTINGS_INPUT_COUNT`
+     defineres ud fra `cfg_product.h` (én kilde). #9 gør det allerede for
+     `CFG_VOLUME_FIRST_DIGITAL_INP`. Luk #27, når #11 er flettet.
    - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
-3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → volume → persist → uart.
+4. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
-4. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
+5. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
    Flet den ind på main ved en passende lejlighed.
-5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+6. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+7. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+8. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -68,6 +74,23 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#9 rebaset, review-fund rettet, PR #34)
+
+- `feat/app2-volume` er rebaset på main. Den eneste konflikt var den trivielle i `CMakeLists.txt`
+  og `tests/README.md`. Includes havde allerede lagmappe.
+- `CFG_VOLUME_FIRST_DIGITAL_INP` er nu `CFG_PRODUCT_FIRST_DIGITAL_INP` (#27). Grænsen 6/7 var
+  allerede låst af testene for gain på input 6 og 7.
+- **Beslutning, I²C-fejl som hændelse (NFR-005):** `GetStatus()` er den aktuelle tilstand og ryddes
+  af en sekvens, der lykkes. `SvcVolume_TakeFault()` er læs og ryd og ryddes kun af læsning og
+  `Init`. App sender den videre til `app_health` (FR-830), ligesom D333. Beslutningen står på #9.
+  Rød fase i CI (`2976a12`): 53 tests og 1 fejl, præcis på `TakeFault() == true`.
+- OBS-fundene er lukket med tests for failsafe-ventetiden ved −1/præcis TIM-09 og for
+  `app_volrepeat` hen over tids-wrap.
+- Squashet med `cherry-pick -n` (rød ind i grøn) til 4 commits, og træet er bit-identisk med
+  `3f41a72`. Branchen er flyttet med `update-ref` med tjek af den gamle værdi. Hookens mønster for
+  `branch -D` er ufølsomt for store og små bogstaver, så det rammer også `branch -d`.
+  PR #34 er åben, og CI er grøn på `ed74cf5` (63 tests for #9).
 
 ### 2026-12-01 (PR #33 flettet)
 

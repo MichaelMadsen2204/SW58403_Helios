@@ -13,7 +13,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
 - **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
-  samme er skelettet (#5) (PR #30, `b50aab0`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
+  samme er skelettet (#5) (PR #30, `b50aab0`) og `cfg_product` (#27) (PR #31, `256bcc5`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
   (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
   or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
   Host-bygget (cmake og ninja) og Python-vagterne kører fint.
@@ -21,6 +21,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   |---|---|---|---|
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
+  | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
@@ -35,8 +36,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
+1. **Ret review-fundene** på #7–#11, begyndende med #7 (svc-power): rebase på main.
    Beslutningerne står som kommentarer på #7–#11. Kan køres AFK.
+   - **#27 er stadig åben:** Når #8 (ir) og #11 (uart) rebases, skal de bruge `CFG_PRODUCT_*` i
+     stedet for `app_ircmd.h:37-41` og `app_uartfmt.c:24, 33`. Når #9 og #10 rebases, skal
+     `CFG_VOLUME_FIRST_DIGITAL_INP` og `CFG_SETTINGS_INPUT_COUNT` defineres ud fra
+     `cfg_product.h` (én kilde). Luk #27, når #11 er flettet.
    - **ON7/ON8 (besluttet 2026-12-01, kommentar på #7 og #8):** `svc_power` får et predikat
      (fx `SvcPower_IsUserControlAllowed()`, sandt fra ON8), og app-laget får én mappefunktion
      (tilstand, trin) → `AppIrcmd_Power_t`, som tabeltestes. RUNNING starter fortsat ved ON7.
@@ -44,7 +49,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - Testfilerne på `svc-power` (`test_svc_power.c`) og `ir` (`test_app_ir.c`, `test_app_ircmd.c`,
      `test_drv_ir_rc5.c`, `test_svc_debounce.c`) skal inkludere med lagmappe (§7, den smalle
      include-sti fra #6).
-2. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → cfg-product → power → ir → volume → persist → uart.
+2. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → power → ir → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
 3. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
@@ -65,6 +70,17 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (cfg_product, PR #31 flettet)
+
+- `App2/src/cfg/cfg_product.h` er kun data: antal input 11, phono 6, første digitale 7, DSD 7,
+  `"Helios"` og `"584"`. Med `_Static_assert` på reglerne mellem tallene. `test_cfg_product` oversætter
+  headeren på host. CI 9/9 grøn. PR #31 er flettet som `256bcc5` med "Refs #27", og issue'et er
+  stadig åbent (se Næste skridt).
+- Issue #27 sagde 10 input. Det rigtige tal er **11** (FR-200, 1.0 `screen_Action.c:483`,
+  `CFG_SETTINGS_INPUT_COUNT` på persist). Issue-teksten er rettet, og branch-basen er rettet til `main`.
+- Omfanget blev holdt smalt (Michaels valg): ingen produktblok, spændingsvariant eller PCM-/level-match-
+  grænser fra D333-skabelonen.
 
 ### 2026-12-01 (PR #30 flettet, ON7/ON8-ejerskab)
 

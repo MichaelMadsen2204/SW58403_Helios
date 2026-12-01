@@ -62,7 +62,7 @@ Dette er det vigtigste princip. Et lag må **aldrig** kalde direkte ned i et lag
 - **GUI** kender kun Application Layer. Den kalder aldrig en HAL-funktion direkte.
 - **Application Layer** kender Configuration Layer og Service Layer. Den ved ikke om I2C eller register-adresser.
 - **Configuration Layer** indeholder kun *hvad* produktet er konfigureret til at være — ingen logik, ingen hardware-kald. Lagets **runtime-tilstand** (indstillingslager, live-værdier) læses af Application og Service Layer og tilgås aldrig direkte fra GUI. GUI må dog læse lagets rene **compile-time produkt-konstanter** (se undtagelsen nedenfor).
-- **Service Layer** kender Hardware Layer via abstrakte interfaces (function pointers eller HAL-wrappers) og må *læse* Configuration Layer (produkt-parametre) — aldrig skrive til den. Den ved ikke om TouchGFX.
+- **Service Layer** kender Hardware Layer via abstrakte interfaces (function pointers eller HAL-wrappers) og må *læse* Configuration Layer (produkt-parametre) — aldrig skrive til den (én navngiven undtagelse: persistens-servicen, se nedenfor). Den ved ikke om TouchGFX.
 - **Hardware Layer** kender ingen af de øvrige lag. Den eksponerer et rent API.
 
 **Tegn på at et lag skrider (rød flag):**
@@ -265,6 +265,23 @@ kalde en runtime Cfg-getter/-setter (`CfgSettings_*`/`CfgProduct_*`-funktioner) 
 
 Kryds-lags-include præfikses med lagmappe som al anden kryds-lags-include (§7):
 `#include "cfg/cfg_product.h"`.
+
+### Persistens-servicen lægger modellen i Configuration Layer (Helios, #10)
+
+§1 siger, at Service Layer aldrig skriver til Configuration Layer. Persistens-servicen
+(`svc_settings`) er den ene undtagelse. Den må lægge en indlæst eller defaultet model i cfg-laget
+med `CfgSettings_LoadModel()` og `CfgSettings_SetLoaded()`, men kun i to situationer:
+
+1. ved boot, når modellen er læst fra EEPROM, og
+2. når defaults skrives (tom eller ugyldig EEPROM).
+
+Alle andre ændringer af indstillinger går fortsat gennem Application Layer via `CfgSettings_Set*()`.
+Ingen anden service må skrive til Configuration Layer.
+
+Begrundelse: D333 gør det samme (`SW_U3_REBUILD/firmware/src/svc/svc_settings.c:130` og `:337`,
+`origin/main`), og PRD §1 siger, at D333's testede kode gælder ved konflikt. Reglen dækkede ikke
+mønstret. Koden var ikke forkert. Besluttet 2026-12-01 (kommentar på #10), og foreslås også til
+D333's CONVENTIONS.
 
 ### Peer-service dataoverdrag via kompositionsroden
 
@@ -1307,6 +1324,12 @@ byg (exit ≠ 0).
   søger kun kildefilens egen mappe + `-I`-stier, ikke søster-lag). Host-CMaken har `../src`
   på include-stien, så de samme præfiksede includes virker begge steder. (Harmony-genererede
   headere som `definitions.h` forbliver bare — de findes via `-I"../src/config/default"`.)
+  **Helios (review af #6):** Host-stien må ikke have lagmapperne (`src/drv`, `src/svc` …) med.
+  Ellers bygger en bar kryds-lags-include på host, mens target afviser den. `App2/CMakeLists.txt`
+  har kun `src`, `tests` og `tests/mocks`, så testfiler inkluderer også med lagmappe
+  (`#include "svc/svc_power.h"`). `check_layering.py` flager desuden en bar include med
+  lag-præfiks i `src/`, når headeren ikke ligger i samme mappe. Det fanger også headere, som ingen
+  test kompilerer.
 
 **`definitions.h` trækker Application Layer med ind — en MCC-ejet realitet, ikke en tilladelse
 (0.25, hul D).** Harmonys genererede `definitions.h` slutter sin include-blok med

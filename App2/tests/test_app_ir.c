@@ -16,7 +16,7 @@
 #include "mock_drv_time.h"
 #include "mock_drv_sysio.h"
 
-#define T0_MS  1000u   /* starttid; ≠ 0, så "ingen accept" (0) kan skelnes */
+#define T0_MS  1000u   /* starttid; ≠ 0, så et ændret tidsstempel kan ses */
 #define LVL    20u
 #define INP    3u
 
@@ -175,7 +175,7 @@ void test_AppIr_Standby_OtherFramesDiscardedWithoutSideEffects(void)
     s_ctx.power = APPIRCMD_POWER_STANDBY;
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_NONE, DeliverAt(APPIRCMD_CMD_VOL_UP, true, T0_MS));
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_NONE, DeliverAt(5u, false, T0_MS + 10u));
-    TEST_ASSERT_EQUAL_UINT32(0u, AppIr_GetLastAcceptMs());
+    TEST_ASSERT_FALSE(AppIr_HasAccepted());
 }
 
 void test_AppIr_BlockedFrame_DoesNotTouchToggleState(void)
@@ -193,8 +193,25 @@ void test_AppIr_BlockedFrame_DoesNotTouchToggleState(void)
 
 /* ============================ Accept-tidsstempel (FR-707) ============================ */
 
-void test_AppIr_GetLastAcceptMs_ZeroAfterInit(void)
+void test_AppIr_HasAccepted_FalseAfterInit(void)
 {
+    TEST_ASSERT_FALSE(AppIr_HasAccepted());
+}
+
+void test_AppIr_HasAccepted_TrueAfterAccept_FalseAgainAfterInit(void)
+{
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_MUTE_TOGGLE, DeliverAt(APPIRCMD_CMD_MUTE, false, T0_MS));
+    TEST_ASSERT_TRUE(AppIr_HasAccepted());
+
+    AppIr_Init();
+    TEST_ASSERT_FALSE(AppIr_HasAccepted());
+}
+
+/* Review-OBS på #8: 0 er et almindeligt tidspunkt (opstart, wrap), ikke "ingen accept". */
+void test_AppIr_AcceptAtMsZero_CountsAsActivity(void)
+{
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_MUTE_TOGGLE, DeliverAt(APPIRCMD_CMD_MUTE, false, 0u));
+    TEST_ASSERT_TRUE(AppIr_HasAccepted());
     TEST_ASSERT_EQUAL_UINT32(0u, AppIr_GetLastAcceptMs());
 }
 
@@ -367,7 +384,9 @@ int main(void)
     RUN_TEST(test_AppIr_12HeldFromStandby_DoesNotPowerOffDuringStartup);
     RUN_TEST(test_AppIr_Standby_OtherFramesDiscardedWithoutSideEffects);
     RUN_TEST(test_AppIr_BlockedFrame_DoesNotTouchToggleState);
-    RUN_TEST(test_AppIr_GetLastAcceptMs_ZeroAfterInit);
+    RUN_TEST(test_AppIr_HasAccepted_FalseAfterInit);
+    RUN_TEST(test_AppIr_HasAccepted_TrueAfterAccept_FalseAgainAfterInit);
+    RUN_TEST(test_AppIr_AcceptAtMsZero_CountsAsActivity);
     RUN_TEST(test_AppIr_AcceptedWithoutAction_StillCountsAsActivity);
     RUN_TEST(test_AppIr_DisplayOff_WakeOnlyThenSameToggleSwallowed);
     RUN_TEST(test_AppIr_WakeGuard_124SameToggleStillPowersOff);

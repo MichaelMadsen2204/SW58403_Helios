@@ -18,7 +18,8 @@
 static bool     s_haveLast;      /* mindst én frame har passeret gating siden Init */
 static bool     s_lastToggle;
 static uint8_t  s_lastCmd;
-static uint32_t s_lastAcceptMs;  /* 0 = ingen accept siden Init */
+static bool     s_haveAccepted;  /* mindst én accept siden Init; 0 er et gyldigt tidsstempel */
+static uint32_t s_lastAcceptMs;
 static bool     s_repeatRunning; /* volumen-hold: forsinkelsen er passeret, hver frame tæller */
 /* Wake-guard (FR-707): sat, når en frame kun har tændt et slukket display. Ryddes af Init og af
    et nyt tryk. Mens den er sat, sluges frames med samme toggle (også volumen-hold). */
@@ -29,6 +30,7 @@ void AppIr_Init(void)
     s_haveLast      = false;
     s_lastToggle    = false;
     s_lastCmd       = 0u;
+    s_haveAccepted  = false;
     s_lastAcceptMs  = 0u;
     s_repeatRunning = false;
     s_wakeGuard     = false;
@@ -37,6 +39,11 @@ void AppIr_Init(void)
 uint32_t AppIr_GetLastAcceptMs(void)
 {
     return s_lastAcceptMs;
+}
+
+bool AppIr_HasAccepted(void)
+{
+    return s_haveAccepted;
 }
 
 AppIrcmd_Power_t AppIr_PowerFromSvc(void)
@@ -137,6 +144,7 @@ AppIrcmd_Action_t AppIr_HandleFrame(uint8_t cmd, bool toggle, const AppIrcmd_Con
         s_repeatRunning = true;   /* første accepterede gentagelse → herefter hver frame */
     }
     s_lastAcceptMs = now;
+    s_haveAccepted = true;
 
     AppIrcmd_Action_t action = AppIrcmd_Map(cmd, ctx);
     if (action.kind == APPIRCMD_ACT_WAKE_DISPLAY)

@@ -41,10 +41,13 @@ AppIrcmd_Action_t AppIr_HandleFrame(uint8_t cmd, bool toggle, const AppIrcmd_Con
 /*
  * Tidsstempel (DrvTime_NowMs) for seneste accepterede frame: aktivitet for T_DIM, T_ACTIONVIEW
  * og Auto Standby (FR-707). Opdateres ved enhver frame accepteret på toggle, også når handlingen
- * er NONE eller kun tænder displayet. Ikke ved blokerede eller slugte frames. 0 = ingen accept
- * siden Init.
+ * er NONE eller kun tænder displayet. Ikke ved blokerede eller slugte frames. Værdien er kun
+ * gyldig, når AppIr_HasAccepted() er sand; 0 er et almindeligt tidspunkt (opstart, wrap).
  */
 uint32_t AppIr_GetLastAcceptMs(void);
+
+/* Sand, når mindst én frame er accepteret siden Init (se AppIr_GetLastAcceptMs). */
+bool AppIr_HasAccepted(void);
 
 /*
  * Power-tilstanden set fra IR, dannet ud fra svc_power (beslutning 2026-12-01 på #7/#8, §9.22).

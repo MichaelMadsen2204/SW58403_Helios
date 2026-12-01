@@ -98,6 +98,8 @@ Noter:
   - Fejler læsningen, skrives intet. Det er testet i den grønne commit.
 - CI er grøn på `48c83ee`: 19/19 og rød-beviset holder. Lokalt er bygget og vagterne grønne, mens
   test-`.exe`'erne blokeres af Defender (HOST-001).
+- ⚠️ Ikke rettet endnu: review-skridt 5–7 (se Næste skridt 1). Intet er target-bygget.
+- Udskudt: firmware-review og ordbog (let afslutning). Nye begreber: ingen.
 
 ### 2026-12-01 (overdragelsen flettet til main, hook rettet)
 

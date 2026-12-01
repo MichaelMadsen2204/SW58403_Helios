@@ -22,7 +22,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
-  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | 54. Rebaset på main, review-fund rettet, CI grøn på `7f30fab`. Mangler OBS, squash og PR |
+  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | 54. Squashet, CI grøn på `7112fe3`. **PR #32 åben**, venter på fletning |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
@@ -36,11 +36,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Gør #7 færdig** (`feat/app2-svc-power`, `7f30fab`):
-   - Tag stilling til OBS-punkterne: `s_offReason` starter som `BUTTON` (ingen `NONE`), og
-     `GetStep` 1..4 er tvetydig uden tilstand.
-   - Squash de røde commits (`a428820`, `a10cd1b`) ind i deres grønne (CONVENTIONS §11 l.1729:
-     test og implementering i samme commit), force-push med lease, og åbn PR med "Closes #7".
+1. **Flet PR #32 (#7)** (`feat/app2-svc-power`, `7112fe3`), når den er gennemset.
    - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
 2. **Ret review-fundene** på #8–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
    issues. Kan køres AFK.
@@ -78,6 +74,18 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#7 squashet, PR #32 åbnet)
+
+- **OBS-punkterne på #7 er afgjort: behold som D333.** `s_offReason` starter som `BUTTON` uden
+  `NONE`, og `GetStep` er tvetydig uden tilstand (D333 har begge dele, PRD §1). Headeren
+  præciserer kontrakten: læs `GetState()` før `GetStep()`, og `GetOffReason()` er kun gyldig
+  efter et accepteret sluk.
+- De røde commits (`a428820`, `a10cd1b`) er squashet ind i deres grønne (`fixup -C`), så der nu er 5 commits oven på
+  `256bcc5`. Træet er identisk med træet før squashen. Branchen er force-pushet med lease
+  (`7f30fab` → `7112fe3`), og CI er grøn.
+- PR #32 er åbnet med "Closes #7". Den nævner, at target-bygget mangler, og den uafklarede
+  observation om FR-106c i ON1–ON3.
 
 ### 2026-12-01 (#7 svc-power: rebase og review-fund)
 

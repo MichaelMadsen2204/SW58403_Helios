@@ -10,12 +10,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - App og BTL bygger rent fra en frisk klon (bekræftet 2026-11-26), også efter oprydningen af
   backupfiler i `App/src`, og efter at `nbproject/Makefile-*.mk` er taget ud af git.
 - PRD 2.0 er version 1.0 og merget til main (PR #4). Den er delt i 22 issues (#5–#26),
-  mærket `AFK` (host) eller `HITL`.
+  mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
+  main (PR #28, `79a668a`).
 - **2.0 er på feature-branches, ikke på main.** Intet er merget. Alt er kun bevist på host
-  (CI på ubuntu). De nye `.exe` kan ikke køre lokalt i Claude Codes sandbox.
+  (CI på ubuntu). De nye `.exe` kan ikke køre lokalt i Claude Codes sandbox, men host-bygget
+  (cmake og ninja) og Python-vagterne kan.
   | Branch | Issue | Indhold | Tests |
   |---|---|---|---|
-  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | Base for resten |
+  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI. Review-fund rettet 2026-12-01 (`ddf5a60`) | Base for resten, klar til PR |
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | Bygger fra frisk klon 2026-12-01 (`5bee8d0`), alle kriterier i #5 opfyldt |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
@@ -31,20 +33,24 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Flet PR #28** (PRD-rettelserne, `docs/prd-review-rettelser`) til main, når den er læst.
-2. **Ret review-fundene** pr. branch, med CI-rød-beviset og lagvagten (#6) først og derefter
-   `cfg_product` (#27). Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
-   - CONVENTIONS §1 får undtagelsen for `svc_settings` (#10).
-3. **Flet-rækkefølge:** host-infra → skeleton → cfg-product → power → ir → volume → persist → uart.
+1. **Åbn PR for `feat/app2-host-infra`** (#6) mod main. Review-fundene er rettet, og CI er grøn.
+2. **Beslut ejerskabet af mappingen** mellem `svc_power`'s RUNNING (ON7) og IR's POWER_ON (ON8),
+   se reviewet på #7. Skal ligge fast, før power og ir rettes.
+3. **Ret review-fundene** på de øvrige branches: `cfg_product` (#27) og derefter #7–#11.
+   Beslutningerne står som kommentarer på #8–#11. Kan køres AFK.
+   - Testfilerne på `svc-power` (`test_svc_power.c`) og `ir` (`test_app_ir.c`, `test_app_ircmd.c`,
+     `test_drv_ir_rc5.c`, `test_svc_debounce.c`) skal inkludere med lagmappe (§7, den smalle
+     include-sti fra #6).
+4. **Flet-rækkefølge:** host-infra → skeleton → cfg-product → power → ir → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt. #5 er klar til at blive flettet,
    når host-infra er inde.
-4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -55,6 +61,21 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#6 review-fund rettet)
+
+- PR #28 var flettet, da sessionen startede. Byg-resterne i `App2/` på `wip/2026-11-30` er slettet.
+- **`feat/app2-host-infra`, `c1938f1`..`ddf5a60`, CI grøn.** Opsummeringen står som kommentar på #6.
+  - Rød-beviset dømmes nu i `run_tests.ps1 -ProveRed`: netop `test_Smoke_ForcedRedFails:FAIL` skal
+    stå i loggen. Det er set i CI-loggen. ctest kører med `--no-tests=error`.
+  - Lagvagten fanger flade includes og drv→Cfg. Markørvagten læser `//`. UTF-8-vagten dækker
+    scripts, docs og `CMakeLists.txt` (Michaels valg).
+  - **§7 håndhæves på host (Michaels valg):** Host-include-stien er smal som på target (`src`,
+    `tests`, `mocks`), og vagten flager bare kryds-lags-includes. En selvtest i `18c7cbe` holdt
+    fejlagtigt en bar include nedad for grøn. Det er rettet i `e5bee95`.
+  - CONVENTIONS har fået §7-noten og §1-undtagelsen for `svc_settings` (beslutningen på #10).
+- Alle seks `feat/app2-*`-branches er grønne mod de nye vagter (kørt lokalt mod `origin`). De fem
+  testfiler med bare includes står under Næste skridt 3.
 
 ### 2026-12-01 (PRD-rettelser, PR #28)
 

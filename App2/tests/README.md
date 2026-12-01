@@ -45,6 +45,7 @@ afhænger derfor ikke af MCC.
 | `test_smoke` | Rygtest af kæden. Må aldrig fjernes | #6 |
 | `test_mock_drv_time` | Tids-mocken og eksemplet på en driver-seam | NFR-014 |
 | `test_cfg_product` | Produktparametrene og headerens `_Static_assert`'er | #27, FR-200 |
+| `test_svc_power` | ON/OFF-tilstandsmaskinen: ON1–8, OFF1–4, sluk-årsager og tider | #7, TST-10, FR-106 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

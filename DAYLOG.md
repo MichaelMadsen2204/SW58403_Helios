@@ -13,7 +13,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
 - **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
-  samme er skelettet (#5) (PR #30, `b50aab0`) og `cfg_product` (#27) (PR #31, `256bcc5`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
+  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`) og `svc_power` (#7) (PR #32, `3f57b12`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
   (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
   or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
   Host-bygget (cmake og ninja) og Python-vagterne kører fint.
@@ -22,8 +22,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
-  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | 54. Squashet, CI grøn på `7112fe3`. **PR #32 åben**, venter på fletning |
-  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
+  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
+  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()` | 92. Rebaset på main, CFG_PRODUCT og §7-includes, mappefunktion. CI grøn på `280d142`. Mangler review-fund 3–4, squash og PR |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
@@ -36,24 +36,28 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Flet PR #32 (#7)** (`feat/app2-svc-power`, `7112fe3`), når den er gennemset.
-   - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
-2. **Ret review-fundene** på #8–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
+1. **Gør #8 færdig** (`feat/app2-ir`, `280d142`). Skridt 1–2 er gjort (se log). Tilbage:
+   - **Skridt 3, mutationerne** (review-kommentaren på #8): tests, der dræber `app_ir.c:54`
+     (STARTING_LATE i IgnoresToggle, hold på 124 i ON4–7), `app_ir.c:82-86` (rækkefølgen
+     IgnoresToggle/wakeGuard), `app_ircmd.c:94` (`!= OVERLAY_DISPLAY`) og gain-grænsen testet med
+     input 6 i stedet for 3 (`test_app_ircmd.c:292-299`). Linjenumrene er fra før rebasen.
+   - **Skridt 4:** Dokumentér `DecodeHalfBits`-kontrakten (halvbit 0–1, `drv_ir_rc5.h`), giv
+     `drv_ir_rc5` en mock (§11), og markér og test FR-707-fortolkningen (kode 21, ukendte koder og
+     123 i ON vækker ikke). OBS: sentinel 0 i `GetLastAcceptMs` ved wrap.
+   - **FR-705 (IR-kilde front/bag) mangler helt.** Det skal besluttes, om den hører til #8 eller
+     wiringen (#18). Kodningen er besluttet på #11: FRONT=1/REAR=0 internt.
+   - Squash de røde commits (`80a4168` ind i `280d142`) og åbn PR med "Closes #8".
+   - `test_app_ir` linker nu den rigtige `svc_power` med `mock_drv_sysio`.
+2. **Ret review-fundene** på #9–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
    issues. Kan køres AFK.
-   - **#8 (ir):** Mappefunktionen (tilstand, trin) → `AppIrcmd_Power_t` hører til her og bruger
-     `SvcPower_IsUserControlAllowed()` til ON (ON8 og frem).
    - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
      kommer den grønne commit. Begge squashes før merge.
-   - **#27 er stadig åben:** Når #8 (ir) og #11 (uart) rebases, skal de bruge `CFG_PRODUCT_*` i
-     stedet for `app_ircmd.h:37-41` og `app_uartfmt.c:24, 33`. Når #9 og #10 rebases, skal
+   - **#27 er stadig åben:** #8 bruger nu `CFG_PRODUCT_*`. Når #11 (uart) rebases, gælder det
+     samme for `app_uartfmt.c:24, 33`. Når #9 og #10 rebases, skal
      `CFG_VOLUME_FIRST_DIGITAL_INP` og `CFG_SETTINGS_INPUT_COUNT` defineres ud fra
      `cfg_product.h` (én kilde). Luk #27, når #11 er flettet.
-   - **ON7/ON8 (besluttet 2026-12-01, kommentar på #7 og #8):** Predikatet er lavet på #7.
-     App-lagets mappefunktion tabeltestes på #8. `GetState() == RUNNING` er ingen adgangskontrol
-     for brugerkommandoer.
-   - Testfilerne på `ir` (`test_app_ir.c`, `test_app_ircmd.c`, `test_drv_ir_rc5.c`,
-     `test_svc_debounce.c`) skal inkludere med lagmappe (§7, den smalle include-sti fra #6).
-3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → power → ir → volume → persist → uart.
+   - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
+3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ir → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
 4. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
@@ -74,6 +78,21 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (PR #32 flettet, #8 skridt 1–2)
+
+- PR #32 (#7) er flettet (`3f57b12`).
+- `feat/app2-ir` er rebaset på main. Den eneste konflikt var den trivielle i `CMakeLists.txt` og
+  test-README. Branchen er force-pushet med lease (`5cfe517` → `fe3067b`).
+- Skridt 1 (`04b3776`): `app_ircmd` bruger `CFG_PRODUCT_INPUT_PHONO`, `_FIRST_DIGITAL_INP` og
+  `_INPUT_DSD`. `INPUT_MIN` og `DIRECT10` er blevet i `app_ircmd.h` som IR-semantik, og
+  `SELECT_MAX` og `DIRECT10` er bundet til `CFG_PRODUCT_INPUT_COUNT` med `_Static_assert`. De
+  fire testfiler inkluderer med lagmappe. CI er grøn.
+- Skridt 2: `AppIr_PowerFromSvc()` i `app_ir`. ON afgøres kun af `IsUserControlAllowed()`, og
+  RUNNING ON7 giver STARTING_LATE. Den tabeltestes ved at køre den rigtige `svc_power` gennem
+  hele cyklussen, et trin pr. række. §9.22 er testet (volumen i ON7 bliver blokeret, 124 slukker,
+  volumen i ON8 virker). Den røde fase er bevist i CI på `80a4168` (præcis de 4 nye tests
+  fejlede), og den grønne er `280d142`.
 
 ### 2026-12-01 (#7 squashet, PR #32 åbnet)
 

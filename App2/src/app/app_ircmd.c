@@ -276,14 +276,9 @@ AppIrcmd_Action_t AppIrcmd_Map(uint8_t cmd, const AppIrcmd_Context_t* ctx)
         bool overlayOnSimple = IsOverlayCommand(cmd) && IsSimpleLike(ctx->screen);
         if (!overlayOnSimple)
         {
-            bool known = (cmd <= APPIRCMD_CMD_MUTE) || (cmd == APPIRCMD_CMD_DISP) ||
-                         (cmd == APPIRCMD_CMD_VOL_UP) || (cmd == APPIRCMD_CMD_VOL_DOWN) ||
-                         (cmd == APPIRCMD_CMD_INPUT_UP) || (cmd == APPIRCMD_CMD_INPUT_DOWN) ||
-                         IsOverlayCommand(cmd);
-            if (known)
-            {
-                a.kind = APPIRCMD_ACT_WAKE_DISPLAY;   /* kun tænd; wake-guarden i app_ir sluger hold */
-            }
+            /* Som legacy (IR_control.c:747-767): enhver tilladt kode tænder kun displayet, også
+               21 (§9.26), ukendte koder og 123. Wake-guarden i app_ir sluger hold. */
+            a.kind = APPIRCMD_ACT_WAKE_DISPLAY;
             return a;
         }
         MapCommand(cmd, ctx, &a);

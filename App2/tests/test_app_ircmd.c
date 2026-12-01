@@ -450,6 +450,26 @@ void test_AppIrcmd_DisplayOff_OtherCommandsOnlyWakeDisplay(void)
     AssertKind(APPIRCMD_ACT_WAKE_DISPLAY, APPIRCMD_CMD_FILTER);
 }
 
+/* FR-707 som legacy (IR_control.c:747-767, beslutning 2026-12-01 på #8): enhver tilladt kode
+ * uden egen funktion tænder også displayet, også 21 (§9.26), ukendte koder og 123 i ON. */
+void test_AppIrcmd_DisplayOff_CodesWithoutFunctionAlsoWake(void)
+{
+    s_ctx.display = APPIRCMD_DISPLAY_OFF;
+    AssertKind(APPIRCMD_ACT_WAKE_DISPLAY, APPIRCMD_CMD_MONITOR);
+    AssertKind(APPIRCMD_ACT_WAKE_DISPLAY, 14u);    /* ukendt RC5-kode */
+    AssertKind(APPIRCMD_ACT_WAKE_DISPLAY, 100u);   /* ukendt RC5X-kode */
+    AssertKind(APPIRCMD_ACT_WAKE_DISPLAY, APPIRCMD_CMD_POWER_ON);
+}
+
+/* Modstykket: med tændt display gør de samme koder intet (FR-701, §9.26). */
+void test_AppIrcmd_DisplayOn_CodesWithoutFunctionDoNothing(void)
+{
+    AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_MONITOR);
+    AssertKind(APPIRCMD_ACT_NONE, 14u);
+    AssertKind(APPIRCMD_ACT_NONE, 100u);
+    AssertKind(APPIRCMD_ACT_NONE, APPIRCMD_CMD_POWER_ON);
+}
+
 void test_AppIrcmd_DisplayDim_WakesAndExecutes(void)
 {
     s_ctx.display = APPIRCMD_DISPLAY_DIM;
@@ -504,6 +524,8 @@ int main(void)
     RUN_TEST(test_AppIrcmd_DisplayOff_PowerOffWithoutBacklight);
     RUN_TEST(test_AppIrcmd_DisplayOff_OverlayCommandOnSimpleHandledAndWakes);
     RUN_TEST(test_AppIrcmd_DisplayOff_OtherCommandsOnlyWakeDisplay);
+    RUN_TEST(test_AppIrcmd_DisplayOff_CodesWithoutFunctionAlsoWake);
+    RUN_TEST(test_AppIrcmd_DisplayOn_CodesWithoutFunctionDoNothing);
     RUN_TEST(test_AppIrcmd_DisplayDim_WakesAndExecutes);
     RUN_TEST(test_AppIrcmd_DisplayOn_NoWakeFlag);
     return UNITY_END();

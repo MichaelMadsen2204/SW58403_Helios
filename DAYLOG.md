@@ -23,7 +23,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
-  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()` | 92. Rebaset på main, CFG_PRODUCT og §7-includes, mappefunktion. CI grøn på `280d142`. Mangler review-fund 3–4, squash og PR |
+  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()` | 95. Rebaset på main, CFG_PRODUCT og §7-includes, mappefunktion, mutationstests. CI grøn på `bdc4e19`. Mangler skridt 4, FR-705, squash og PR |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
@@ -36,17 +36,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Gør #8 færdig** (`feat/app2-ir`, `280d142`). Skridt 1–2 er gjort (se log). Tilbage:
-   - **Skridt 3, mutationerne** (review-kommentaren på #8): tests, der dræber `app_ir.c:54`
-     (STARTING_LATE i IgnoresToggle, hold på 124 i ON4–7), `app_ir.c:82-86` (rækkefølgen
-     IgnoresToggle/wakeGuard), `app_ircmd.c:94` (`!= OVERLAY_DISPLAY`) og gain-grænsen testet med
-     input 6 i stedet for 3 (`test_app_ircmd.c:292-299`). Linjenumrene er fra før rebasen.
+1. **Gør #8 færdig** (`feat/app2-ir`, `bdc4e19`). Skridt 1–3 er gjort (se log). Tilbage:
    - **Skridt 4:** Dokumentér `DecodeHalfBits`-kontrakten (halvbit 0–1, `drv_ir_rc5.h`), giv
      `drv_ir_rc5` en mock (§11), og markér og test FR-707-fortolkningen (kode 21, ukendte koder og
      123 i ON vækker ikke). OBS: sentinel 0 i `GetLastAcceptMs` ved wrap.
    - **FR-705 (IR-kilde front/bag) mangler helt.** Det skal besluttes, om den hører til #8 eller
      wiringen (#18). Kodningen er besluttet på #11: FRONT=1/REAR=0 internt.
-   - Squash de røde commits (`80a4168` ind i `280d142`) og åbn PR med "Closes #8".
+   - Squash de røde commits (`80a4168` ind i `280d142`, `d3b6435` ind i `bdc4e19`) og åbn PR
+     med "Closes #8".
    - `test_app_ir` linker nu den rigtige `svc_power` med `mock_drv_sysio`.
 2. **Ret review-fundene** på #9–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
    issues. Kan køres AFK.
@@ -78,6 +75,16 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#8 skridt 3, mutationstests og §9.66)
+
+- Fire tests dræber de fire mutationer fra review-kommentaren på #8: 124 uanset toggle fra ON4,
+  124 før wake-guarden, Display-overlayet er ikke eksklusivt, og gain-grænsen på input 6.
+- Rød fase bevist i CI på `d3b6435` med mutationerne lagt ind i kilden: præcis de fire tests
+  fejlede. Grøn på `bdc4e19`. Kilden er `280d142` plus en kommentar.
+- **Beslutning (§9.66):** 124 slukker i ON, også mens wake-guarden står. Legacy tjekkede guarden
+  først (`IR_control.c:781-788`) og slugte en 124 med samme toggle efter en vækkende kode. FR-707
+  og TST-08 henviser til §9.66.
 
 ### 2026-12-01 (PR #32 flettet, #8 skridt 1–2)
 

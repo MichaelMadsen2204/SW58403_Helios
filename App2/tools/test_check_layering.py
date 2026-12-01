@@ -33,7 +33,9 @@ næsten tomt ved start, og guarden skal køre rent på det).
 Tilføjet efter review af #6:
   * flad include af højere lag fra drv/ ("app_owner.h", "app.h", "cfg_product.h") -> FEJL
   * kald fra drv/ til Cfg-laget                                                   -> FEJL
-  * flad include nedad og definitions.h                                           -> OK
+  * bar kryds-lags-include nedad ("drv_x.h" fra svc/)                              -> FEJL (§7)
+  * præfikset include nedad og definitions.h                                      -> OK
+  * bar include af nabofil i src-roden (app.c -> "app.h")                         -> OK
 """
 import subprocess
 import sys
@@ -274,14 +276,33 @@ class CheckLayeringSelfTest(unittest.TestCase):
         self.assertIn("drv/drv_x.c:5  CfgProduct_MaxVol()", err)
         self.assertIn("OPAD", err)
 
-    def test_flad_include_nedad_og_definitions_h_er_groent(self):
-        # Negativ kontrol: en flad include af et lavere lag, og Harmonys definitions.h (ikke et
-        # lag-præfiks), må ikke give fund. Det transitive app.h via definitions.h er hul D og
-        # fanges på kaldene, ikke her.
+    def test_bar_kryds_lags_include_nedad_er_fejl(self):
+        # §7: target-buildets include-sti er kun ../src (+ config/default), så "drv_x.h" fra svc/
+        # findes ikke på target, selv om retningen er lovlig. Lagmappen skal med.
+        files = mutated(svc_y_c='#include "drv_x.h"\n' + SVC_Y_C)
+        rc, out, err = run_guard(files)
+        self.assertEqual(1, rc, out)
+        self.assertIn('svc/svc_y.c:1  #include "drv_x.h"', err)
+        self.assertIn("§7", err)
+
+    def test_praefiks_nedad_og_definitions_h_er_groent(self):
+        # Negativ kontrol: præfikset include af et lavere lag og Harmonys definitions.h (intet
+        # lag-præfiks) giver ikke fund. Det transitive app.h via definitions.h er hul D og fanges
+        # på kaldene, ikke her.
         files = mutated(
             drv_x_c='#include "definitions.h"\n' + DRV_X_C,
-            svc_y_c='#include "drv_x.h"\n#include "drv_time.h"\n' + SVC_Y_C,
+            svc_y_c='#include "drv/drv_x.h"\n#include "drv/drv_time.h"\n' + SVC_Y_C,
         )
+        rc, out, err = run_guard(files)
+        self.assertEqual(0, rc, err)
+
+    def test_bar_include_af_nabofil_i_roden_er_groen(self):
+        # Negativ kontrol: app.c i src-roden inkluderer "app.h" og "app_usb_cmd.h", der ligger i
+        # samme mappe. Quote-include finder dem på target, så det er ikke et §7-brud.
+        files = dict(BASELINE)
+        files["app.h"] = "void APP_Tasks(void);\n"
+        files["app_usb_cmd.h"] = "void AppUsbCmd_Tick(void);\n"
+        files["app.c"] = '#include "app.h"\n#include "app_usb_cmd.h"\nvoid APP_Tasks(void) { }\n'
         rc, out, err = run_guard(files)
         self.assertEqual(0, rc, err)
 

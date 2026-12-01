@@ -161,6 +161,8 @@ CALL = re.compile(r"\b(Gui|App|Cfg|Svc|Drv)([A-Z][A-Za-z0-9]*_[A-Za-z0-9_]*)\s*\
 # add_unity_test), så den flade form oversætter lige så rent som "app/app_fan.h". Laget læses da
 # af mappen, hvis der er en, og ellers af filnavnets præfiks (app_*.h, app.h, cfg_*.h ...).
 # Filer uden lag-præfiks (definitions.h, unity.h, stdint.h) er ikke kryds-lags-includes.
+# Den bare form er desuden et §7-brud i sig selv, også nedad: target finder den ikke. Den er kun
+# lovlig, når headeren ligger i samme mappe som den, der inkluderer (samme lag, eller src-roden).
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"([^"]+)"', re.MULTILINE)
 INCLUDE_FLAT_LAYER = re.compile(r"^(gui|app|cfg|svc|drv)(?:_[^/]*)?\.h$")
 
@@ -330,16 +332,27 @@ def main(argv):
                             f"driver-ejerskab' (0.27) eller 'peer-driver-wiring' (0.26)."
                         ))
 
+        own_dir = None if is_root else layer
         for m in INCLUDE.finditer(raw):
             inc_path = m.group(1)
-            inc_prefix = INCLUDE_LAYER_PREFIX.get(include_layer(inc_path))
+            inc_layer = include_layer(inc_path)
+            inc_prefix = INCLUDE_LAYER_PREFIX.get(inc_layer)
+            line = raw.count("\n", 0, m.start()) + 1
             if inc_prefix in up:
                 upward += 1
-                line = raw.count("\n", 0, m.start()) + 1
                 errors.append((rel, line,
                     f"FEJL      {rel}:{line}  #include \"{inc_path}\" — {layer}/ inkluderer et "
                     f"HØJERE lags header ({inc_prefix}). §1-brud allerede ved include'en, uanset "
                     f"om der kaldes noget endnu."
+                ))
+            elif (inc_layer and "/" not in inc_path and inc_layer != own_dir
+                    and not (path.parent / inc_path).is_file()):
+                # §7: quote-include søger kildefilens egen mappe og -I-stierne. Target har kun
+                # ../src (+ config/default), så en bar header fra et andet lag findes ikke dér.
+                errors.append((rel, line,
+                    f"FEJL      {rel}:{line}  #include \"{inc_path}\" — bar kryds-lags-include. "
+                    f"§7: skriv lagmappen med (\"{inc_layer}/{inc_path}\"). Target-buildets "
+                    f"include-sti er kun ../src, så den bare form bygger ikke på target."
                 ))
 
     # Krav 1 (0.27): undtagelsen hviler på at driveren har ÉN forbruger. Får den to — med eller

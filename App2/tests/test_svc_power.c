@@ -6,7 +6,7 @@
  * starttid (s_t0), så en test også kan lægge NowMs()-wrap midt i en sekvens.
  */
 #include "unity.h"
-#include "svc_power.h"
+#include "svc/svc_power.h"
 #include "mock_drv_time.h"
 #include "mock_drv_sysio.h"
 

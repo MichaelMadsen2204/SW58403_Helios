@@ -11,6 +11,7 @@
  */
 #include "app_ir.h"
 #include "drv/drv_time.h"
+#include "svc/svc_power.h"
 
 #include <stddef.h>
 
@@ -36,6 +37,28 @@ void AppIr_Init(void)
 uint32_t AppIr_GetLastAcceptMs(void)
 {
     return s_lastAcceptMs;
+}
+
+AppIrcmd_Power_t AppIr_PowerFromSvc(void)
+{
+    /* Brugerkontrol er svc_power's begreb (ON8 → OFF-start); RUNNING alene er ikke nok (§9.22). */
+    if (SvcPower_IsUserControlAllowed())
+    {
+        return APPIRCMD_POWER_ON;
+    }
+    switch (SvcPower_GetState())
+    {
+        case SVCPOWER_STARTING:
+            return (SvcPower_GetStep() >= SVCPOWER_STEP_POWER_ON) ? APPIRCMD_POWER_STARTING_LATE
+                                                                  : APPIRCMD_POWER_STARTING_EARLY;
+        case SVCPOWER_RUNNING:
+            return APPIRCMD_POWER_STARTING_LATE;   /* ON7: kun 12 og 124 */
+        case SVCPOWER_STOPPING:
+            return APPIRCMD_POWER_STOPPING;
+        case SVCPOWER_STANDBY:
+        default:
+            return APPIRCMD_POWER_STANDBY;
+    }
 }
 
 static bool IsVolume(uint8_t cmd)

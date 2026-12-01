@@ -7,19 +7,29 @@
  * mock_drv_time. Testene af D333's app_ir (SW_U3_REBUILD @ fe1787d) er overført, hvor
  * adfærden er den samme.
  */
+#include <stdio.h>
+
 #include "unity.h"
 #include "app/app_ir.h"
+#include "svc/svc_power.h"
 #include "mock_drv_time.h"
+#include "mock_drv_sysio.h"
 
 #define T0_MS  1000u   /* starttid; ≠ 0, så "ingen accept" (0) kan skelnes */
 #define LVL    20u
 #define INP    3u
+
+/* Længere end ethvert trin i svc_power, så ét Tick efter et spring fremfører netop ét trin. */
+#define SVC_STEP_JUMP_MS  30000u
+_Static_assert(SVCPOWER_T_STAB_PHONO_MS < SVC_STEP_JUMP_MS, "springet skal dække det længste trin");
 
 static AppIrcmd_Context_t s_ctx;
 
 void setUp(void)
 {
     MockDrvTime_Reset();
+    MockDrvSysio_Reset();
+    SvcPower_Init();
     AppIr_Init();
 
     s_ctx.power        = APPIRCMD_POWER_ON;
@@ -208,6 +218,117 @@ void test_AppIr_DisplayOff_WakeOnlyThenSameToggleSwallowed(void)
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_VOL_UP, DeliverAt(APPIRCMD_CMD_VOL_UP, true, T0_MS + 500u));
 }
 
+/* ============================ Power fra svc_power (§9.22, beslutning 2026-12-01) ============================ */
+
+/* Fremfør den rigtige svc_power netop ét trin. */
+static void SvcStep(void)
+{
+    MockDrvTime_AdvanceMs(SVC_STEP_JUMP_MS);
+    SvcPower_Tick();
+}
+
+typedef struct
+{
+    SvcPower_State_t state;
+    uint8_t          step;
+    AppIrcmd_Power_t power;
+} PowerRow_t;
+
+static void AssertPowerRow(const PowerRow_t* row, unsigned idx)
+{
+    char msg[48];
+    (void)snprintf(msg, sizeof msg, "række %u", idx);
+    TEST_ASSERT_EQUAL_MESSAGE(row->state, SvcPower_GetState(), msg);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(row->step, SvcPower_GetStep(), msg);
+    TEST_ASSERT_EQUAL_MESSAGE(row->power, AppIr_PowerFromSvc(), msg);
+}
+
+/* Hele cyklussen STANDBY → ON1..ON8 → OFF1..OFF4 → STANDBY → ON1, ét trin pr. række. */
+void test_AppIr_PowerFromSvc_TableOverWholeCycle(void)
+{
+    static const PowerRow_t k_Rows[] = {
+        { SVCPOWER_STANDBY,  0u, APPIRCMD_POWER_STANDBY },
+        { SVCPOWER_STARTING, 1u, APPIRCMD_POWER_STARTING_EARLY },   /* ← RequestOn */
+        { SVCPOWER_STARTING, 2u, APPIRCMD_POWER_STARTING_EARLY },
+        { SVCPOWER_STARTING, 3u, APPIRCMD_POWER_STARTING_EARLY },
+        { SVCPOWER_STARTING, 4u, APPIRCMD_POWER_STARTING_LATE },
+        { SVCPOWER_STARTING, 5u, APPIRCMD_POWER_STARTING_LATE },
+        { SVCPOWER_STARTING, 6u, APPIRCMD_POWER_STARTING_LATE },
+        { SVCPOWER_RUNNING,  7u, APPIRCMD_POWER_STARTING_LATE },    /* RUNNING, men ingen brugerkontrol */
+        { SVCPOWER_RUNNING,  8u, APPIRCMD_POWER_ON },
+        { SVCPOWER_RUNNING,  8u, APPIRCMD_POWER_ON },               /* ON8 holder */
+        { SVCPOWER_STOPPING, 1u, APPIRCMD_POWER_STOPPING },         /* ← RequestOff */
+        { SVCPOWER_STOPPING, 2u, APPIRCMD_POWER_STOPPING },
+        { SVCPOWER_STOPPING, 3u, APPIRCMD_POWER_STOPPING },
+        { SVCPOWER_STOPPING, 4u, APPIRCMD_POWER_STOPPING },
+        { SVCPOWER_STANDBY,  0u, APPIRCMD_POWER_STANDBY },
+        { SVCPOWER_STARTING, 1u, APPIRCMD_POWER_STARTING_EARLY },   /* ← RequestOn igen */
+    };
+    const unsigned k_OnRow = 1u, k_OffRow = 10u, k_OnAgainRow = 15u;
+
+    for (unsigned i = 0u; i < (sizeof k_Rows / sizeof k_Rows[0]); i++)
+    {
+        if ((i == k_OnRow) || (i == k_OnAgainRow))
+        {
+            SvcPower_RequestOn();
+        }
+        else if (i == k_OffRow)
+        {
+            SvcPower_RequestOff(SVCPOWER_OFF_BUTTON);
+        }
+        else if (i > 0u)
+        {
+            SvcStep();
+        }
+        AssertPowerRow(&k_Rows[i], i);
+    }
+}
+
+/* Sluk fra ON4 (tilladt for 124, §9.22) giver STOPPING, ikke STARTING_LATE. */
+void test_AppIr_PowerFromSvc_OffDuringStartupIsStopping(void)
+{
+    SvcPower_RequestOn();
+    SvcStep();
+    SvcStep();
+    SvcStep();
+    TEST_ASSERT_EQUAL(APPIRCMD_POWER_STARTING_LATE, AppIr_PowerFromSvc());
+
+    SvcPower_RequestOff(SVCPOWER_OFF_IR);
+    TEST_ASSERT_EQUAL(SVCPOWER_STOPPING, SvcPower_GetState());
+    TEST_ASSERT_EQUAL(APPIRCMD_POWER_STOPPING, AppIr_PowerFromSvc());
+}
+
+/* Kør den rigtige svc_power til et trin i ON-sekvensen (1..8). */
+static void SvcRunOnTo(uint8_t step)
+{
+    SvcPower_RequestOn();
+    while (SvcPower_GetStep() < step)
+    {
+        SvcStep();
+    }
+}
+
+/* §9.22: i ON7 er tilstanden RUNNING, men volumen afvises (curLvl røres ikke), mens 124 slukker. */
+void test_AppIr_On7_VolumeBlockedButPowerOffAccepted(void)
+{
+    SvcRunOnTo(7u);
+    TEST_ASSERT_EQUAL(SVCPOWER_RUNNING, SvcPower_GetState());   /* fælden: RUNNING ≠ brugerkontrol */
+    s_ctx.power = AppIr_PowerFromSvc();
+
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_NONE, DeliverAt(APPIRCMD_CMD_VOL_UP, false, T0_MS));
+    TEST_ASSERT_EQUAL_UINT32(0u, AppIr_GetLastAcceptMs());      /* blokeret: ingen aktivitet */
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_OFF, DeliverAt(APPIRCMD_CMD_POWER_OFF, true, T0_MS + 10u));
+}
+
+/* Modstykket: i ON8 virker volumen. */
+void test_AppIr_On8_VolumeAccepted(void)
+{
+    SvcRunOnTo(8u);
+    s_ctx.power = AppIr_PowerFromSvc();
+
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_VOL_UP, DeliverAt(APPIRCMD_CMD_VOL_UP, false, T0_MS));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -229,5 +350,9 @@ int main(void)
     RUN_TEST(test_AppIr_GetLastAcceptMs_ZeroAfterInit);
     RUN_TEST(test_AppIr_AcceptedWithoutAction_StillCountsAsActivity);
     RUN_TEST(test_AppIr_DisplayOff_WakeOnlyThenSameToggleSwallowed);
+    RUN_TEST(test_AppIr_PowerFromSvc_TableOverWholeCycle);
+    RUN_TEST(test_AppIr_PowerFromSvc_OffDuringStartupIsStopping);
+    RUN_TEST(test_AppIr_On7_VolumeBlockedButPowerOffAccepted);
+    RUN_TEST(test_AppIr_On8_VolumeAccepted);
     return UNITY_END();
 }

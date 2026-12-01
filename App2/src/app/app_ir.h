@@ -45,3 +45,16 @@ AppIrcmd_Action_t AppIr_HandleFrame(uint8_t cmd, bool toggle, const AppIrcmd_Con
  * siden Init.
  */
 uint32_t AppIr_GetLastAcceptMs(void);
+
+/*
+ * Power-tilstanden set fra IR, dannet ud fra svc_power (beslutning 2026-12-01 på #7/#8, §9.22).
+ * Den eneste mappefunktion: kalderen sætter AppIrcmd_Context_t.power med den før hver frame.
+ *   STANDBY               → STANDBY
+ *   STARTING ON1–ON3      → STARTING_EARLY
+ *   STARTING ON4–ON6      → STARTING_LATE
+ *   RUNNING ON7           → STARTING_LATE  (RUNNING begynder i ON7, men brugeren må ikke styre)
+ *   IsUserControlAllowed  → ON             (ON8, til OFF starter)
+ *   STOPPING              → STOPPING
+ * GetState() == RUNNING må ikke bruges som adgangskontrol for brugerkommandoer.
+ */
+AppIrcmd_Power_t AppIr_PowerFromSvc(void);

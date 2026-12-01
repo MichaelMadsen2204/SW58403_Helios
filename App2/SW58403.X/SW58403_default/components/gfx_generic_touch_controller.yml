@@ -259,4 +259,15 @@ data:
           type: Dynamic
         type: Values
       type: Integer
+    PostResetDelay:
+      attributes:
+        id: PostResetDelay
+        label: Post Reset Delay(ms)
+      children:
+      - children:
+        - attributes:
+            value: '300'
+          type: User
+        type: Values
+      type: Integer
   userData: {}

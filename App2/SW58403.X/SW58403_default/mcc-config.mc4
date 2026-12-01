@@ -48,7 +48,7 @@ generatedFileHashHistoryMap:
 - file: ..\src\config\default\configuration.h
   hash: 67df7765665254c6a5ec6fa5b8ae64d795ce0d079cf2c314d2b0f7f6705c98df
 - file: ..\src\config\default\definitions.h
-  hash: fa41b2ae51f01ddf002eb046ac22afa87a1087ef36b9962b8baa68f2605e9f52
+  hash: 3287dda29e8c70faa6baedb8a4ffab6313a5ccc071de6d6202a7331acf72e036
 - file: ..\src\config\default\device.h
   hash: 10ec93c43a7b158a129ae05bd8f4a59ff5bcf3d0f3f062fdd64c374bc2d42099
 - file: ..\src\config\default\device_cache.h
@@ -66,7 +66,7 @@ generatedFileHashHistoryMap:
 - file: ..\src\config\default\driver\i2c\src\drv_i2c_local.h
   hash: efe3b598a6fc3492f7f448c0077edcce4378d2029b5a26d304e0293e0d4711f7
 - file: ..\src\config\default\driver\input\drv_touch_controller.c
-  hash: a33887b336b9065f7fd88750641a2d8796ccdbf35a8609905bcedc8aa22f924d
+  hash: 501a909471bd91758df5b903cde4ff9c79870e5aada1e54fc2de91ca471155c7
 - file: ..\src\config\default\driver\input\drv_touch_controller.h
   hash: 4d44b387bb4787a05cb621525dcbcd278f5946785d79d595bc529349389e030b
 - file: ..\src\config\default\driver\usb\drv_usb.h

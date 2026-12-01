@@ -842,8 +842,12 @@
       <itemPath>../src/app.c</itemPath>
       <itemPath>../src/app_usb_cmd.c</itemPath>
       <itemPath>../src/main.c</itemPath>
+      <itemPath>../src/gui/gui_stubs.c</itemPath>
     </logicalFolder>
   </logicalFolder>
+  <sourceRootList>
+    <Elem>../src/gui</Elem>
+  </sourceRootList>
   <projectmakefile>Makefile</projectmakefile>
   <confs>
     <conf name="default" type="2">

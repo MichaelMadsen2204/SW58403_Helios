@@ -7,9 +7,13 @@ komplet ombygning (se `DAYLOG.md`).
 
 - **MCU:** PIC32MZ2064DAR176 (PIC32MZ DA), DFP `PIC32MZ-DA_DFP` 1.5.231.
 - **Toolchain:** XC32 **4.60**, MPLAB X v6.25. Byg ikke med andre versioner. App er genereret
-  med MCC 5.6.4 / core 5.8.4, BTL med MCC 5.6.2 / core 5.8.2 (se
-  `mcc-manifest-generated-success.yml` i hvert `.X`). MCC-versionen står i
-  regenererings-commit'en (MCC-008).
+  med MCC 5.6.4 / core 5.8.4, BTL med MCC 5.6.2 / core 5.8.2, og App2 (2.0) med MCC 5.7.0 /
+  core 5.9.0 (se `mcc-manifest-generated-success.yml` i hvert `.X`). MCC-versionen står i
+  regenererings-commit'en (MCC-008). Åbn ikke `App/` i en nyere MCC, for den stempler 1.0's
+  tilstand med den nye core.
+- **App2:** `App2/SW58403.X`, kilde i `App2/src` (`app/ cfg/ svc/ drv/ gui/`). Legato-callbacks
+  ligger som stubs i `src/gui/gui_stubs.c`, som er genereret af `App2/tools/gen_gui_stubs.py`.
+  Kør scriptet efter hver Legato-ændring, og ret aldrig filen i hånden.
 - **App:** `App/SW58403.X`, kilde i `App/src`. Legato GUI (480×272, PDA TM4301B), USB host
   MSD, I²C ×3, UART1.
 - **BTL:** `BTL/SW58403BL.X`, kilde i `BTL/src`. Filsystem-bootloader over USB MSD.

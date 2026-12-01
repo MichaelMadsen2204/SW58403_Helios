@@ -22,7 +22,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
   | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
   | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
-  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine | 48 |
+  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | 54. Rebaset på main, review-fund rettet, CI grøn på `7f30fab`. Mangler OBS, squash og PR |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce | 88 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break | 58 |
   | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
@@ -36,30 +36,38 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Ret review-fundene** på #7–#11, begyndende med #7 (svc-power): rebase på main.
-   Beslutningerne står som kommentarer på #7–#11. Kan køres AFK.
+1. **Gør #7 færdig** (`feat/app2-svc-power`, `7f30fab`):
+   - Tag stilling til OBS-punkterne: `s_offReason` starter som `BUTTON` (ingen `NONE`), og
+     `GetStep` 1..4 er tvetydig uden tilstand.
+   - Squash de røde commits (`a428820`, `a10cd1b`) ind i deres grønne (CONVENTIONS §11 l.1729:
+     test og implementering i samme commit), force-push med lease, og åbn PR med "Closes #7".
+   - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
+2. **Ret review-fundene** på #8–#11 i flet-rækkefølgen. Beslutningerne står som kommentarer på
+   issues. Kan køres AFK.
+   - **#8 (ir):** Mappefunktionen (tilstand, trin) → `AppIrcmd_Power_t` hører til her og bruger
+     `SvcPower_IsUserControlAllowed()` til ON (ON8 og frem).
+   - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
+     kommer den grønne commit. Begge squashes før merge.
    - **#27 er stadig åben:** Når #8 (ir) og #11 (uart) rebases, skal de bruge `CFG_PRODUCT_*` i
      stedet for `app_ircmd.h:37-41` og `app_uartfmt.c:24, 33`. Når #9 og #10 rebases, skal
      `CFG_VOLUME_FIRST_DIGITAL_INP` og `CFG_SETTINGS_INPUT_COUNT` defineres ud fra
      `cfg_product.h` (én kilde). Luk #27, når #11 er flettet.
-   - **ON7/ON8 (besluttet 2026-12-01, kommentar på #7 og #8):** `svc_power` får et predikat
-     (fx `SvcPower_IsUserControlAllowed()`, sandt fra ON8), og app-laget får én mappefunktion
-     (tilstand, trin) → `AppIrcmd_Power_t`, som tabeltestes. RUNNING starter fortsat ved ON7.
-     `GetState() == RUNNING` er ingen adgangskontrol for brugerkommandoer.
-   - Testfilerne på `svc-power` (`test_svc_power.c`) og `ir` (`test_app_ir.c`, `test_app_ircmd.c`,
-     `test_drv_ir_rc5.c`, `test_svc_debounce.c`) skal inkludere med lagmappe (§7, den smalle
-     include-sti fra #6).
-2. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → power → ir → volume → persist → uart.
+   - **ON7/ON8 (besluttet 2026-12-01, kommentar på #7 og #8):** Predikatet er lavet på #7.
+     App-lagets mappefunktion tabeltestes på #8. `GetState() == RUNNING` er ingen adgangskontrol
+     for brugerkommandoer.
+   - Testfilerne på `ir` (`test_app_ir.c`, `test_app_ircmd.c`, `test_drv_ir_rc5.c`,
+     `test_svc_debounce.c`) skal inkludere med lagmappe (§7, den smalle include-sti fra #6).
+3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → power → ir → volume → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
-3. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
+4. **DAYLOG og CLAUDE.md på main er forældede.** Overdragelsen ligger kun på `wip/*`-branchen.
    Flet den ind på main ved en passende lejlighed.
-4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
+5. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
    UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
    UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
+6. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
    (AI-bitten på DAC-modulets expander).
-6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -70,6 +78,26 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#7 svc-power: rebase og review-fund)
+
+- `feat/app2-svc-power` er rebaset på main (konflikten i `App2/CMakeLists.txt` var triviel) og
+  force-pushet med lease. Den har nu 6 commits oven på `256bcc5`, og HEAD er `7f30fab`.
+  CI er grøn (54 tests i `test_svc_power`).
+- Rettet: include med lagmappe i `test_svc_power.c` (§7) og en række i `App2/tests/README.md`.
+- **Venstre forsyning (FR-106d), besluttet:** Vagten er aktiv i hele STARTING og RUNNING, også
+  ON1–ON3. Legacy poller først fra ON4, fordi `app.c:166-169` springer pollen over, mens
+  `wakeUpFlg` er sat, og den ryddes i `initOnSekvens4()` (`On_Off_Control.c:946`). Det er en
+  bevidst afvigelse, og den står i PRD §9.7. TODO'en i `svc_power.c` er fjernet. PRD-rettelsen
+  ligger på feature-branchen og kommer på main med PR'en for #7.
+- **Uafklaret observation:** `PollPowerInputs_12V_ForOff()` (`app.c:168`) ligger bag samme
+  `wakeUpFlg`-return. Det er ikke undersøgt, om FR-106c ("under opstart") holder i ON1–ON3 i 1.0.
+- `SvcPower_IsUserControlAllowed()` er sand i RUNNING fra ON8 (`SVCPOWER_STEP_USER_CONTROL`), til
+  OFF starter. Den er tabeltestet over ON1–ON7, ON8, OFF1–4 og næste ON-sekvens. Rød i CI på
+  `a10cd1b` (2 forventede fejl), grøn på `7f30fab`.
+- Review-fundet om guarden i `SetPhonoStabilization` var delvist forkert, for den var allerede
+  dækket af `PhonoStabilizationIgnoredBeforeOn5`. Den manglende test af at trække phono tilbage i
+  ON5 er tilføjet.
 
 ### 2026-12-01 (cfg_product, PR #31 flettet)
 

@@ -1,0 +1,45 @@
+name: App2 Unit Tests
+
+# Kører Helios 2.0's testvogn (App2/, Unity + host-gcc + vagter) ved push og pull requests, der
+# rører App2/ eller denne fil (#6). Bygger med gcc — IKKE XC32 (target bygges i MPLAB X).
+# Samme script som lokalt: App2/tests/run_tests.ps1 (pwsh findes på ubuntu-latest).
+on:
+  push:
+    paths:
+      - "App2/**"
+      - "CONVENTIONS.md"
+      - ".github/workflows/app2_unit_tests.yml"
+  pull_request:
+    paths:
+      - "App2/**"
+      - "CONVENTIONS.md"
+      - ".github/workflows/app2_unit_tests.yml"
+
+jobs:
+  app2-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ninja
+        run: ninja --version || (sudo apt-get update && sudo apt-get install -y ninja-build)
+
+      - name: Værktøjsversioner
+        run: |
+          gcc --version
+          cmake --version
+          ninja --version
+          python3 --version
+          pwsh --version
+
+      - name: Host-tests og vagter
+        shell: pwsh
+        run: ./App2/tests/run_tests.ps1
+
+      # Rød-beviset: scriptet dømmer selv, at netop test_Smoke_ForcedRedFails fejler, og at
+      # konfigurér og byg er grønne. Exit 0 = beviset holder. En fejl i konfigurér eller byg
+      # giver exit != 0 og dermed et rødt step (før blev den fejlagtigt talt som bevis).
+      - name: Rød-bevis
+        shell: pwsh
+        run: ./App2/tests/run_tests.ps1 -ProveRed

@@ -1,0 +1,97 @@
+# CMakeLists.txt — host-test-byg (PC) for Helios 2.0 (App2/), #6
+#
+# Bygger og kører Unity-unit-tests på PC med MinGW gcc — IKKE XC32. Produktionskoden bygges til
+# target i MPLAB X; dette er udelukkende testvognen. Skabelon: D333 SW_U3_REBUILD/CMakeLists.txt
+# @ fe1787d. Se CONVENTIONS.md §11 og tests/README.md.
+#
+# Brug (anbefalet):  pwsh App2/tests/run_tests.ps1
+# Manuelt:           cmake -S App2 -B App2/tests/build -G Ninja -DCMAKE_C_COMPILER=gcc
+#                    cmake --build App2/tests/build
+#                    ctest --test-dir App2/tests/build --output-on-failure
+#
+# Host-buildet afhænger ikke af MCC-genereret kode: src/config/ og Harmony er ikke på
+# include-stien, så en #include "definitions.h" i et host-testet modul fejler i compileren.
+# Platform-afhængige includes guardes med #ifndef UNIT_TEST (CONVENTIONS §11).
+
+cmake_minimum_required(VERSION 3.15)
+project(helios_app2_tests LANGUAGES C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+enable_testing()
+
+# UNIT_TEST aktiverer #ifndef UNIT_TEST-guards om Harmony-afhængige includes.
+add_compile_definitions(UNIT_TEST)
+
+# Rød-beviset (#6): ON tilføjer en bevidst fejlende test i test_smoke (run_tests.ps1 -ProveRed).
+option(HELIOS_SMOKE_FORCE_RED "Tilføj en bevidst rød test i test_smoke (rød-beviset)" OFF)
+
+# --- Unity-framework (vendoret i tests/unity/, v2.6.1, MIT — kopieret fra D333) ---
+add_library(unity STATIC tests/unity/unity.c)
+target_include_directories(unity PUBLIC tests/unity)
+
+# --- Produktionskildekode og mocks ---
+set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
+set(MOCK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tests/mocks)
+
+# add_unity_test(<navn> <kildefiler...>)
+#   Én test-executabel pr. testfil (isoleret pr. modul) + ét ctest-mål.
+#   Hver testfil har sin egen main() med UNITY_BEGIN()/RUN_TEST()/UNITY_END().
+#   Kildefiler: testfilen, modulet under test (${SRC_DIR}/...) og de mocks, det skal bruge.
+function(add_unity_test name)
+  add_executable(${name} ${ARGN})
+  target_link_libraries(${name} PRIVATE unity)
+  # Samme include-sti som target (CONVENTIONS §7): kun src-roden, ingen lagmapper. Så afviser
+  # host-compileren en bar kryds-lags-include ("drv_x.h" fra svc/), som target heller ikke finder.
+  # Testfiler inkluderer derfor også med lagmappe: #include "svc/svc_power.h". (Review af #6.)
+  target_include_directories(${name} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${MOCK_DIR}
+    ${SRC_DIR})
+  target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+# =====================================================================
+# --- Aktive testmål ---
+
+# Rygtest af selve testvognen (#6). Må aldrig fjernes.
+add_unity_test(test_smoke tests/test_smoke.c)
+if(HELIOS_SMOKE_FORCE_RED)
+  target_compile_definitions(test_smoke PRIVATE SMOKE_FORCE_RED)
+endif()
+
+# Tids-mocken (NFR-014) og eksemplet på en driver-seam (#6).
+add_unity_test(test_mock_drv_time tests/test_mock_drv_time.c ${MOCK_DIR}/mock_drv_time.c)
+
+# Nye moduler: én linje pr. testfil, fx
+#   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
+#                  ${MOCK_DIR}/mock_drv_time.c)
+
+# =====================================================================
+# --- Vagter (Python) som ctest-mål ---
+# Python er et krav, ikke valgfrit: en vagt, der stille springes over, er ingen vagt.
+find_package(Python3 COMPONENTS Interpreter)
+if(NOT Python3_Interpreter_FOUND)
+  message(FATAL_ERROR "Python 3 ikke fundet — vagterne (check_layering, check_markers, check_utf8) "
+                      "kan ikke køre. Installér Python 3 og konfigurér igen.")
+endif()
+# -X utf8: vagternes udgang er dansk; låser tegnsættet uanset konsollens kodeside.
+set(PY ${Python3_EXECUTABLE} -X utf8)
+set(TOOLS ${CMAKE_CURRENT_SOURCE_DIR}/tools)
+
+# CONVENTIONS §1 / NFR-001, NFR-002: lagdeling (opadgående kald, lag-spring, undtagelsesmarkører).
+add_test(NAME check_layering          COMMAND ${PY} ${TOOLS}/check_layering.py ${SRC_DIR})
+add_test(NAME check_layering_selftest COMMAND ${PY} ${TOOLS}/test_check_layering.py)
+
+# CONVENTIONS §6 / NFR-011: markør-vokabularet.
+add_test(NAME check_markers           COMMAND ${PY} ${TOOLS}/check_markers.py ${SRC_DIR})
+add_test(NAME check_markers_selftest  COMMAND ${PY} ${TOOLS}/test_check_markers.py)
+
+# NFR-017: kildefiler er UTF-8 — kode, scripts og docs (review af #6).
+add_test(NAME check_utf8              COMMAND ${PY} ${TOOLS}/check_utf8.py
+                                              ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/tests ${TOOLS}
+                                              ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
+add_test(NAME check_utf8_selftest     COMMAND ${PY} ${TOOLS}/test_check_utf8.py)

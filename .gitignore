@@ -26,3 +26,6 @@ Desktop.ini
 
 # Frigivne 1.0-filer (lokal reference, PRD §11.2)
 /FW58403_Ver_1.0_Release 25032026/
+
+# Host-test-byggeoutput for App2 (#6)
+/App2/tests/build/

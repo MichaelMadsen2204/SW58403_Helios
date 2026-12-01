@@ -595,6 +595,25 @@ void test_SvcVolume_FailsafeIsTriedOnlyOnce(void)
     TEST_ASSERT_EQUAL_UINT8(30u, SvcVolume_GetLevel());
 }
 
+/* SETTLE: failsafe-skrivningen venter TIM-09 efter den fejlede skrivning, hverken kortere
+   eller længere (review af #9: −1/præcis). */
+void test_SvcVolume_FailsafeWaitsExactlyTim09AfterFault(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_FailOnNthWrite(1u, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* fejler */
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvVolctl_GetWriteCount());
+
+    MockDrvTime_AdvanceMs(SVCVOLUME_T_MBB_WRITE_MS - 1u);
+    SvcVolume_Tick();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvVolctl_GetWriteCount());   /* −1: venter stadig */
+
+    MockDrvTime_AdvanceMs(1u);
+    SvcVolume_Tick();
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetWriteCount());   /* præcis: failsafe skriver */
+}
+
 void test_SvcVolume_FaultDropsPendingRequest(void)
 {
     SettleAtLevel(30u);
@@ -743,6 +762,7 @@ int main(void)
     /* fejlvej */
     RUN_TEST(test_SvcVolume_I2cErrorSetsStatusAndRunsFailsafeToIndex0);
     RUN_TEST(test_SvcVolume_FailsafeIsTriedOnlyOnce);
+    RUN_TEST(test_SvcVolume_FailsafeWaitsExactlyTim09AfterFault);
     RUN_TEST(test_SvcVolume_FaultDropsPendingRequest);
     RUN_TEST(test_SvcVolume_RequestAfterFaultRunsAfterFailsafe);
     RUN_TEST(test_SvcVolume_SuccessfulSequenceClearsFault);

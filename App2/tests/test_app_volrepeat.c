@@ -104,6 +104,26 @@ void test_AppVolrepeat_NewPressRestartsTiming(void)
     TEST_ASSERT_EQUAL_UINT32(1u, HoldFor(1u));
 }
 
+/* Tidsstemplerne er uint32 ms og wrapper efter ca. 49 dage. Trykket ligger lige før wrap, så
+   første gentagelse og no-touch-grænsen falder hen over det (review af #9). */
+void test_AppVolrepeat_TimingSurvivesTimeWrap(void)
+{
+    MockDrvTime_SetMs(UINT32_MAX - 100u);
+    AppVolrepeat_Press();
+    TEST_ASSERT_EQUAL_UINT32(0u, HoldFor(APPVOLREPEAT_T_FIRST_MS - 1u));
+    TEST_ASSERT_EQUAL_UINT32(1u, HoldFor(1u));
+    TEST_ASSERT_EQUAL_UINT32(1u, HoldFor(APPVOLREPEAT_T_REPEAT_MS));
+
+    MockDrvTime_SetMs(UINT32_MAX - 10u);                   /* ny start lige før wrap */
+    AppVolrepeat_Press();
+    MockDrvTime_AdvanceMs(APPVOLREPEAT_T_NO_TOUCH_MS - 1u);
+    TEST_ASSERT_FALSE(AppVolrepeat_Tick());
+    TEST_ASSERT_TRUE(AppVolrepeat_IsActive());
+    MockDrvTime_AdvanceMs(1u);
+    TEST_ASSERT_FALSE(AppVolrepeat_Tick());
+    TEST_ASSERT_FALSE(AppVolrepeat_IsActive());            /* no-touch virker hen over wrap */
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -115,5 +135,6 @@ int main(void)
     RUN_TEST(test_AppVolrepeat_StopEndsRepeat);
     RUN_TEST(test_AppVolrepeat_TickWithoutPressDoesNothing);
     RUN_TEST(test_AppVolrepeat_NewPressRestartsTiming);
+    RUN_TEST(test_AppVolrepeat_TimingSurvivesTimeWrap);
     return UNITY_END();
 }

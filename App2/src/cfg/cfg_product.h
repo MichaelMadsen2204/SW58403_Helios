@@ -26,6 +26,29 @@ _Static_assert(CFG_PRODUCT_FIRST_DIGITAL_INP <= CFG_PRODUCT_INPUT_COUNT,
 _Static_assert(CFG_PRODUCT_INPUT_DSD == CFG_PRODUCT_FIRST_DIGITAL_INP,
                "DSD-inputtet er USB, som er første digitale input");
 
+/* --- −6 dB og AV (FR-204, FR-355) ---
+ * −6 dB-relæet er til på input 4 og 5 (1.0 MB_IOexp_U26_Control.c:477). Input 3 og/eller 4 kan
+ * udpeges som AV (1.0 ScreenAV_Setup.h:7-16). [D333: −6 dB på 3/4 og AV på 2/3.] Begge par er
+ * analoge input; AV-bitmasken i cfg_settings har bit 0 = første AV-input. */
+#define CFG_PRODUCT_MINUS6DB_INP_A     4u
+#define CFG_PRODUCT_MINUS6DB_INP_B     5u
+#define CFG_PRODUCT_AV_INP_FIRST       3u
+#define CFG_PRODUCT_AV_INP_LAST        4u
+
+_Static_assert((CFG_PRODUCT_MINUS6DB_INP_A >= 1u) &&
+               (CFG_PRODUCT_MINUS6DB_INP_A < CFG_PRODUCT_INPUT_PHONO) &&
+               (CFG_PRODUCT_MINUS6DB_INP_B >= 1u) &&
+               (CFG_PRODUCT_MINUS6DB_INP_B < CFG_PRODUCT_INPUT_PHONO),
+               "-6 dB-inputtene skal være analoge line-input");
+_Static_assert(CFG_PRODUCT_MINUS6DB_INP_A != CFG_PRODUCT_MINUS6DB_INP_B,
+               "de to -6 dB-input skal være forskellige");
+_Static_assert((CFG_PRODUCT_AV_INP_FIRST >= 1u) &&
+               (CFG_PRODUCT_AV_INP_LAST < CFG_PRODUCT_INPUT_PHONO) &&
+               (CFG_PRODUCT_AV_INP_FIRST <= CFG_PRODUCT_AV_INP_LAST),
+               "AV-inputtene skal være analoge line-input");
+_Static_assert(CFG_PRODUCT_INPUT_PHONO < CFG_PRODUCT_INPUT_COUNT,
+               "phono-inputtet skal ligge inden for inputantallet");
+
 /* --- Identitet ---
  * Produktnavnet står i FR-1202's boot-linje. SN-præfikset er Helios' produktnummer i
  * serienummeret ("SN: 584" + fire cifre, 1.0 createSN). Strengliteraler, så forbrugere kan sætte

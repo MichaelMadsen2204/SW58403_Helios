@@ -108,7 +108,7 @@ void test_DrvEs9039_InitSequenceIsD333sWithVolRateSettles(void)
         TEST_ASSERT_EQUAL_HEX8_ARRAY(k_tdm, t.data, 9u);
     }
     AssertWrite(4u, 82u, 0x01u);
-    AssertWrite(5u, 83u, 0xFFu);
+    AssertWrite(5u, 83u, 0x01u);   /* 1.0 `Dac_Control.c:212` (svar 2026-12-02 på #15) */
     AssertWrite(6u, 88u, 0xBCu);
     AssertWrite(7u, 59u, 0x01u);
     AssertWrite(8u, 89u, 0x04u);

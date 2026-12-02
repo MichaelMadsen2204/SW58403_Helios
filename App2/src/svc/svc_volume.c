@@ -9,10 +9,20 @@
  *            skrivning ventes TIM-09 (legacy `Level_Control.c:125-165`).
  *   SETTLE — efter en fejlet skrivning ventes TIM-09, før failsafe-sekvensen starter.
  *
+ * Genforsøg af failsafe (s_retryArmed, budgettet pr. expander, #14) er en udskudt anmodning med
+ * timer, ikke en egen tilstand (CONVENTIONS §3 form 3a):
+ *   sættes  — i EnterFault, når den fejlede sekvens selv var failsafe, og ingen kanal er død,
+ *   ryddes  — af Init, af FinishSequence (en sekvens lykkedes) og af EnterFault ved en fejl i en
+ *             anden sekvens (så er failsafe allerede ventende),
+ *   forbruges — i Tick, når maskinen er i IDLE, og CFG_HEALTH_EXPANDER_RETRY_MS er gået siden
+ *             den seneste talte fejl. Det bliver til s_failsafePending.
+ *   Den tæller ikke i IsBusy, så svc_mute ikke venter på kadencen.
+ *
  * IR slås ikke fra under sekvensen (FR-301, §9.12): bus-guarden ligger i IR-driveren.
  */
 #include "svc_volume.h"
 #include "cfg/cfg_volume.h"
+#include "cfg/cfg_health.h"
 #include "drv/drv_volctl.h"
 #include "drv/drv_time.h"
 
@@ -44,8 +54,9 @@ static uint32_t          s_lastWriteMs;
 /* Ventende anmodning fra Request*(); seneste vinder (NFR-004). Ryddes af Init, af en fejl
    (forældet anmodning droppes) og når den startes i Tick. */
 static SvcVolume_Req_t   s_pending;
-/* Failsafe har forrang for s_pending. Sættes kun ved en fejl i en sekvens, der ikke selv er
-   failsafe (så forsøges den højst én gang pr. fejl); ryddes af Init og når den startes. */
+/* Failsafe har forrang for s_pending. Sættes ved en fejl i en sekvens, der ikke selv er
+   failsafe, og af et genforsøg, når kadencen er gået (s_retryArmed); ryddes af Init og når den
+   startes. */
 static bool              s_failsafePending;
 static SvcVolume_Req_t   s_running;
 
@@ -64,6 +75,21 @@ static uint8_t             s_startLevel;
 static uint8_t             s_maxLevel;
 static SvcVolume_Status_t  s_status;
 static bool                s_faultEvent;   /* læs og ryd, se SvcVolume_TakeFault */
+
+/* Budgettet pr. expander (FR-830, #14, D333 #235). En fejlet skrivning tæller for den kanal,
+   der fejlede, men højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS, så hurtige brugertrin ikke
+   bruger budgettet før tid (T_bus < budgettet, app_health). Tællingen nulstilles først, når
+   kanalens sidste skrivning i en sekvens (fase 3) lykkes, så en expander, der ACK'er fase 1 og
+   NAK'er fase 2, stadig dør (review A1 på PR #46). Ved CFG_HEALTH_EXPANDER_ATTEMPTS er kanalen død til Init. */
+_Static_assert((CFG_HEALTH_EXPANDER_ATTEMPTS >= 2u) && (CFG_HEALTH_EXPANDER_ATTEMPTS <= UINT8_MAX),
+               "svc_volume: expander-budgettet skal passe i uint8_t og give mindst ét genforsøg");
+static uint8_t  s_failCount[SVCVOLUME_CH_COUNT];
+static uint32_t s_failCountedMs[SVCVOLUME_CH_COUNT];   /* seneste talte fejl */
+static bool     s_dead[SVCVOLUME_CH_COUNT];
+/* Genforsøg af en fejlet failsafe: næste forsøg ved s_retryBaseMs + CFG_HEALTH_EXPANDER_RETRY_MS,
+   hvor basen er den seneste talte fejl. Tæller ikke i IsBusy (svc_mute venter på IsBusy). */
+static bool     s_retryArmed;
+static uint32_t s_retryBaseMs;
 
 static uint8_t ClampU8(uint8_t v, uint8_t lo, uint8_t hi)
 {
@@ -114,6 +140,15 @@ void SvcVolume_Init(void)
     s_maxLevel = CFG_VOLUME_MAX_LEVEL_DEF;
     s_status = SVCVOLUME_OK;
     s_faultEvent = false;
+
+    for (uint8_t ch = 0u; ch < (uint8_t)SVCVOLUME_CH_COUNT; ch++)
+    {
+        s_failCount[ch] = 0u;
+        s_failCountedMs[ch] = 0u;
+        s_dead[ch] = false;
+    }
+    s_retryArmed = false;
+    s_retryBaseMs = 0u;
 }
 
 uint8_t SvcVolume_CalcIndex(uint8_t level, uint8_t balance, const SvcVolume_Context_t *ctx,
@@ -184,7 +219,28 @@ static void EnterFault(void)
     s_targetLevel = s_level;           /* niveauet klatrer ikke under en fejl (D333 #182) */
     s_pending = SVCVOLUME_REQ_NONE;    /* forældet anmodning droppes */
     s_failsafePending = (s_running != SVCVOLUME_REQ_FAILSAFE);
+    /* En fejlet failsafe prøves igen med budgettets kadence, så længe ingen kanal er død. */
+    s_retryArmed = (s_running == SVCVOLUME_REQ_FAILSAFE)
+                   && !s_dead[SVCVOLUME_CH_LEFT] && !s_dead[SVCVOLUME_CH_RIGHT];
     s_state = SVCVOLUME_STATE_SETTLE;
+}
+
+/* Tæl en fejlet skrivning i kanalens budget (se s_failCount). */
+static void CountFailure(SvcVolume_Channel_t ch)
+{
+    const uint32_t now = DrvTime_NowMs();
+    if ((s_failCount[ch] < CFG_HEALTH_EXPANDER_ATTEMPTS)
+        && ((s_failCount[ch] == 0u)
+            || ((uint32_t)(now - s_failCountedMs[ch]) >= CFG_HEALTH_EXPANDER_RETRY_MS)))
+    {
+        s_failCount[ch]++;
+        s_failCountedMs[ch] = now;
+        if (s_failCount[ch] >= CFG_HEALTH_EXPANDER_ATTEMPTS)
+        {
+            s_dead[ch] = true;
+        }
+    }
+    s_retryBaseMs = s_failCountedMs[ch];
 }
 
 static void WriteStep(void)
@@ -219,8 +275,13 @@ static void WriteStep(void)
 
     if (st != DRVVOLCTL_OK)
     {
+        CountFailure(ch);
         EnterFault();
         return;
+    }
+    if (phase == 2u)
+    {
+        s_failCount[ch] = 0u;   /* kanalens sidste skrivning i sekvensen: hele forsøget lykkedes */
     }
     s_mbbStep++;
 }
@@ -245,6 +306,7 @@ static void FinishSequence(void)
         s_status = SVCVOLUME_OK;       /* rydder tilstanden, ikke hændelsen (s_faultEvent) */
     }
     s_running = SVCVOLUME_REQ_NONE;
+    s_retryArmed = false;              /* begge kanaler er skrevet */
     s_state = SVCVOLUME_STATE_IDLE;
 }
 
@@ -283,7 +345,15 @@ void SvcVolume_Tick(void)
             break;
     }
 
-    /* IDLE: start den næste sekvens. Den første skrivning sker i samme Tick. */
+    /* IDLE: et ventende genforsøg af failsafe, når kadencen er gået. */
+    if (s_retryArmed
+        && ((uint32_t)(DrvTime_NowMs() - s_retryBaseMs) >= CFG_HEALTH_EXPANDER_RETRY_MS))
+    {
+        s_retryArmed = false;
+        s_failsafePending = true;
+    }
+
+    /* Start den næste sekvens. Den første skrivning sker i samme Tick. */
     if (s_failsafePending)
     {
         s_failsafePending = false;
@@ -426,4 +496,9 @@ bool SvcVolume_TakeFault(void)
     const bool ev = s_faultEvent;
     s_faultEvent = false;
     return ev;
+}
+
+bool SvcVolume_IsExpanderDead(SvcVolume_Channel_t ch)
+{
+    return (ch < SVCVOLUME_CH_COUNT) && s_dead[ch];
 }

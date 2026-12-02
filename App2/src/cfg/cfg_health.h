@@ -19,7 +19,8 @@
 /* Budgettet pr. volumen-expander (U16, U20) før E21/E22 (FR-830, [D333] #235:
    SVCVOLUME_EXPANDER_INIT_ATTEMPTS og SVCVOLUME_EXPANDER_INIT_RETRY_MS). Første forsøg sker ved
    t = 0, og expanderen er død ved forsøg nr. ATTEMPTS ([D333] svc_volume.c:99-105), dvs. efter
-   (ATTEMPTS − 1) × RETRY_MS. */
+   (ATTEMPTS − 1) × RETRY_MS. I Helios er forsøgene svc_volume's genforsøg af failsafe, og en
+   fejl tæller højst én gang pr. RETRY_MS, så BUDGET_MS er den korteste tid til E21/E22 (#14). */
 #define CFG_HEALTH_EXPANDER_ATTEMPTS        10u
 #define CFG_HEALTH_EXPANDER_RETRY_MS        500u
 #define CFG_HEALTH_EXPANDER_BUDGET_MS       ((CFG_HEALTH_EXPANDER_ATTEMPTS - 1u) * CFG_HEALTH_EXPANDER_RETRY_MS)

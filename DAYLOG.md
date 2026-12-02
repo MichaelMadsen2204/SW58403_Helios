@@ -26,7 +26,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
   Alt er kun bevist på host (CI på ubuntu). App2 er ikke target-bygget siden skelettet. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
-- Åbne issues: #14 (budget pr. expander mangler, `app_error` udgår), HITL #18–#26, samt #1–#3.
+- Åbne issues: #14 (budget pr. expander er lavet på `feat/app2-expander-budget` og afventer PR og
+  merge, `app_error` udgår), HITL #18–#26, samt #1–#3.
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
@@ -37,8 +38,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
      fyldbyten efter korte navne skal stadig accepteres
-   - #12.1 + #14.2: `AppAudioCtrl_TakeFault`/`SvcVolume_TakeFault` skal bære, hvilken expander (U16/U20)
-     der fejlede, og tælle i et budget pr. expander → E21/E22 (D333 #235). #14 lukkes bagefter
+   - ~~#14.2: budget pr. expander → E21/E22~~ Lavet på `feat/app2-expander-budget` (CI grøn). #14
+     lukkes, når PR'en er flettet
    - #13.2: `CONVENTION-EXCEPTION` på AC-målingen
    - #13.3: trin 2 i `app_boot` (sleep uden DSINT0) fjernes; der søges i 500 ms som 1.0
    - #13.4: ulæselig AC-setting → `wrongAcVoltageScreen`, intet relæ, ingen tænding; gentjekket hvert
@@ -54,6 +55,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - FR-120: søgning i 500 ms også uden DSINT0 (1.0)
    - FR-108: ulæselig spændingssetting giver fejlskærm
    - `app_error` ud af lagtabellen (§3) og #14
+   - FR-830: budgettet bag E21/E22 = `svc_volume`'s genforsøg af failsafe hvert 500 ms, 10 forsøg
+     (≥ 4,5 s), en fejl tæller højst én gang pr. 500 ms, og kun volumenskrivninger til U16/U20 tæller.
+     Afvigelser fra D333 #235:
+     - forsøgene er genforsøg af failsafe under drift, ikke init-forsøg
+     - en død kanal er låst til Init
+     - kendt begrænsning: er begge døde, vises kun E21
    - FR-881: fade ind i ON3 og ud i ON6 (1.0)
    - §4.6: reg 83 = 0x01, edge-reg 0x60 skrives ikke, reg 89 én gang, init kun I2S, reg 58 = 0x01
    - GUI-002: navnevalidering = tastaturets tegnsæt, og navnefonten skal have dem alle
@@ -94,6 +101,33 @@ Noter:
 
 ## Log
 
+### 2026-12-02 (Budget pr. expander, #14)
+
+Branch `feat/app2-expander-budget`. TDD: rød i CI (`e75190f`, 7 nye fejl af den rigtige grund),
+grøn i CI (`98753c1`). Kun host. Lokalt er der kompileret, og vagterne er kørt (HOST-001).
+
+- **Rettelse af #12.1/#14.2:** Audio-sekvensernes fejl rammer ikke U16/U20. Input-relæer, −6 dB og
+  output-mute går gennem `svc_input` til `drv_mbexp`, som er U26 på I2C2. Michael valgte, at kun
+  volumenskrivningerne tæller mod E21/E22. U26 dækkes af E11–E13.
+- **Budgettet:** `svc_volume` prøver nu en fejlet failsafe igen hvert `CFG_HEALTH_EXPANDER_RETRY_MS`
+  (500 ms) i stedet for kun én gang. Hver fejlet skrivning tæller for U16 eller U20, højst én gang
+  pr. 500 ms. Tællingen nulstilles, når kanalens sidste skrivning i en sekvens (fase 3) lykkes.
+  Ved forsøg nr. 10 er kanalen død (`SvcVolume_IsExpanderDead`), tidligst 4,5 s efter første fejl.
+  Præcis 4,5 s gælder for U16, når første skrivning fejler. For U20 er det ca. 9 × 502 ms, fordi
+  L skrives først. Herefter stopper
+  genforsøgene, og kun `Init` rydder. Loftet på én tælling pr. 500 ms holder `T_bus < budget`
+  (`_Static_assert` i `app_health.c`), selvom brugeren drejer hurtigt.
+- Et ventende genforsøg tæller ikke i `SvcVolume_IsBusy`, fordi `svc_mute` venter på den.
+- Koblingen `SvcVolume_IsExpanderDead` → `expanderDeadL/R` sker i kompositionsroden (gæld: #19).
+- **Uafhængigt review af PR #46:** Der var ingen kritiske fund. Disse er rettet:
+  - A1: tællingen blev nulstillet ved hver OK-skrivning. En expander, der ACK'er fase 1 og NAK'er
+    fase 2, ville så aldrig dø, og resultatet var permanent mute uden fejlkode.
+  - A3–A5 og O3: testhuller lukket.
+  - O1: kommentarer rettet.
+
+  **Beslutning (A2):** Er både U16 og U20 døde, vises kun E21, fordi sekvensen skriver U16 først
+  og afbrydes. Det accepteres som kendt begrænsning i FR-830.
+
 ### 2026-12-02 (Svar på de åbne spørgsmål)
 
 Michael har besvaret alle 17 spørgsmål fra AFK-dagen. Svarene står også som kommentar på hvert issue.
@@ -103,14 +137,14 @@ Michael har besvaret alle 17 spørgsmål fra AFK-dagen. Svarene står også som 
 | #10 | Navnevalidering ved load | Tastaturets tegnsæt er sandheden: valideringen bruger præcis de tegn, tastaturet kan lave (A–Z, 0–9, mellemrum, `. + ! ' # % & / ( ) = ? ~ < > $ ; : , - _ ^`, Å Æ Ø). Valideringen bliver, fordi den fanger korrupt EEPROM (0xFF, afbrudt skrivning), ikke tastaturet. #21 skal sikre, at navnefonten har alle tastaturtegn |
 | #11.1 | UART-kommando til Auto Standby | Nej, kun GUI |
 | #11.2 | `uart health error` i PRD | Ja |
-| #12.1 | Fejlkode for fejlet audio-sekvens | Ingen egen kode. Hændelsen tæller i budgettet for den berørte expander → E21/E22. Årsagen vises, ikke følgen |
+| #12.1 | Fejlkode for fejlet audio-sekvens | Ingen egen kode. Årsagen vises, ikke følgen. Audio-sekvensernes skrivninger (input-relæer, −6 dB, output-mute) går til U26 på I2C2 og dækkes af E11–E13. De tæller ikke mod E21/E22 (rettet 2026-12-02, se loggen "Budget pr. expander") |
 | #12.2 | Failsafe-mute | Slippes automatisk efter næste vellykkede volumentrin (uændret) |
 | #13.1 | 12V-debounce | 30 ms (uændret) |
 | #13.2 | AC-målingens 800 µs | Navngiven undtagelse fra NFR-011 |
 | #13.3 | Opvågning uden DSINT0 | Følg 1.0: søg efter knap, IR og 12V i 500 ms. FR-120 rettes |
 | #13.4 | Ulæselig AC-setting | Hverken D333's DEGRADED eller 1.0's HIGH: fejlskærm altid, intet relæ, gentjek med ny EEPROM-læsning |
 | #14.1 | `app_error` | Udgår. Ingen temperatur- eller DC/HF-skærm. I²C-fejl vises på SYSTEM ERROR-skærmen som koder, som D333 (#21) |
-| #14.2 | Hvad udløser E21/E22 | Budget pr. expander, som både `SvcVolume_TakeFault` og audio-sekvensfejl tæller i |
+| #14.2 | Hvad udløser E21/E22 | Budget pr. expander i `svc_volume`, som kun volumenskrivningerne til U16/U20 tæller i (rettet 2026-12-02) |
 | #14.3 | `$C:01;` med E41 og E42 | Ja, rå kildeflag som side 0 |
 | #15 | reg 83 | 1.0's 0x01, fordi rampen kan høres |
 | #15 | edge-reg 0x60, reg 89, kun I2S, reg 58 = 0x01 | Som koden (D333 + reg 58) |

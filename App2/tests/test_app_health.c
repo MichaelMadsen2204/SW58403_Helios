@@ -30,7 +30,7 @@ void tearDown(void) {}
 /* Send kildernes tilstand ind, som kompositionsroden gør hvert tick. */
 static void Tick(void)
 {
-    AppHealth_Update(&s_src);
+    TEST_ASSERT_EQUAL(APPHEALTH_OK, AppHealth_Update(&s_src));
 }
 
 static AppHealth_Status_t Format(void)
@@ -57,11 +57,17 @@ void test_AppHealth_NoFault_NotShownAndEmptyText(void)
     TEST_ASSERT_EQUAL_STRING("", s_text);
 }
 
-void test_AppHealth_NullSources_Ignored(void)
+/* CONVENTIONS §6: et ugyldigt kald meldes, og tilstanden røres ikke. */
+void test_AppHealth_NullSources_ErrParamAndStateUntouched(void)
 {
-    AppHealth_Update(NULL);
+    s_src.expanderDeadL = true;
+    Tick();
+    AppHealth_ClearDirtyFlag();
 
-    TEST_ASSERT_FALSE(AppHealth_ShouldShow());
+    TEST_ASSERT_EQUAL(APPHEALTH_ERR_PARAM, AppHealth_Update(NULL));
+    TEST_ASSERT_FALSE(AppHealth_GetDirtyFlag());
+    TEST_ASSERT_EQUAL(APPHEALTH_OK, Format());
+    TEST_ASSERT_EQUAL_STRING("E21", s_text);
 }
 
 /* ---------------------------------------------------------------- E1x: I2C2 og U26 */
@@ -695,7 +701,7 @@ void test_AppHealth_Criteria_AreFr830Values(void)
 {
     TEST_ASSERT_EQUAL_UINT32(2000u, CFG_HEALTH_T_BUS_MS);
     TEST_ASSERT_EQUAL_UINT32(5000u, CFG_HEALTH_T_E13_MS);
-    TEST_ASSERT_EQUAL_UINT32(5000u, CFG_HEALTH_EXPANDER_BUDGET_MS);
+    TEST_ASSERT_EQUAL_UINT32(4500u, CFG_HEALTH_EXPANDER_BUDGET_MS);   /* (10 − 1) × 500 ms */
 }
 
 /* Undertrykkelsen kræver, at en låst bus latcher før følgefejlen (FR-830). Samme ulighed som
@@ -710,7 +716,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_AppHealth_NoFault_NotShownAndEmptyText);
-    RUN_TEST(test_AppHealth_NullSources_Ignored);
+    RUN_TEST(test_AppHealth_NullSources_ErrParamAndStateUntouched);
     RUN_TEST(test_AppHealth_I2c2SdaStuck_ShowsE11Blocking);
     RUN_TEST(test_AppHealth_I2c2SclStuck_ShowsE12Blocking);
     RUN_TEST(test_AppHealth_U26Unresponsive_ShowsE13Blocking);

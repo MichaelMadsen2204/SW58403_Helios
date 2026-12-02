@@ -149,11 +149,11 @@ void AppHealth_Init(void)
     s_dirty         = false;
 }
 
-void AppHealth_Update(const AppHealth_Sources_t *src)
+AppHealth_Status_t AppHealth_Update(const AppHealth_Sources_t *src)
 {
     if (src == NULL)
     {
-        return;
+        return APPHEALTH_ERR_PARAM;
     }
 
     uint16_t latch = 0u;
@@ -201,6 +201,7 @@ void AppHealth_Update(const AppHealth_Sources_t *src)
         s_dacAcked = false;   /* ny eskalering: brugeren har ikke kvitteret for den */
     }
     RefreshDirty();
+    return APPHEALTH_OK;
 }
 
 bool AppHealth_ShouldShow(void)

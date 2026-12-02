@@ -27,7 +27,8 @@
 typedef enum
 {
     APPHEALTH_OK = 0,
-    APPHEALTH_ERR_PARAM,    /* buf == NULL eller len == 0 */
+    APPHEALTH_ERR_PARAM,    /* FormatCodes: buf == NULL eller len == 0. Update: src == NULL.
+                               GetFaultByte: page > 1 eller out == NULL */
     APPHEALTH_ERR_BUFFER,   /* bufferen kan ikke rumme alle viste koder (afkortet ved en kodegrænse) */
 } AppHealth_Status_t;
 
@@ -79,12 +80,12 @@ typedef struct
 void AppHealth_Init(void);
 
 /*
- * Kildernes tilstand for dette tick (src == NULL ignoreres). De blokerende koder latcher: en
- * bus' slags fastfryses ved første latch, og intet ryddes før Init. E31, E41 og E42 følger
- * kilden.
- * Kalder: kompositionsroden (app.c, target-wiring i et HITL-issue).
+ * Kildernes tilstand for dette tick. De blokerende koder latcher: en bus' slags fastfryses ved
+ * første latch, og intet ryddes før Init. E31, E41 og E42 følger kilden.
+ * src == NULL → ERR_PARAM, og tilstanden røres ikke (CONVENTIONS §6).
+ * Kalder: kompositionsroden (app.c). Target-koblingen hører til #18 og #19.
  */
-void AppHealth_Update(const AppHealth_Sources_t *src);
+AppHealth_Status_t AppHealth_Update(const AppHealth_Sources_t *src);
 
 /* True når skærmen skal vises: en blokerende kode er aktiv, eller en ikke-blokerende er aktiv og
    ukvitteret. Kalder: gui_system_error (OK-knappen forlader kun, når intet er tilbage). */

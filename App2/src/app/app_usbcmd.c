@@ -393,7 +393,11 @@ void AppUsbcmd_HandleCmdFile(const char* cmdText, size_t cmdLen, char* ack, size
     }
     if (voltageChanged)
     {
-        /* Værdien slår først igennem ved næste tænding (FR-108, FR-111). Intet reset herfra (§9.53). */
+        /* Værdien slår først igennem ved næste tænding (FR-108, FR-111). Intet reset herfra (§9.53).
+           Accepteret undtagelse (review af PR #47, punkt 3): står app_core på fejlskærmen for ulæselig
+           setting og har gentjekket endnu ikke læst EEPROM igen, læser det den nye værdi og laver
+           reset, når den matcher nettet (test_AcFaultUnreadable_StickVoltageFoerGentjek_GiverSelvReset).
+           Er EEPROM først læst igen, bruges den læste værdi, og der kommer intet selv-reset. */
         Appendf(&a, "ACTION: Power-cycle required\r\n");
     }
 }

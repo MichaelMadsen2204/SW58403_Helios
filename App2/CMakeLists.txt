@@ -143,6 +143,12 @@ add_unity_test(test_svc_input tests/test_svc_input.c ${SRC_DIR}/svc/svc_input.c
 add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
                ${MOCK_DIR}/mock_drv_time.c)
 
+# Audio-politikken mod de rigtige services; svc_dac er en seam til #15 (#12, TST-01/03/04).
+add_unity_test(test_app_audio_ctrl tests/test_app_audio_ctrl.c ${SRC_DIR}/app/app_audio_ctrl.c
+               ${SRC_DIR}/svc/svc_mute.c ${SRC_DIR}/svc/svc_volume.c ${SRC_DIR}/svc/svc_input.c
+               ${SRC_DIR}/cfg/cfg_volume.c ${MOCK_DIR}/mock_drv_volctl.c ${MOCK_DIR}/mock_drv_mbexp.c
+               ${MOCK_DIR}/mock_svc_dac.c ${MOCK_DIR}/mock_drv_time.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

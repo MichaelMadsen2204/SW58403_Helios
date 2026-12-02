@@ -1,0 +1,80 @@
+/*
+ * mock_svc_dac.c — host-implementation af svc/svc_dac.h (se mock_svc_dac.h).
+ */
+#include "mock_svc_dac.h"
+
+static SvcDac_Status_t s_status;
+static bool            s_pending;
+static bool            s_escalated;
+static SvcDac_Result_t s_selectReturn;
+static bool            s_channelMuted;
+static uint32_t        s_selectCount;
+static uint8_t         s_lastSelected;
+static uint32_t        s_cancelCount;
+static uint32_t        s_setMuteCount;
+static uint32_t        s_tickCount;
+
+void MockSvcDac_Reset(void)
+{
+    s_status.signalLock = false;
+    s_status.usbPlugged = false;
+    s_pending      = false;
+    s_escalated    = false;
+    s_selectReturn = SVCDAC_OK;
+    s_channelMuted = true;
+    s_selectCount  = 0u;
+    s_lastSelected = 0u;
+    s_cancelCount  = 0u;
+    s_setMuteCount = 0u;
+    s_tickCount    = 0u;
+}
+
+void MockSvcDac_SetStatus(bool usbPlugged, bool signalLock)
+{
+    s_status.usbPlugged = usbPlugged;
+    s_status.signalLock = signalLock;
+}
+
+void MockSvcDac_SetSelectPending(bool pending)     { s_pending = pending; }
+void MockSvcDac_SetSelectEscalated(bool escalated) { s_escalated = escalated; }
+void MockSvcDac_SetSelectReturn(SvcDac_Result_t rc) { s_selectReturn = rc; }
+
+bool     MockSvcDac_IsChannelMuted(void)   { return s_channelMuted; }
+uint32_t MockSvcDac_GetSelectCount(void)   { return s_selectCount; }
+uint8_t  MockSvcDac_GetLastSelected(void)  { return s_lastSelected; }
+uint32_t MockSvcDac_GetCancelCount(void)   { return s_cancelCount; }
+uint32_t MockSvcDac_GetSetMuteCount(void)  { return s_setMuteCount; }
+uint32_t MockSvcDac_GetTickCount(void)     { return s_tickCount; }
+
+SvcDac_Result_t SvcDac_SelectInput(uint8_t inp)
+{
+    s_selectCount++;
+    s_lastSelected = inp;
+    s_channelMuted = true;           /* §9.13: valget efterlader kanalen mutet */
+    if (s_selectReturn != SVCDAC_OK)
+    {
+        s_pending = true;            /* §9.19: ønsket huskes til gen-forsøg */
+    }
+    return s_selectReturn;
+}
+
+SvcDac_Result_t SvcDac_SetChannelMute(bool mute)
+{
+    s_setMuteCount++;
+    s_channelMuted = mute;
+    return SVCDAC_OK;
+}
+
+void SvcDac_CancelSelect(void)
+{
+    s_cancelCount++;
+    s_pending   = false;
+    s_escalated = false;
+}
+
+void SvcDac_Tick(void) { s_tickCount++; }
+
+bool SvcDac_IsSelectPending(void)   { return s_pending; }
+bool SvcDac_IsSelectEscalated(void) { return s_escalated; }
+
+const SvcDac_Status_t *SvcDac_GetStatus(void) { return &s_status; }

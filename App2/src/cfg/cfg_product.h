@@ -49,6 +49,14 @@ _Static_assert((CFG_PRODUCT_AV_INP_FIRST >= 1u) &&
 _Static_assert(CFG_PRODUCT_INPUT_PHONO < CFG_PRODUCT_INPUT_COUNT,
                "phono-inputtet skal ligge inden for inputantallet");
 
+/* --- Servicestick (FR-1302, §9.56) ---
+ * Titellinjen i kvitteringen 584_ACK.RTF, mellem to linjer med 40 stjerner. Teksten er 1.0's tegn
+ * for tegn (app_usb_cmd.c:167). */
+#define CFG_PRODUCT_ACK_TITLE_LINE     "****      THE GRYPHON HELIOS       *****"
+
+_Static_assert(sizeof(CFG_PRODUCT_ACK_TITLE_LINE) - 1u == 40u,
+               "titellinjen er lige så bred som stjernelinjerne (1.0)");
+
 /* --- Identitet ---
  * Produktnavnet står i FR-1202's boot-linje. SN-præfikset er Helios' produktnummer i
  * serienummeret ("SN: 584" + fire cifre, 1.0 createSN). Strengliteraler, så forbrugere kan sætte

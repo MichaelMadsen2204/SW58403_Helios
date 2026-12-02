@@ -42,8 +42,20 @@ void MockDrvEeprom_SetByteAfterReadHit(uint16_t addr, uint32_t hit, uint8_t valu
 
 uint32_t MockDrvEeprom_GetReadCallCount(void) { return s_readCalls; }
 
+/* Skrivninger mod denne start-adresse melder OK uden at skrive (#16). */
+static bool                 s_ignoreArmed;
+static uint16_t             s_ignoreAddr;
+
+void MockDrvEeprom_IgnoreWritesAtAddr(uint16_t addr)
+{
+    s_ignoreArmed = true;
+    s_ignoreAddr  = addr;
+}
+
 void MockDrvEeprom_Reset(void)
 {
+    s_ignoreArmed     = false;
+    s_ignoreAddr      = 0u;
     s_readCalls       = 0u;
     s_changeArmed     = false;
     s_changeAddr      = 0u;
@@ -206,6 +218,10 @@ static DrvEeprom_Status_t WriteCommon(uint16_t addr, const void* src, size_t len
             return DRVEEPROM_ERR_TIMEOUT;
         }
         return DRVEEPROM_ERR_NACK;
+    }
+    if (s_ignoreArmed && (addr == s_ignoreAddr))
+    {
+        return DRVEEPROM_OK;   /* tavst ignoreret */
     }
     Program(addr, (const uint8_t*)src, len);
     return DRVEEPROM_OK;

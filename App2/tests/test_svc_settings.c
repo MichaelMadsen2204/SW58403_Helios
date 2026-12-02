@@ -759,6 +759,80 @@ void test_SvcSettings_SaveVoltageWriteFailIsEepromError(void)
     TEST_ASSERT_EQUAL_UINT8(0xFFu, PeekByte(0x86u));
 }
 
+/* ===== Boot-tæller (§9.40, FR-1303, #16) ===== */
+
+void test_SvcSettings_BootCountReadsLittleEndianAt0x84(void)
+{
+    const uint8_t raw[2] = { 0x34u, 0x12u };   /* 1.0: LSB på 0x84, MSB på 0x85 */
+    MockDrvEeprom_Seed(0x84u, raw, sizeof(raw));
+    uint16_t count = 0u;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_LoadBootCount(&count));
+    TEST_ASSERT_EQUAL_HEX16(0x1234u, count);
+}
+
+void test_SvcSettings_BootCountErasedReadsAsZero(void)
+{
+    uint16_t count = 99u;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_LoadBootCount(&count));
+    TEST_ASSERT_EQUAL_UINT16(0u, count);
+}
+
+void test_SvcSettings_BootCountSaveWritesLittleEndianAndNothingElse(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SaveBootCount(0xABCDu));
+    TEST_ASSERT_EQUAL_HEX8(0xCDu, PeekByte(0x84u));
+    TEST_ASSERT_EQUAL_HEX8(0xABu, PeekByte(0x85u));
+    /* Naboerne: SN (0x83) og spændingssettingen (0x86) er urørt. */
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x83u));
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x86u));
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvEeprom_GetBytesProgrammed());
+}
+
+void test_SvcSettings_BootCountSaveNeedsNoLoad(void)
+{
+    /* Ingen persist-guard: tælleren skrives før/uden Load (selvstændigt felt, som [D333]). */
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SaveBootCount(1u));
+    uint16_t count = 0u;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_LoadBootCount(&count));
+    TEST_ASSERT_EQUAL_UINT16(1u, count);
+}
+
+void test_SvcSettings_BootCountSaveRejectsErasedValue(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_PARAM, SvcSettings_SaveBootCount(0xFFFFu));
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetWriteCallCount());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SaveBootCount(SVCSETTINGS_BOOTCOUNT_MAX));
+}
+
+void test_SvcSettings_BootCountSaveUsesUpdateSemantics(void)
+{
+    const uint8_t raw[2] = { 7u, 0u };
+    MockDrvEeprom_Seed(0x84u, raw, sizeof(raw));
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SaveBootCount(7u));
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetBytesProgrammed());
+}
+
+void test_SvcSettings_BootCountReadFailureLeavesOutputUntouched(void)
+{
+    MockDrvEeprom_FailReadsAtAddr(0x84u);
+    uint16_t count = 55u;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_LoadBootCount(&count));
+    TEST_ASSERT_EQUAL_UINT16(55u, count);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_PARAM, SvcSettings_LoadBootCount(NULL));
+}
+
+void test_SvcSettings_BootCountWriteFailureIsReported(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    MockDrvEeprom_FailWriteAtAddrHit(0x84u, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_SaveBootCount(3u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -810,5 +884,13 @@ int main(void)
     RUN_TEST(test_SvcSettings_BlankChipRollbackFailureNeverLoadsErasedNames);
     RUN_TEST(test_SvcSettings_BlankChipWritesPage0Last);
     RUN_TEST(test_SvcSettings_FactoryResetCleanRollbackGivesErrEeprom);
+    RUN_TEST(test_SvcSettings_BootCountReadsLittleEndianAt0x84);
+    RUN_TEST(test_SvcSettings_BootCountErasedReadsAsZero);
+    RUN_TEST(test_SvcSettings_BootCountSaveWritesLittleEndianAndNothingElse);
+    RUN_TEST(test_SvcSettings_BootCountSaveNeedsNoLoad);
+    RUN_TEST(test_SvcSettings_BootCountSaveRejectsErasedValue);
+    RUN_TEST(test_SvcSettings_BootCountSaveUsesUpdateSemantics);
+    RUN_TEST(test_SvcSettings_BootCountReadFailureLeavesOutputUntouched);
+    RUN_TEST(test_SvcSettings_BootCountWriteFailureIsReported);
     return UNITY_END();
 }

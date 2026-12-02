@@ -11,7 +11,7 @@
  * 0 (1.0's defaults) og 0xFF (aldrig skrevet) læses som fra.
  *
  * Spændingssettingen (FR-111, §9.5, #13) har sine egne Load/Save på 0x86. Boot-tælleren (§9.40,
- * #16) er ikke en del af modulet endnu. Adresserne står i drv_eeprom.h.
+ * #16) har sine egne Load/Save på 0x84–0x85. Adresserne står i drv_eeprom.h.
  *
  * Alle funktioner er main-loop only og blokerer højst så længe som de underliggende
  * drv_eeprom-kald (NFR-011/012).
@@ -51,6 +51,20 @@ SvcSettings_Status_t SvcSettings_SaveLevelMatch(void);
 
 /* Gem ét inputnavn (idx 0–10 = input 1–11) med update-semantik. */
 SvcSettings_Status_t SvcSettings_SaveInputName(uint8_t idx);
+
+/* Boot-tælleren (§9.40, FR-1303, #16): 16 bit LE på 0x84–0x85 som i 1.0 ([D333] har 32 bit på
+ * 0x070). To slettede bytes (0xFFFF, aldrig skrevet) læses som 0. Servicen tæller ikke selv op:
+ * Application Layer ejer "hvornår" og mætningen ved SVCSETTINGS_BOOTCOUNT_MAX
+ * (AppCore_IncrementBootCount). Servicen pakker og persisterer med update-semantik (FR-1001).
+ * Ingen persist-guard: et selvstændigt felt uden for Page0, som [D333]. Save afviser
+ * count > SVCSETTINGS_BOOTCOUNT_MAX med SVCSETTINGS_ERR_PARAM uden skrivning, for 0xFFFF er "tom" og
+ * ville blive læst som 0. Load lader *count være urørt ved fejl. */
+#define SVCSETTINGS_BOOTCOUNT_EMPTY 0xFFFFu   /* to slettede bytes: aldrig skrevet */
+#define SVCSETTINGS_BOOTCOUNT_MAX   0xFFFEu
+_Static_assert(SVCSETTINGS_BOOTCOUNT_MAX == (SVCSETTINGS_BOOTCOUNT_EMPTY - 1u),
+               "en mættet tæller må ikke kunne forveksles med en tom");
+SvcSettings_Status_t SvcSettings_SaveBootCount(uint16_t count);
+SvcSettings_Status_t SvcSettings_LoadBootCount(uint16_t* count);
 
 /* Fabriksreset (FR-1011, §9.42): skriv fabriksdefaults (Page0 med Auto Standby fra, level match og
  * alle navne) og indlæs dem FØRST derefter i cfg_settings. Pickup bevares (§10.4). Kræver loaded

@@ -9,6 +9,7 @@
 #include "svc/svc_power.h"
 #include "svc/svc_system.h"
 #include "svc/svc_settings.h"
+#include "cfg/cfg_settings.h"
 #include "svc/svc_debounce.h"
 #include "cfg/cfg_product.h"
 #include "drv/drv_eeprom.h"
@@ -603,6 +604,70 @@ void test_TriggerBootloader_ResetsToBootloaderWithoutOff(void)
     TEST_ASSERT_EQUAL_INT(SVCPOWER_STARTING, SvcPower_GetState());   /* ingen ordnet OFF (§10.7) */
 }
 
+static void SeedBootCount(uint16_t n)
+{
+    const uint8_t raw[2] = { (uint8_t)n, (uint8_t)(n >> 8) };
+    MockDrvEeprom_Seed(DRV_EEPROM_ADDR_BOOTCOUNT, raw, sizeof raw);
+}
+
+static uint16_t PeekBootCount(void)
+{
+    uint8_t raw[2] = { 0u, 0u };
+    MockDrvEeprom_Peek(DRV_EEPROM_ADDR_BOOTCOUNT, raw, sizeof raw);
+    return (uint16_t)((uint16_t)raw[0] | ((uint16_t)raw[1] << 8));
+}
+
+/* ===================== Boot-tælleren (FR-1303, §9.40, #16) ===================== */
+
+void test_IncrementBootCount_TomTaellerBliver1(void)
+{
+    TEST_ASSERT_EQUAL(APPCORE_OK, AppCore_IncrementBootCount());
+    TEST_ASSERT_EQUAL_UINT16(1u, PeekBootCount());
+}
+
+void test_IncrementBootCount_TaellerEnOp(void)
+{
+    SeedBootCount(0x01FFu);
+    TEST_ASSERT_EQUAL(APPCORE_OK, AppCore_IncrementBootCount());
+    TEST_ASSERT_EQUAL_UINT16(0x0200u, PeekBootCount());
+}
+
+void test_IncrementBootCount_MaetterPaa0xFFFE(void)
+{
+    SeedBootCount(0xFFFEu);
+    TEST_ASSERT_EQUAL(APPCORE_OK, AppCore_IncrementBootCount());
+    TEST_ASSERT_EQUAL_UINT16(0xFFFEu, PeekBootCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetWriteCallCount());
+}
+
+void test_IncrementBootCount_UlaeseligSkriverIkke(void)
+{
+    SeedBootCount(9u);
+    MockDrvEeprom_FailReadsAtAddr(DRV_EEPROM_ADDR_BOOTCOUNT);
+    TEST_ASSERT_EQUAL(APPCORE_ERR_PERSIST, AppCore_IncrementBootCount());
+    TEST_ASSERT_EQUAL_UINT16(9u, PeekBootCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetWriteCallCount());
+}
+
+void test_IncrementBootCount_SkrivefejlMeldes(void)
+{
+    SeedBootCount(9u);
+    MockDrvEeprom_FailWriteAtAddrHit(DRV_EEPROM_ADDR_BOOTCOUNT, 1u);
+    TEST_ASSERT_EQUAL(APPCORE_ERR_PERSIST, AppCore_IncrementBootCount());
+    TEST_ASSERT_EQUAL_UINT16(9u, PeekBootCount());
+}
+
+void test_IncrementBootCount_KraeverIkkeIndlaesteSettings(void)
+{
+    /* Selvstændigt felt uden persist-guard ([D333]): tællingen sker før/uden SvcSettings_Load. */
+    CfgSettings_Init();
+    TEST_ASSERT_FALSE(CfgSettings_IsLoaded());
+    TEST_ASSERT_EQUAL(APPCORE_OK, AppCore_IncrementBootCount());
+    TEST_ASSERT_EQUAL_UINT16(1u, PeekBootCount());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -647,5 +712,11 @@ int main(void)
     RUN_TEST(test_BtlPin_InOffSequence_Ignored);
     RUN_TEST(test_BtlPin_HeldFromStandby_CountsFromStartup);
     RUN_TEST(test_TriggerBootloader_ResetsToBootloaderWithoutOff);
+    RUN_TEST(test_IncrementBootCount_TomTaellerBliver1);
+    RUN_TEST(test_IncrementBootCount_TaellerEnOp);
+    RUN_TEST(test_IncrementBootCount_MaetterPaa0xFFFE);
+    RUN_TEST(test_IncrementBootCount_UlaeseligSkriverIkke);
+    RUN_TEST(test_IncrementBootCount_SkrivefejlMeldes);
+    RUN_TEST(test_IncrementBootCount_KraeverIkkeIndlaesteSettings);
     return UNITY_END();
 }

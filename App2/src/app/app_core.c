@@ -225,3 +225,22 @@ void AppCore_TriggerBootloader(void)
     s_btlTriggered = true;
     SvcSystem_ResetToBootloader();   /* returnerer ikke på target */
 }
+
+AppCore_Status_t AppCore_IncrementBootCount(void)
+{
+    uint16_t count = 0u;
+    if (SvcSettings_LoadBootCount(&count) != SVCSETTINGS_OK)
+    {
+        /* Ulæselig (transient I²C2): skriv ikke, for en gættet værdi ville overskrive den rigtige. */
+        return APPCORE_ERR_PERSIST;
+    }
+    if (count >= SVCSETTINGS_BOOTCOUNT_MAX)
+    {
+        return APPCORE_OK;   /* mættet: ingen skrivning, intet overløb til 0 eller til "tom" */
+    }
+    if (SvcSettings_SaveBootCount((uint16_t)(count + 1u)) != SVCSETTINGS_OK)
+    {
+        return APPCORE_ERR_PERSIST;
+    }
+    return APPCORE_OK;
+}

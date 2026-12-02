@@ -53,11 +53,11 @@ afhænger derfor ikke af MCC.
 | `test_svc_debounce` | Generisk tick-debouncer, begge flanker og starttilstand | #8, TST-57 |
 | `test_svc_volume` | Relæ-indeks pr. kanal, start/max, make-before-break, latest wins og failsafe | TST-02, FR-301, NFR-004, NFR-005 |
 | `test_app_volrepeat` | Tryk-hold-gentagelse for volumen | TST-02, FR-304 |
-| `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback) | TST-06, #10 |
+| `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback, boot-tæller og spændingssetting) | TST-06, #10, §9.40, #16 |
 | `test_app_standby` | Auto Standby: nedtælling, advarsel og udløb med tids-mock | FR-107, FR-816, #10 |
 | `test_app_health` | SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering, navigation og `$C`'s bitmaske. Låser tidskriterierne i `cfg_health.h` | TST-50, FR-830, §6 |
 | `test_svc_system` | AC-majoriteten på `AC_RESULT` og `AC_RESET`, SP_RELAY, indgange og systemhandlinger | TST-53, FR-108, §9.4 |
-| `test_app_core` | AC-checket med seeding på 0x86, korrupt setting som HIGH, læsefejl som DEGRADED og begge fejlskærme, blink og gentjek, bootloader-pinnens debounce i alle vågne tilstande | TST-53, TST-57, FR-108, FR-1100, §9.5, §9.59 |
+| `test_app_core` | AC-checket med seeding på 0x86, korrupt setting som HIGH, læsefejl som DEGRADED og begge fejlskærme, blink og gentjek, bootloader-pinnens debounce i alle vågne tilstande, boot-tællerens optælling | TST-53, TST-57, FR-108, FR-1100, §9.5, §9.59, §9.40 |
 | `test_app_link12v` | 12V-linket: debounce, ønske om tænding, faldende flanke slukker, blokering efter manuel sluk | TST-52, FR-121, FR-106c, FR-107 |
 | `test_app_boot` | Boot-beslutningen efter reset og IDLE: link ved boot, vækkekilde, årsager og noise-guarden på 500 ms | TST-51, FR-120, §9.6 |
 | `test_drv_uart_test` | UART1-testinterfacets RX-poll og TX mod `mock_drv_uart1` | §9.46, §9.49 |
@@ -68,6 +68,8 @@ afhænger derfor ikke af MCC.
 | `test_svc_input` | Relæbits, −6 dB, maxInp og tilgængelighed ud fra modulerne, validering ved tænding | TST-03, FR-200–204, §9.14 |
 | `test_svc_mute` | Mute-rækkefølgen, transition og hold (analog og digital), generationstæller, user-mute på tværs af digitale skift, DAC-gaten, failsafe, mute-lås og Abort | TST-01, FR-202, FR-310, FR-404, §9.11, §9.13, §9.32, NFR-005 |
 | `test_app_audio_ctrl` | Audio-politikken mod de rigtige services: inputskift med relæbits, −6 dB, hold og maxInp, volumen- og mute-regler, menu, USB-lock-gaten, failsafe og mute-låsen. `svc_dac` er en seam (`mock_svc_dac`) til #15 | TST-01, TST-03, TST-04, FR-200–207, FR-305, FR-310, FR-314, FR-404 |
+| `test_svc_usb` | Servicestickens transport: én behandling pr. mount, gate, ekko, gammel kvittering fjernes først, behandlingstid | TST-56, FR-1300, FR-1302, #16 |
+| `test_app_usbcmd` | Kommandofilen (parse alt først, afviste linjer), kvitteringen byte for byte med 1.0's tekster, gaten med AC-fault fra app_core | TST-56, FR-1301–1303, §9.40, §9.53–9.58, #16 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

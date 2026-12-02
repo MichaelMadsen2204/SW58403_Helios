@@ -153,11 +153,12 @@ add_unity_test(test_svc_input tests/test_svc_input.c ${SRC_DIR}/svc/svc_input.c
 add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
                ${MOCK_DIR}/mock_drv_time.c)
 
-# Audio-politikken mod de rigtige services; svc_dac er en seam til #15 (#12, TST-01/03/04).
+# Audio-politikken mod de rigtige services; svc_dac og svc_iostatus er mocks her og testes for sig
+# (#12, #15, TST-01/03/04).
 add_unity_test(test_app_audio_ctrl tests/test_app_audio_ctrl.c ${SRC_DIR}/app/app_audio_ctrl.c
                ${SRC_DIR}/svc/svc_mute.c ${SRC_DIR}/svc/svc_volume.c ${SRC_DIR}/svc/svc_input.c
                ${SRC_DIR}/cfg/cfg_volume.c ${MOCK_DIR}/mock_drv_volctl.c ${MOCK_DIR}/mock_drv_mbexp.c
-               ${MOCK_DIR}/mock_svc_dac.c ${MOCK_DIR}/mock_drv_time.c)
+               ${MOCK_DIR}/mock_svc_dac.c ${MOCK_DIR}/mock_svc_iostatus.c ${MOCK_DIR}/mock_drv_time.c)
 
 # GUI-modeller uden Legato (#17, TST-58): broen bag UNIT_TEST-seamen.
 add_unity_test(test_gui_bridge tests/test_gui_bridge.c ${SRC_DIR}/gui/gui_bridge.c)
@@ -195,6 +196,10 @@ add_unity_test(test_svc_iostatus tests/test_svc_iostatus.c ${SRC_DIR}/svc/svc_io
 # Green bias på U26 (#15, TST-54, FR-410).
 add_unity_test(test_svc_greenbias tests/test_svc_greenbias.c ${SRC_DIR}/svc/svc_greenbias.c
                ${MOCK_DIR}/mock_drv_mbexp.c ${MOCK_DIR}/mock_drv_time.c)
+
+# Fs-visningen for de digitale inputs (#15, TST-55, FR-406).
+add_unity_test(test_app_dacview tests/test_app_dacview.c ${SRC_DIR}/app/app_dacview.c
+               ${MOCK_DIR}/mock_svc_dac.c ${MOCK_DIR}/mock_drv_time.c)
 
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c

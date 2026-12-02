@@ -15,8 +15,10 @@
  *   - Inputs 1–11, −6 dB på 4 og 5, maxInp 5/6/11 og AV på input 3 og/eller 4 (Helios 1.0).
  *   - Et digitalt skift (digital → digital) holder også (FR-202), og DAC-kanalen unmutes kun af
  *     svc_mute gennem gaten her (§9.13, FR-404). Der er ingen monitor.
- *   - Modulerne (phono, DAC) og indstillingerne (AV, level match, digital gain) gives udefra med
- *     SetModules og SetSettings, indtil svc_iostatus (#15) og cfg_settings (#10) er flettet.
+ *   - Modulerne (phono, DAC) læses fra svc_iostatus' detektion i ON5 (FR-407). Indstillingerne
+ *     (AV, level match, digital gain) gives udefra med SetSettings, indtil app.c læser
+ *     cfg_settings (#10).
+ *   - DAC-modulets status går fra svc_iostatus' poll til svc_dac her (FR-403).
  *   - Fejl rapporteres opad som en hændelse (TakeFault, NFR-005), som App sender til app_health.
  *
  * Alle funktioner er main-loop only.
@@ -83,9 +85,6 @@ void AppAudioCtrl_Tick(void);
  * ikke: relæet kan ikke lukkes (OpCloseRelay med input 0 skriver intet og giver ingen fejl).
  */
 void AppAudioCtrl_SetReady(bool ready);
-
-/* Modul-detektionen fra ON5 (FR-407). Moduler kan ikke skiftes, mens enheden er tændt. */
-void AppAudioCtrl_SetModules(bool phonoPresent, bool dacPresent);
 
 /*
  * Indstillingerne (AV, level match, digital gain). Genberegner volumen-konteksten for det

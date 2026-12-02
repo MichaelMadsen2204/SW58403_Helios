@@ -3,7 +3,8 @@
  *
  * Integrationstest af politik-laget mod de rigtige services svc_mute, svc_volume og svc_input.
  * Hardwaren er mocks: mock_drv_volctl (volumen), mock_drv_mbexp (U26: input-relæer, −6 dB,
- * output-mute), mock_svc_dac (seamen til #15) og mock_drv_time. Dækker inputskift analogt og
+ * output-mute), mock_svc_dac og mock_svc_iostatus (svc_dac og svc_iostatus testes for sig, #15)
+ * og mock_drv_time. Dækker inputskift analogt og
  * digitalt med Helios' relæbits, −6 dB, hold og maxInp (TST-03), mute-politikken med user-mute,
  * auto-mute, menu, mute-låsen og failsafe (TST-01, NFR-005) og USB-lock-gaten (TST-04).
  * Skabelon: D333 `tests/test_app_audio_ctrl.c` @ fe1787d.
@@ -15,6 +16,7 @@
 #include "mock_drv_volctl.h"
 #include "mock_drv_mbexp.h"
 #include "mock_svc_dac.h"
+#include "mock_svc_iostatus.h"
 #include "mock_drv_time.h"
 
 static uint32_t s_now;
@@ -98,9 +100,10 @@ void setUp(void)
     MockDrvVolctl_Reset();
     MockDrvMbexp_Reset();
     MockSvcDac_Reset();
+    MockSvcIostatus_Reset();
     SvcVolume_Init();
     AppAudioCtrl_Init();
-    AppAudioCtrl_SetModules(true, true);
+    MockSvcIostatus_SetModules(true, true);
     AppAudioCtrl_SetReady(true);
 }
 
@@ -116,7 +119,7 @@ void test_AppAudio_SetInputRejectedBeforeReady(void)
 
 void test_AppAudio_SetInputRejectsInputsMissingInModules(void)
 {
-    AppAudioCtrl_SetModules(false, false);
+    MockSvcIostatus_SetModules(false, false);
 
     TEST_ASSERT_EQUAL(APPAUDIO_REJECTED, AppAudioCtrl_SetInput(6u));    /* phono mangler */
     TEST_ASSERT_EQUAL(APPAUDIO_REJECTED, AppAudioCtrl_SetInput(7u));    /* DAC mangler */
@@ -127,11 +130,11 @@ void test_AppAudio_SetInputRejectsInputsMissingInModules(void)
 
 void test_AppAudio_MaxInpFromModules(void)
 {
-    AppAudioCtrl_SetModules(false, false);
+    MockSvcIostatus_SetModules(false, false);
     TEST_ASSERT_EQUAL_UINT8(5u, State().maxInp);
-    AppAudioCtrl_SetModules(true, false);
+    MockSvcIostatus_SetModules(true, false);
     TEST_ASSERT_EQUAL_UINT8(6u, State().maxInp);
-    AppAudioCtrl_SetModules(false, true);
+    MockSvcIostatus_SetModules(false, true);
     TEST_ASSERT_EQUAL_UINT8(11u, State().maxInp);
 }
 
@@ -733,6 +736,30 @@ void test_AppAudio_MuteLockHoldsOutputMuteThroughUnmutesAndSwitches(void)
     TEST_ASSERT_EQUAL_UINT8(2u, State().input);                /* skiftet sker stadig */
 }
 
+/* ---------------------------------------------------------------- DAC-status (#15, FR-403) */
+
+void test_AppAudio_ForwardsDacSampleFromIostatusToSvcDac(void)
+{
+    MockSvcIostatus_PushDacSample(0x2105u, DRVDACEXP_ERR_I2C_PERMANENT);
+    Loop(1u);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockSvcDac_GetUpdateCount());
+    TEST_ASSERT_EQUAL_HEX16(0x2105u, MockSvcDac_GetLastRaw());
+    TEST_ASSERT_EQUAL(DRVDACEXP_ERR_I2C_PERMANENT, MockSvcDac_GetLastReadStatus());
+    Loop(10u);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockSvcDac_GetUpdateCount());   /* én prøve, ét kald */
+}
+
+void test_AppAudio_DacStatusReadOnlyOnDigitalInput(void)
+{
+    /* Niveau 0, så hvert skift får det korte hold og er færdigt inden for Playing's 300 ms. */
+    Playing(2u, 0u);
+    TEST_ASSERT_FALSE(MockSvcIostatus_GetDigitalInputActive());
+    Playing(8u, 0u);
+    TEST_ASSERT_TRUE(MockSvcIostatus_GetDigitalInputActive());
+    Playing(1u, 0u);
+    TEST_ASSERT_FALSE(MockSvcIostatus_GetDigitalInputActive());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -784,5 +811,8 @@ int main(void)
     RUN_TEST(test_AppAudio_NoRelayCloseBeforeFirstInput);
     /* mute-lås */
     RUN_TEST(test_AppAudio_MuteLockHoldsOutputMuteThroughUnmutesAndSwitches);
+    /* DAC-status (#15) */
+    RUN_TEST(test_AppAudio_ForwardsDacSampleFromIostatusToSvcDac);
+    RUN_TEST(test_AppAudio_DacStatusReadOnlyOnDigitalInput);
     return UNITY_END();
 }

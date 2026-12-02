@@ -33,12 +33,6 @@
 /* Længste tilladte kommandolinje efter trim (FR-1301: over 64 tegn afvises). */
 #define APPUSBCMD_LINE_MAX   64u
 
-typedef enum
-{
-    APPUSBCMD_OK = 0,
-    APPUSBCMD_ERR_PERSIST,   /* boot-tælleren kunne ikke læses eller skrives */
-} AppUsbcmd_Status_t;
-
 /* Gem firmwareversionen til kvitteringen, og registrér AppUsbcmd_HandleCmdFile hos svc_usb.
  * fwVersion er firmwareVersion-teksten (1.0: app.h), som kompositionsroden giver; den skal leve
  * resten af boot'en. NULL giver "UNKNOWN" (hellere ukendt end forkert, SVC-007).
@@ -51,16 +45,7 @@ void AppUsbcmd_Init(const char* fwVersion);
 void AppUsbcmd_HandleCmdFile(const char* cmdText, size_t cmdLen, char* ack, size_t ackCap);
 
 /* Gaten (FR-1300, §9.52): kommandofilen behandles i RUNNING (fra ON7, til en OFF-sekvens starter) og
- * på AC-fault-skærmene (FR-108), hvor sticken skal kunne rette en forkert gemt spænding. Ikke under
- * opstart, sluk eller i standby. acFaultScreen er AppCore_IsAcFault() (#13). Kompositionsroden
- * sender resultatet videre til SvcUsb_SetProcessingAllowed hvert tick. */
-bool AppUsbcmd_IsProcessingAllowed(SvcPower_State_t pwr, bool acFaultScreen);
-
-/* Boot-tælleren (FR-1303, §9.40): øg tælleren én gang. Kaldes af kompositionsroden én gang pr.
- * godkendt tænding (AC godkendt og ingen boot-fejl), lige før tænd-sekvensen; ikke ved en AC-fejl.
- * Mekanismen er [D333] AppCore_IncrementBootCount (app_core.c:137-154); 1.0 havde den i
- * app_usb_cmd.c (APP_USB_CMD_OnPowerOnIncrement).
- *  - Kan tælleren ikke læses, skrives der ikke (APPUSBCMD_ERR_PERSIST), og opstarten fortsætter.
- *  - Ved SVCSETTINGS_BOOTCOUNT_MAX (0xFFFE) mætter den: ingen skrivning, APPUSBCMD_OK.
- *  - Fejler skrivningen, gives APPUSBCMD_ERR_PERSIST. */
-AppUsbcmd_Status_t AppUsbcmd_IncrementBootCount(void);
+ * på AC-fault-skærmene (FR-108, AppCore_IsAcFault()), hvor sticken skal kunne rette en forkert gemt
+ * spænding. Ikke under opstart, sluk eller i standby. Kompositionsroden sender resultatet videre til
+ * SvcUsb_SetProcessingAllowed hvert tick. Boot-tælleren øges af AppCore_IncrementBootCount (app_core). */
+bool AppUsbcmd_IsProcessingAllowed(SvcPower_State_t pwr);

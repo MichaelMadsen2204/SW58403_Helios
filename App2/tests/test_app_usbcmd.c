@@ -18,6 +18,7 @@
  */
 #include "unity.h"
 #include "app/app_usbcmd.h"
+#include "app/app_core.h"
 #include "svc/svc_settings.h"
 #include "svc/svc_usb.h"
 #include "cfg/cfg_product.h"
@@ -27,6 +28,7 @@
 #include "mock_drv_usbmsd.h"
 #include "mock_drv_dbglog.h"
 #include "mock_drv_time.h"
+#include "mock_drv_sysio.h"
 #include <string.h>
 
 /* Literaler i stedet for CFG_PRODUCT_*, så en utilsigtet ændring af 1.0's tekster fanges. */
@@ -41,6 +43,8 @@ void setUp(void)
     MockDrvUsbmsd_Reset();
     MockDrvDbglog_Reset();
     MockDrvTime_Reset();
+    MockDrvSysio_Reset();
+    AppCore_Init();
     CfgSettings_Init();
     (void)SvcSettings_Init();
     (void)SvcUsb_Init();
@@ -300,56 +304,6 @@ void test_UdenBoot_IngenBootLinje(void)
     TEST_ASSERT_FALSE(AckHas("BOOT COUNTER"));
 }
 
-/* ===== Boot-tællerens optælling (FR-1303, §9.40) ========================= */
-
-void test_IncrementBootCount_TomTaellerBliver1(void)
-{
-    TEST_ASSERT_EQUAL(APPUSBCMD_OK, AppUsbcmd_IncrementBootCount());
-    TEST_ASSERT_EQUAL_UINT16(1u, PeekBootCount());
-}
-
-void test_IncrementBootCount_TaellerEnOp(void)
-{
-    SeedBootCount(0x01FFu);
-    TEST_ASSERT_EQUAL(APPUSBCMD_OK, AppUsbcmd_IncrementBootCount());
-    TEST_ASSERT_EQUAL_UINT16(0x0200u, PeekBootCount());
-}
-
-void test_IncrementBootCount_MaetterPaa0xFFFE(void)
-{
-    SeedBootCount(0xFFFEu);
-    TEST_ASSERT_EQUAL(APPUSBCMD_OK, AppUsbcmd_IncrementBootCount());
-    TEST_ASSERT_EQUAL_UINT16(0xFFFEu, PeekBootCount());
-    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
-    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetWriteCallCount());
-}
-
-void test_IncrementBootCount_UlaeseligSkriverIkke(void)
-{
-    SeedBootCount(9u);
-    MockDrvEeprom_FailReadsAtAddr(DRV_EEPROM_ADDR_BOOTCOUNT);
-    TEST_ASSERT_EQUAL(APPUSBCMD_ERR_PERSIST, AppUsbcmd_IncrementBootCount());
-    TEST_ASSERT_EQUAL_UINT16(9u, PeekBootCount());
-    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
-    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetWriteCallCount());
-}
-
-void test_IncrementBootCount_SkrivefejlMeldes(void)
-{
-    SeedBootCount(9u);
-    MockDrvEeprom_FailWriteAtAddrHit(DRV_EEPROM_ADDR_BOOTCOUNT, 1u);
-    TEST_ASSERT_EQUAL(APPUSBCMD_ERR_PERSIST, AppUsbcmd_IncrementBootCount());
-    TEST_ASSERT_EQUAL_UINT16(9u, PeekBootCount());
-}
-
-void test_IncrementBootCount_KraeverIkkeIndlaesteSettings(void)
-{
-    /* Selvstændigt felt uden persist-guard ([D333]): tællingen sker før/uden SvcSettings_Load. */
-    TEST_ASSERT_FALSE(CfgSettings_IsLoaded());
-    TEST_ASSERT_EQUAL(APPUSBCMD_OK, AppUsbcmd_IncrementBootCount());
-    TEST_ASSERT_EQUAL_UINT16(1u, PeekBootCount());
-}
-
 /* ===== SN og ERROR afvises (§9.58) ======================================= */
 
 void test_SnOgError_ErUgyldigeLinjerUdenSideeffekter(void)
@@ -499,13 +453,22 @@ void test_LilleAckBuffer_TrunkeresMenErNulTermineret(void)
 
 /* ===== Gaten (FR-1300, §9.52) ============================================= */
 
-void test_ProcessingAllowed_KunRunningEllerAcFault(void)
+void test_ProcessingAllowed_KunRunningUdenAcFault(void)
 {
-    TEST_ASSERT_TRUE (AppUsbcmd_IsProcessingAllowed(SVCPOWER_RUNNING,  false));
-    TEST_ASSERT_TRUE (AppUsbcmd_IsProcessingAllowed(SVCPOWER_STANDBY,  true));
-    TEST_ASSERT_FALSE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STARTING, false));
-    TEST_ASSERT_FALSE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STOPPING, false));
-    TEST_ASSERT_FALSE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STANDBY,  false));
+    TEST_ASSERT_FALSE(AppCore_IsAcFault());
+    TEST_ASSERT_TRUE (AppUsbcmd_IsProcessingAllowed(SVCPOWER_RUNNING));
+    TEST_ASSERT_FALSE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STARTING));
+    TEST_ASSERT_FALSE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STOPPING));
+    TEST_ASSERT_FALSE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STANDBY));
+}
+
+void test_ProcessingAllowed_PaaAcFaultSkaermen(void)
+{
+    /* Gemt LOW, målt HIGH (mockens default): app_core går på wrongAcVoltageScreen (FR-108). */
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_LOW);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_WRONG_VOLTAGE, AppCore_AcCheck().verdict);
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+    TEST_ASSERT_TRUE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STANDBY));
 }
 
 /* ===== Ende til ende gennem svc_usb ====================================== */
@@ -551,12 +514,6 @@ int main(void)
     RUN_TEST(test_Boot_ErEnLaesningUdenSkrivning);
     RUN_TEST(test_BootLaesefejl_GiverReadErrorOgStatusError);
     RUN_TEST(test_UdenBoot_IngenBootLinje);
-    RUN_TEST(test_IncrementBootCount_TomTaellerBliver1);
-    RUN_TEST(test_IncrementBootCount_TaellerEnOp);
-    RUN_TEST(test_IncrementBootCount_MaetterPaa0xFFFE);
-    RUN_TEST(test_IncrementBootCount_UlaeseligSkriverIkke);
-    RUN_TEST(test_IncrementBootCount_SkrivefejlMeldes);
-    RUN_TEST(test_IncrementBootCount_KraeverIkkeIndlaesteSettings);
     RUN_TEST(test_SnOgError_ErUgyldigeLinjerUdenSideeffekter);
     RUN_TEST(test_UkendtLinje_IngenSideeffekterOgLinjenummer);
     RUN_TEST(test_NulIFilen_ErUgyldigLinjeUdenSideeffekter);
@@ -570,7 +527,8 @@ int main(void)
     RUN_TEST(test_LinjePaaPraecisMaks_ErIkkeForLang);
     RUN_TEST(test_FlereKommandoer_AlleUdfoeres);
     RUN_TEST(test_LilleAckBuffer_TrunkeresMenErNulTermineret);
-    RUN_TEST(test_ProcessingAllowed_KunRunningEllerAcFault);
+    RUN_TEST(test_ProcessingAllowed_KunRunningUdenAcFault);
+    RUN_TEST(test_ProcessingAllowed_PaaAcFaultSkaermen);
     RUN_TEST(test_Init_RegistrererHosSvcUsb_FilIndKvitteringUd);
     return UNITY_END();
 }

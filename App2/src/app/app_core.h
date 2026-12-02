@@ -79,3 +79,22 @@ void AppCore_Tick(void);
 
 /* Udløs bootloaderen: trigger + software-reset uden ordnet OFF (§10.7). Returnerer ikke på target. */
 void AppCore_TriggerBootloader(void);
+
+typedef enum
+{
+    APPCORE_OK = 0,
+    APPCORE_ERR_PERSIST,   /* boot-tælleren kunne ikke læses eller skrives */
+} AppCore_Status_t;
+
+/*
+ * Boot-tælleren (FR-1303, §9.40, #16): læs, +1 og skriv (svc_settings, 16 bit på 0x84–0x85). Som
+ * [D333] AppCore_IncrementBootCount (app_core.c:137-154, app_core.h:44-50).
+ *  - Kan tælleren ikke læses, skrives der ikke (APPCORE_ERR_PERSIST); der gættes ikke på en værdi.
+ *  - Ved SVCSETTINGS_BOOTCOUNT_MAX (0xFFFE) mætter den: ingen skrivning, APPCORE_OK.
+ *  - Fejler skrivningen, gives APPCORE_ERR_PERSIST.
+ * Kontrakt for kaldstedet (kompositionsroden, #18): kaldes én gang pr. godkendt tænding, dvs. når
+ * AppCore_AcCheck har givet MATCH, SEED eller DEGRADED, lige før SvcPower_RequestOn(). Ikke ved
+ * LEFT_MISSING/WRONG_VOLTAGE (fejlskærmen). Opstarten fortsætter uanset udfaldet; en fejl logges som
+ * "[BOOT] boot-taeller ikke opdateret (EEPROM)" ([D333] app.c:510-521).
+ */
+AppCore_Status_t AppCore_IncrementBootCount(void);

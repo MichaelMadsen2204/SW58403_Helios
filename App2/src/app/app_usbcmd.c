@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "app_core.h"
 #include "svc/svc_usb.h"
 #include "svc/svc_settings.h"
 #include "cfg/cfg_product.h"
@@ -240,7 +241,7 @@ static const char* VoltageLabel(uint8_t v)
 {
     if (v == CFG_PRODUCT_VOLTAGE_HIGH)          { return "HIGH"; }
     if (v == CFG_PRODUCT_VOLTAGE_LOW)           { return "LOW"; }
-    if (v == SVCSETTINGS_VOLTAGE_UNPROGRAMMED)  { return "UNPROGRAMMED"; }
+    if (v == CFG_PRODUCT_VOLTAGE_UNPROGRAMMED)  { return "UNPROGRAMMED"; }
     return NULL;
 }
 
@@ -251,7 +252,7 @@ static bool AppendHeader(AppUsbcmd_Ack_t* a)
     Appendf(a, APPUSBCMD_ACK_STARS "\r\n" CFG_PRODUCT_ACK_TITLE_LINE "\r\n" APPUSBCMD_ACK_STARS "\r\n\r\n");
     Appendf(a, "FIRMWARE VERSION: %s\r\n", s_fwVersion);
 
-    uint8_t stored = SVCSETTINGS_VOLTAGE_UNPROGRAMMED;
+    uint8_t stored = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
     if (SvcSettings_LoadVoltageSetting(&stored) != SVCSETTINGS_OK)
     {
         Appendf(a, "VOLTAGE SETTING: READ ERROR\r\n");
@@ -277,7 +278,7 @@ static const char* Execute(const AppUsbcmd_Request_t* req, bool* voltageChanged)
 {
     *voltageChanged = false;
 
-    uint8_t stored = SVCSETTINGS_VOLTAGE_UNPROGRAMMED;
+    uint8_t stored = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
     if (req->voltageSet && (SvcSettings_LoadVoltageSetting(&stored) != SVCSETTINGS_OK))
     {
         return "EEPROM read failed: VOLTAGE";
@@ -381,26 +382,7 @@ void AppUsbcmd_Init(const char* fwVersion)
     SvcUsb_RegisterCmdHandler(AppUsbcmd_HandleCmdFile);
 }
 
-bool AppUsbcmd_IsProcessingAllowed(SvcPower_State_t pwr, bool acFaultScreen)
+bool AppUsbcmd_IsProcessingAllowed(SvcPower_State_t pwr)
 {
-    return (pwr == SVCPOWER_RUNNING) || acFaultScreen;
-}
-
-AppUsbcmd_Status_t AppUsbcmd_IncrementBootCount(void)
-{
-    uint16_t count = 0u;
-    if (SvcSettings_LoadBootCount(&count) != SVCSETTINGS_OK)
-    {
-        /* Ulæselig (transient I²C2): skriv ikke, for en gættet værdi ville overskrive den rigtige. */
-        return APPUSBCMD_ERR_PERSIST;
-    }
-    if (count >= SVCSETTINGS_BOOTCOUNT_MAX)
-    {
-        return APPUSBCMD_OK;   /* mættet: ingen skrivning, intet overløb til 0 eller til "tom" */
-    }
-    if (SvcSettings_SaveBootCount((uint16_t)(count + 1u)) != SVCSETTINGS_OK)
-    {
-        return APPUSBCMD_ERR_PERSIST;
-    }
-    return APPUSBCMD_OK;
+    return (pwr == SVCPOWER_RUNNING) || AppCore_IsAcFault();
 }

@@ -53,6 +53,8 @@ afhænger derfor ikke af MCC.
 | `test_svc_debounce` | Generisk tick-debouncer, begge flanker og starttilstand | #8, TST-57 |
 | `test_svc_volume` | Relæ-indeks pr. kanal, start/max, make-before-break, latest wins og failsafe | TST-02, FR-301, NFR-004, NFR-005 |
 | `test_app_volrepeat` | Tryk-hold-gentagelse for volumen | TST-02, FR-304 |
+| `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback) | TST-06, #10 |
+| `test_app_standby` | Auto Standby: nedtælling, advarsel og udløb med tids-mock | FR-107, FR-816, #10 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

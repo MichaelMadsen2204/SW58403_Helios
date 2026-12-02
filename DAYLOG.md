@@ -25,7 +25,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
   | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **Flettet** 2026-12-01 (PR #33, `054baa3`). 105 |
   | `feat/app2-volume` | #9 | Volumen, level match, make-before-break, `SvcVolume_TakeFault()` | **Flettet** 2026-12-01 (PR #34, `ff3009d`). 63 |
-  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby (0x0D, flyttes til 0x0E) | 45 |
+  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby på 0x0E, rollback | Rebaset 2026-12-01, review-skridt 1–4 af 7 grønne i CI (`48c83ee`). 50 |
   | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
 - Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel"). De 7
   review-beslutninger er taget 2026-12-01 og står også som kommentarer. `cfg_product` er nyt
@@ -36,24 +36,23 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-1. **Ryd lokale hjælpe-branches** på arbejds-pc'en. De kræver `git branch -D`, som
-   guardrail-hooken blokerer fra Claude, så Michael sletter dem selv: `backup/app2-ir-presquash`
-   (`49e4a7e`, PR #33 er flettet), `squash/app2-volume` (= `ed74cf5`) og
-   `backup/app2-volume-presquash` (`3f41a72`, PR #34 er flettet). Når overdragelses-PR'en er
-   flettet, kan `wip/2026-11-30` også slettes, lokalt og på origin. Næste session starter en ny
-   `wip/<dato>` fra main.
-2. **Ret review-fundene** på #10–#11 i flet-rækkefølgen. Næste er #10 (`feat/app2-persist`).
-   Beslutningerne står som kommentarer på issues. Kan køres AFK.
-   - **#10 og volumengrænserne:** `cfg_settings.h` fjerner `CFG_SETTINGS_STARTLVL_MAX`/`MAXLVL_MAX`
-     og bruger `cfg_volume.h`. `svc_settings` klemmer max til 20–84 og max ≥ start (beslutning på
-     #9). PRD §9.41-rækken "startLvl, maxLvl" rettes til FR-303 via en PRD-branch til main.
+1. **#10 (`feat/app2-persist`), review-skridt 5–7.** Skridt 1–4 er grønne i CI (se log).
+   - **Skridt 5, småfund:** `app_standby.h:27-29` bruger `APP_STANDBY_`, mens `.c` bruger
+     `APPSTANDBY_` (§2 c). Der mangler tests for øverste gyldige værdi af balance (12) og
+     pcmFilter (7). (Timeout-fundet er lukket, se log.)
+   - **Skridt 6:** Den navngivne undtagelse i CONVENTIONS §1 for `svc_settings`
+     (`CfgSettings_LoadModel`/`SetLoaded` kun ved load og defaults). Teksten står i
+     beslutningskommentaren på #10.
+   - **Skridt 7:** Squash rød ind i grøn (`cherry-pick -n` parvis, træet bit-identisk), og opret en
+     backup-branch før `update-ref`. Så åbnes PR'en, og der ventes på grøn CI.
+   - **PRD-branch til main (separat):** 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11) og
+     §9.41-rækken "startLvl, maxLvl" → FR-303 (max 20–84).
    - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
      kommer den grønne commit. Begge squashes før merge.
-   - **#27 er stadig åben:** #8 bruger nu `CFG_PRODUCT_*`. Når #11 (uart) rebases, gælder det
-     samme for `app_uartfmt.c:24, 33`. Når #10 rebases, skal `CFG_SETTINGS_INPUT_COUNT`
-     defineres ud fra `cfg_product.h` (én kilde). #9 gør det allerede for
-     `CFG_VOLUME_FIRST_DIGITAL_INP`. Luk #27, når #11 er flettet.
-   - Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra app-laget.
+2. **Derefter #11 (`feat/app2-uart`)**, som er 65+ commits bag main. Rebase, og ret
+   review-fundene. `app_uartfmt.c:24, 33` skal bruge `CFG_PRODUCT_*`. Luk #27, når #11 er flettet.
+   - Kendt: Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra
+     app-laget.
 3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → ~~volume~~ → persist → uart.
    Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
    så hver fletning efter den første giver en triviel konflikt.
@@ -73,6 +72,37 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-01 (#10 rebaset, review-skridt 1–4)
+
+- Hjælpe-branches (`backup/*`, `squash/app2-volume`, `wip/2026-11-30`) var allerede væk, både
+  lokalt og på origin.
+- **Skridt 1:** `feat/app2-persist` er rebaset på main (`bd982de` → `8851e6e`), og der er
+  force-pushet med lease. Den eneste konflikt var den trivielle i `CMakeLists.txt` og
+  `tests/README.md`.
+- **Skridt 2, én kilde** (rød `d3fdf48`, grøn `f41c0ca`):
+  - `cfg_settings.h` afleder inputantal og level match-antal af `cfg_product.h` og balance-,
+    level match- og volumendefaults af `cfg_volume.h`.
+  - `STARTLVL_MAX`/`MAXLVL_MAX` er fjernet. Load klemmer start til 0–66, max til 20–84 og
+    max ≥ start.
+  - Max under 20 fra en 1.0-EEPROM bliver nu til 20. Legacy accepterede det.
+- **Skridt 3, Auto Standby på 0x0E** (rød `f4e1973`, 6 fejl, alle på adressen; grøn `cf968b7`):
+  - 0x0D er nu reserveret og skrives tilbage uændret.
+  - En test viser, at en 1 på 0x0D ignoreres.
+- **Skridt 4, rollback** (rød `b51fe16`, præcis de 2 nye fejl; grøn `48c83ee`):
+  - `WriteDefaults` læser den gamle level match-side før skrivning, og rollback gendanner hele
+    0x10–0x1F.
+  - `s_page0Raw` sættes altid tilbage til de gamle reserverede bytes efter rollback.
+  - Fejler læsningen, skrives intet. Det er testet i den grønne commit.
+- CI er grøn på `48c83ee`: 19/19 og rød-beviset holder. Lokalt er bygget og vagterne grønne, mens
+  test-`.exe`'erne blokeres af Defender (HOST-001).
+- **Timeout-fundet** (OBS fra skridt 5) er lukket. Michael pegede på, at en ændring af timeouten
+  selv er en betjening, der nulstiller nedtællingen, så "slukker straks" kan ikke ske fra GUI
+  eller IR. Den resterende vej var UART (#11), hvis set-kommandoen ikke regnes som betjening.
+  **Beslutning:** `AppStandby_SetTimeoutHours()` kalder selv `NoteActivity()`, så det gælder
+  uanset kilde (rød `f8689b9`: præcis den nye test fejlede).
+- ⚠️ Ikke rettet endnu: review-skridt 5–7 (se Næste skridt 1). Intet er target-bygget.
+- Udskudt: firmware-review og ordbog (let afslutning). Nye begreber: ingen.
 
 ### 2026-12-01 (overdragelsen flettet til main, hook rettet)
 

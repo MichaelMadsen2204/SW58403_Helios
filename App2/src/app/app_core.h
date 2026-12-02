@@ -71,9 +71,12 @@ void AppCore_Init(void);
 AppCore_AcResult_t AppCore_AcCheck(void);
 
 /* Sand på fejlskærmen; GetAcVerdict giver da hvilken (LEFT_MISSING, WRONG_VOLTAGE eller
-   SETTING_UNREADABLE). */
+   SETTING_UNREADABLE). Gentjekket kan skifte skærm, når settingen var ulæselig ved checket
+   (review af PR #47): LEFT_MISSING -> SETTING_UNREADABLE, når forsyningen kommer, men EEPROM
+   stadig fejler, og SETTING_UNREADABLE -> WRONG_VOLTAGE, når settingen kan læses, men ikke
+   matcher. */
 bool                AppCore_IsAcFault(void);
-AppCore_AcVerdict_t AppCore_GetAcVerdict(void);   /* seneste AC-checks udfald, til næste check */
+AppCore_AcVerdict_t AppCore_GetAcVerdict(void);   /* seneste udfald: AC-checket eller gentjekket */
 
 /*
  * Kaldes hvert main-loop-gennemløb. På fejlskærmen: LED-blink, gentjek og software-reset ved

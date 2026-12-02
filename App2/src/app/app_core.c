@@ -165,6 +165,8 @@ static bool AcRecheckMatches(void)
         uint8_t stored = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
         if (SvcSettings_LoadVoltageSetting(&stored) != SVCSETTINGS_OK)
         {
+            /* Forsyningen er der, så fejlen er settingen (review af PR #47, punkt 1). */
+            s_acVerdict = APPCORE_AC_SETTING_UNREADABLE;
             return false;
         }
         if (stored == CFG_PRODUCT_VOLTAGE_UNPROGRAMMED)
@@ -175,7 +177,17 @@ static bool AcRecheckMatches(void)
         {
             stored = CFG_PRODUCT_VOLTAGE_HIGH;
         }
-        return SvcSystem_MeasureAcVariant() == stored;
+        /* Læsbar igen: herfra er det den almindelige mismatch-skærm, og gentjekket læser ikke
+           EEPROM mere (review af PR #47, punkt 2). */
+        s_settingUnreadable = false;
+        s_haveExpected      = true;
+        s_expected          = stored;
+        if (SvcSystem_MeasureAcVariant() != stored)
+        {
+            s_acVerdict = APPCORE_AC_WRONG_VOLTAGE;
+            return false;
+        }
+        return true;
     }
     return !s_haveExpected || (SvcSystem_MeasureAcVariant() == s_expected);
 }

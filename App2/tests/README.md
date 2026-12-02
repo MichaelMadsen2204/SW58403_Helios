@@ -53,7 +53,7 @@ afhænger derfor ikke af MCC.
 | `test_svc_debounce` | Generisk tick-debouncer, begge flanker og starttilstand | #8, TST-57 |
 | `test_svc_volume` | Relæ-indeks pr. kanal, start/max, make-before-break, latest wins og failsafe | TST-02, FR-301, NFR-004, NFR-005 |
 | `test_app_volrepeat` | Tryk-hold-gentagelse for volumen | TST-02, FR-304 |
-| `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback) | TST-06, #10 |
+| `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback, boot-tæller og spændingssetting) | TST-06, #10, §9.40, #16 |
 | `test_app_standby` | Auto Standby: nedtælling, advarsel og udløb med tids-mock | FR-107, FR-816, #10 |
 | `test_app_health` | SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering, navigation og `$C`'s bitmaske. Låser tidskriterierne i `cfg_health.h` | TST-50, FR-830, §6 |
 | `test_svc_system` | AC-majoriteten på `AC_RESULT` og `AC_RESET`, SP_RELAY, indgange og systemhandlinger | TST-53, FR-108, §9.4 |

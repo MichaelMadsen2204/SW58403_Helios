@@ -10,6 +10,7 @@
  *  - Level match har sin egen side (0x10) og sin egen save, som i 1.0.
  *  - Fabriksreset bevarer pickup (§10.4), og første boot giver MM (§9.37).
  *  - Fabriksreset kræver loaded (FR-1002). Kun Load's tom-EEPROM-vej skriver defaults uden.
+ *  - Boot-tælleren er 16 bit på 0x84 som i 1.0 ([D333]: 32 bit på 0x070), §9.40.
  */
 #include "svc_settings.h"
 #include "cfg/cfg_settings.h"
@@ -379,6 +380,41 @@ SvcSettings_Status_t SvcSettings_FactoryReset(void)
         return SVCSETTINGS_ERR_NOT_LOADED;
     }
     return WriteDefaults(CfgSettings_GetAll()->pickupSel);   /* restore bevarer pickup (§10.4) */
+}
+
+/* Boot-tæller (§9.40): [D333] svc_settings.c:191-229 med Helios' bredde og adresse. */
+SvcSettings_Status_t SvcSettings_SaveBootCount(uint16_t count)
+{
+    if (count > SVCSETTINGS_BOOTCOUNT_MAX)
+    {
+        return SVCSETTINGS_ERR_PARAM;   /* 0xFFFF er "tom" og ville blive læst som 0 */
+    }
+    /* Ingen persist-guard (se svc_settings.h). Pakkes eksplicit LSB-først som 1.0: layoutet er en
+       kontrakt mod enheder i marken og må ikke afhænge af CPU'ens endianness. */
+    uint8_t raw[DRV_EEPROM_BOOTCOUNT_LEN];
+    raw[0] = (uint8_t)(count & 0xFFu);
+    raw[1] = (uint8_t)((count >> 8) & 0xFFu);
+    return MapEepromStatus(DrvEeprom_Update(DRV_EEPROM_ADDR_BOOTCOUNT, raw, sizeof raw));
+}
+
+SvcSettings_Status_t SvcSettings_LoadBootCount(uint16_t* count)
+{
+    if (count == NULL)
+    {
+        return SVCSETTINGS_ERR_PARAM;
+    }
+    uint8_t raw[DRV_EEPROM_BOOTCOUNT_LEN];
+    const SvcSettings_Status_t st =
+        MapEepromStatus(DrvEeprom_Read(DRV_EEPROM_ADDR_BOOTCOUNT, raw, sizeof raw));
+    if (st != SVCSETTINGS_OK)
+    {
+        return st;   /* *count urørt ved fejl */
+    }
+    const uint16_t v = (uint16_t)((uint16_t)raw[0] | ((uint16_t)raw[1] << 8));
+    /* To slettede bytes = aldrig skrevet = nul tændinger. Grænsen SVCSETTINGS_BOOTCOUNT_MAX ligger
+       netop én under, så en mættet tæller ikke kan forveksles med en tom. */
+    *count = (v == 0xFFFFu) ? 0u : v;
+    return SVCSETTINGS_OK;
 }
 
 SvcSettings_Status_t SvcSettings_LoadVoltageSetting(uint8_t* voltage)

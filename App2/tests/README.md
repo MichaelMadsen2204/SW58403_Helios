@@ -68,6 +68,7 @@ afhænger derfor ikke af MCC.
 | `test_svc_input` | Relæbits, −6 dB, maxInp og tilgængelighed ud fra modulerne, validering ved tænding | TST-03, FR-200–204, §9.14 |
 | `test_svc_mute` | Mute-rækkefølgen, transition og hold (analog og digital), generationstæller, user-mute på tværs af digitale skift, DAC-gaten, failsafe, mute-lås og Abort | TST-01, FR-202, FR-310, FR-404, §9.11, §9.13, §9.32, NFR-005 |
 | `test_app_audio_ctrl` | Audio-politikken mod de rigtige services: inputskift med relæbits, −6 dB, hold og maxInp, volumen- og mute-regler, menu, USB-lock-gaten, failsafe og mute-låsen. `svc_dac` er en seam (`mock_svc_dac`) til #15 | TST-01, TST-03, TST-04, FR-200–207, FR-305, FR-310, FR-314, FR-404 |
+| `test_svc_usb` | Servicestickens transport: én behandling pr. mount, gate, ekko, gammel kvittering fjernes først, behandlingstid | TST-56, FR-1300, FR-1302, #16 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

@@ -99,6 +99,9 @@ add_unity_test(test_app_standby tests/test_app_standby.c ${SRC_DIR}/app/app_stan
 
 # SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering og navigation (#14, TST-50, FR-830).
 add_unity_test(test_app_health tests/test_app_health.c ${SRC_DIR}/app/app_health.c)
+# USB-servicestick (#16, TST-56): transporten mod drv_usbmsd-mocken.
+add_unity_test(test_svc_usb tests/test_svc_usb.c ${SRC_DIR}/svc/svc_usb.c
+               ${MOCK_DIR}/mock_drv_usbmsd.c ${MOCK_DIR}/mock_drv_dbglog.c ${MOCK_DIR}/mock_drv_time.c)
 
 # System-indgange, AC-majoritet og systemhandlinger (#13, TST-53).
 add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system.c

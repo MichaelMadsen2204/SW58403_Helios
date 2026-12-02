@@ -1,0 +1,109 @@
+/*
+ * app_health.h — Application Layer: systemfejl til SYSTEM ERROR-skærmen (PRD FR-830, §6; TST-50).
+ *
+ * Mekanismen er [D333]'s app_health (SW_U3_REBUILD @ fe1787d, host-testet, skærmen bænkbevist i
+ * D333 #392): fejlkoder 'E' + undersystem + fejlmåde, to niveauer, undertrykkelse af følgefejl,
+ * kvittering af de ikke-blokerende koder og navigation. Kodetabellen er Helios' (FR-830):
+ *   1x = I2C2 og U26 (0x23), 2x = volumen-expanderne U16/U20 og I2C3, 3x = DAC, 4x = watchdog.
+ * Niveauer:
+ *   - blokerende (E11–E24): forforstærkeren kan ikke styres eller er låst i mute. Skærmen står til
+ *     standby, uden OK-knap. Koden latcher til næste Init (= næste tænding, FR-830 "Switch off and
+ *     on" og §9.32).
+ *   - ikke-blokerende (E31, E41, E42): kan kvitteres med OK. En kvitteret E31 vises først igen ved
+ *     en ny eskalering, E41/E42 hører til denne boot.
+ *
+ * Helios-forskel fra [D333]: kilderne findes endnu ikke i App2, og volumenfejlen kommer som en
+ * hændelse (SvcVolume_TakeFault, beslutning 2026-12-01 på #9). Derfor læser modulet ikke
+ * Service-gettere selv. Kompositionsroden sender kildernes tilstand ind med AppHealth_Update()
+ * hvert tick (CONVENTIONS §1, App kender Service), og app_health latcher de blokerende koder.
+ * Alle funktioner er main-loop only. Host-testbar uden mocks.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum
+{
+    APPHEALTH_OK = 0,
+    APPHEALTH_ERR_PARAM,    /* buf == NULL eller len == 0 */
+    APPHEALTH_ERR_BUFFER,   /* bufferen kan ikke rumme alle viste koder (afkortet ved en kodegrænse) */
+} AppHealth_Status_t;
+
+/* Fejlkoderne (tallet efter 'E' på skærmen), FR-830. */
+#define APPHEALTH_CODE_I2C2_SDA_STUCK        11u   /* blokerende */
+#define APPHEALTH_CODE_I2C2_SCL_STUCK        12u   /* blokerende */
+#define APPHEALTH_CODE_U26_UNRESPONSIVE      13u   /* blokerende, undertrykt ved E11/E12 */
+#define APPHEALTH_CODE_EXPANDER_L_DEAD       21u   /* blokerende, U16 (0x22), undertrykt ved E23/E24 */
+#define APPHEALTH_CODE_EXPANDER_R_DEAD       22u   /* blokerende, U20 (0x23), undertrykt ved E23/E24 */
+#define APPHEALTH_CODE_I2C3_SDA_STUCK        23u   /* blokerende */
+#define APPHEALTH_CODE_I2C3_SCL_STUCK        24u   /* blokerende */
+#define APPHEALTH_CODE_DAC_SELECT_ESCALATED  31u   /* ikke-blokerende (§9.19) */
+#define APPHEALTH_CODE_REBOOT_LOOP           41u   /* ikke-blokerende (NFR-013) */
+#define APPHEALTH_CODE_WATCHDOG_REBOOT       42u   /* ikke-blokerende, udelukket af E41 */
+
+/* Største antal koder, der kan vises samtidig (FR-830): én af E11–E13, E21+E22 eller én af
+   E23/E24, E31 og én af E41/E42. */
+#define APPHEALTH_CODES_MAX       5u
+/* Tekstlængde: hver kode er "Exx" + ét skilletegn (mellemrum eller den afsluttende NUL). */
+#define APPHEALTH_CODE_TEXT_LEN   4u
+#define APPHEALTH_TEXT_SIZE       (APPHEALTH_CODES_MAX * APPHEALTH_CODE_TEXT_LEN)
+
+/* En bus' latchede fejlslags (I2C2 og I2C3 har samme tællere, FR-830). */
+typedef enum
+{
+    APPHEALTH_BUS_OK = 0,
+    APPHEALTH_BUS_STUCK_SDA,
+    APPHEALTH_BUS_STUCK_SCL,
+} AppHealth_BusFault_t;
+
+/*
+ * Kildernes tilstand, som kompositionsroden sender ind hvert tick. Hvert felt er kildens eget,
+ * allerede kvalificerede kriterium (tiderne står i cfg_health.h); app_health tæller ikke tid.
+ */
+typedef struct
+{
+    AppHealth_BusFault_t i2c2;               /* E11/E12 */
+    bool                 u26Unresponsive;    /* E13: T_E13 uden OK-læsning af U26 */
+    bool                 expanderDeadL;      /* E21: U16's budget er brugt */
+    bool                 expanderDeadR;      /* E22: U20's budget er brugt */
+    AppHealth_BusFault_t i2c3;               /* E23/E24 */
+    bool                 dacSelectEscalated; /* E31: DAC-indgangsvalgets budget er brugt */
+    uint32_t             dacEscalationCount; /* tæller eskaleringer; en ny slipper kvitteringen */
+    bool                 rebootLoop;         /* E41: reboot-loftet er nået i denne boot */
+    bool                 watchdogReboot;     /* E42: denne boot skyldtes en watchdog-reset */
+} AppHealth_Sources_t;
+
+/* Ny tænd-cyklus: ryd latches, kvitteringer, kildernes tilstand og dirty-flaget. */
+void AppHealth_Init(void);
+
+/*
+ * Kildernes tilstand for dette tick (src == NULL ignoreres). De blokerende koder latcher: en
+ * bus' slags fastfryses ved første latch, og intet ryddes før Init. E31, E41 og E42 følger
+ * kilden.
+ * Kalder: kompositionsroden (app.c, target-wiring i et HITL-issue).
+ */
+void AppHealth_Update(const AppHealth_Sources_t *src);
+
+/* True når skærmen skal vises: en blokerende kode er aktiv, eller en ikke-blokerende er aktiv og
+   ukvitteret. Kalder: gui_system_error (OK-knappen forlader kun, når intet er tilbage). */
+bool AppHealth_ShouldShow(void);
+
+/* True når mindst én blokerende kode vises (skærmen står til standby, ingen OK-knap).
+   Kalder: gui_system_error skjuler OK-knappen. */
+bool AppHealth_IsBlocking(void);
+
+/*
+ * Skriv de viste koder som ASCII, fx "E11 E21 E22 E31 E41" (stigende kodeorden, mellemrum imellem,
+ * NUL-termineret). Viste koder = de blokerende efter undertrykkelse + de ukvitterede
+ * ikke-blokerende, samme mængde som ShouldShow. Ingen viste koder → tom streng og OK. For lille
+ * buffer → så mange hele koder, der er plads til, og ERR_BUFFER.
+ * Kalder: gui_system_error's kodefelt.
+ */
+AppHealth_Status_t AppHealth_FormatCodes(char *buf, size_t len);
+
+/* OK-knappen: kvittér de aktive ikke-blokerende koder. E31 vises igen ved næste eskalering
+   (dacEscalationCount har flyttet sig), E41/E42 vises ikke igen før Init. Blokerende koder
+   påvirkes ikke. Kalder: gui_system_error's OK-knap. */
+void AppHealth_AcknowledgeNonBlocking(void);

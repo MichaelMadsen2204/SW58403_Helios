@@ -55,6 +55,7 @@ afhænger derfor ikke af MCC.
 | `test_app_volrepeat` | Tryk-hold-gentagelse for volumen | TST-02, FR-304 |
 | `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback) | TST-06, #10 |
 | `test_app_standby` | Auto Standby: nedtælling, advarsel og udløb med tids-mock | FR-107, FR-816, #10 |
+| `test_app_health` | SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering, navigation og `$C`'s bitmaske. Låser tidskriterierne i `cfg_health.h` | TST-50, FR-830, §6 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

@@ -19,6 +19,9 @@ typedef enum
     MOCKDRVMBEXP_OP_INPUT_RELAY = 0,
     MOCKDRVMBEXP_OP_MINUS6DB,
     MOCKDRVMBEXP_OP_OUTPUT_MUTE,
+    MOCKDRVMBEXP_OP_MODULE_LEDS,   /* value: bit 0 = phono tændt, bit 1 = DAC tændt */
+    MOCKDRVMBEXP_OP_GREEN_BIAS,    /* value: mønstret GB2..GB0 */
+    MOCKDRVMBEXP_OP_COUNT
 } MockDrvMbexp_Op_t;
 
 typedef struct
@@ -28,7 +31,8 @@ typedef struct
     uint32_t          atMs;
 } MockDrvMbexp_Call_t;
 
-/* Nulstil: byte 0 = 0x80 (relæer åbne, ikke output-mutet), byte 2 = 0, tom log, ingen fejl. */
+/* Nulstil: byte 0 = 0x80 (relæer åbne, ikke output-mutet), byte 2 = 0, tom log, ingen fejl,
+   input-byte 1 = 0. */
 void MockDrvMbexp_Reset(void);
 
 /* Vedvarende returværdi for alle Set-kald. */
@@ -46,3 +50,8 @@ MockDrvMbexp_Call_t MockDrvMbexp_GetCall(uint32_t i);   /* 0-baseret */
 /* Shadow-bytes (det, hardwaren ender på efter næste vellykkede flush). */
 uint8_t MockDrvMbexp_GetByte0(void);
 uint8_t MockDrvMbexp_GetByte2(void);
+
+/* Læsningen af input-byte 1 (#15). Logges ikke i Set-loggen, men tælles. Default: 0x00 og OK. */
+void     MockDrvMbexp_SetInputs(uint8_t byte1);
+void     MockDrvMbexp_SetReadReturn(DrvMbexp_Status_t status);
+uint32_t MockDrvMbexp_GetReadCount(void);

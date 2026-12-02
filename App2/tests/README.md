@@ -81,6 +81,8 @@ afhænger derfor ikke af MCC.
 | `test_drv_ak4118` | DIR'ens init, reset, RX-valg og Fs-kode mod `mock_drv_i2c2` | TST-55, FR-203, §9.15 |
 | `test_drv_dacexp` | DAC-modulets expander: init, statusordet og udgangene. AI-bitten ved multi-byte-adgang | TST-55, FR-400, FR-403, §9.62 |
 | `test_svc_dac` | DAC-modulet: init med ventetider, FR-203 som tilstandsmaskine (kanalen efterlades mutet), receiver og filtre ved statusændring, retry med eskalering til E31, helbreds-gaten og S/PDIF-Fs-tilstandsmaskinen. Mod `mock_drv_es9039`, `mock_drv_ak4118` og `mock_drv_dacexp` med fælles log (`mock_dac_log`) | TST-55, TST-04, FR-203, FR-400–405, §9.13, §9.15, §9.19 |
+| `test_svc_iostatus` | I/O-status: hjerteslag hver TIM-80, poll ved INT (TIM-10/13), moduldetektion med LED'er, DAC-prøven med læseudfaldet og E13 | TST-55, FR-403, FR-407, FR-830, §9.63 |
+| `test_svc_greenbias` | Green bias: tærsklerne i begge tabeller, 1.0's mønstre på bit 4–6, AV på indeks 66, skrivning kun ved ændring | TST-54, FR-410, §9.18 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

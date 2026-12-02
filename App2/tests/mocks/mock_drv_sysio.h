@@ -54,6 +54,7 @@ void MockDrvSysio_SetAcReset(bool level);
 void MockDrvSysio_SetLink12V(bool active);
 void MockDrvSysio_SetOnOffButton(bool pressed);
 void MockDrvSysio_SetActivateBootloader(bool active);
+void MockDrvSysio_SetIoExpInt(bool active);   /* #15: IO_EXP_INT, default inaktiv */
 void MockDrvSysio_SetWokeFromDsInt0(bool dsInt0);
 
 /* Køer: de næste læsninger returnerer disse samples i rækkefølge, derefter det faste niveau. */

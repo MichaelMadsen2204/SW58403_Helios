@@ -187,6 +187,15 @@ add_unity_test(test_svc_dac tests/test_svc_dac.c ${SRC_DIR}/svc/svc_dac.c
                ${MOCK_DIR}/mock_drv_es9039.c ${MOCK_DIR}/mock_drv_ak4118.c
                ${MOCK_DIR}/mock_drv_dacexp.c ${MOCK_DIR}/mock_dac_log.c ${MOCK_DIR}/mock_drv_time.c)
 
+# I/O-status: poll ved INT og hjerteslag, moduldetektion, DAC-prøven og E13 (#15, TST-55, FR-403).
+add_unity_test(test_svc_iostatus tests/test_svc_iostatus.c ${SRC_DIR}/svc/svc_iostatus.c
+               ${MOCK_DIR}/mock_drv_mbexp.c ${MOCK_DIR}/mock_drv_dacexp.c ${MOCK_DIR}/mock_dac_log.c
+               ${MOCK_DIR}/mock_drv_sysio.c ${MOCK_DIR}/mock_drv_time.c)
+
+# Green bias på U26 (#15, TST-54, FR-410).
+add_unity_test(test_svc_greenbias tests/test_svc_greenbias.c ${SRC_DIR}/svc/svc_greenbias.c
+               ${MOCK_DIR}/mock_drv_mbexp.c ${MOCK_DIR}/mock_drv_time.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

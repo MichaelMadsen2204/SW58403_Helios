@@ -29,6 +29,8 @@ static bool              s_postRestartHold;
 static uint32_t          s_postHoldMs;
 static void             *s_postCtxSeen;
 static uint32_t          s_now;
+static bool              s_closeOk;         /* closeInputRelay lykkes */
+static bool              s_dacOk;           /* setDacMute lykkes */
 
 static void Log(char c)
 {
@@ -53,8 +55,8 @@ static bool FakeVolBusy(void)
 static bool FakeVolFaulted(void)        { return s_volFaulted; }
 static bool FakeWillAutoMute(void)      { return s_willAutoMute; }
 static void FakeOpenRelays(void)        { Log('O'); }
-static void FakeCloseRelay(void)        { Log('C'); }
-static void FakeSetDacMute(bool m)      { Log(m ? 'M' : 'U'); }
+static bool FakeCloseRelay(void)        { Log('C'); return s_closeOk; }
+static bool FakeSetDacMute(bool m)      { Log(m ? 'M' : 'U'); return s_dacOk; }
 static SvcMute_DacGate_t FakeGate(void) { return s_gate; }
 static void FakeLockOutput(void)        { Log('L'); }
 
@@ -110,6 +112,8 @@ void setUp(void)
     s_postHoldMs      = 0u;
     s_postCtxSeen     = NULL;
     s_now             = 1000u;
+    s_closeOk         = true;
+    s_dacOk           = true;
     MockDrvTime_Reset();
     MockDrvTime_SetMs(s_now);
     SvcMute_Init(&k_ops);
@@ -585,8 +589,9 @@ void test_SvcMute_LockMutedLocksOutputImmediately(void)
 {
     SvcMute_LockMuted();
 
-    TEST_ASSERT_EQUAL_STRING("L", s_log);
+    TEST_ASSERT_EQUAL_STRING("LO", s_log);       /* output-mute og åbne relæer, som D333 */
     TEST_ASSERT_TRUE(SvcMute_IsLockedMuted());
+    TEST_ASSERT_TRUE(SvcMute_IsRelayMuted());
     TEST_ASSERT_TRUE(SvcMute_GetDirtyFlag());
 }
 
@@ -600,7 +605,7 @@ void test_SvcMute_LockMutedHoldExpiryDoesNotUnmute(void)
     SvcMute_RequestTransitionMute(PostAction, NULL, true);
     RunMs(50u + SVCMUTE_T_HOLD_SHORT_MS + 50u);
 
-    TEST_ASSERT_EQUAL_STRING("OP", s_log);  /* intet niveau 0 (død expander), intet C eller R */
+    TEST_ASSERT_EQUAL_STRING("P", s_log);   /* låsen har åbnet relæerne; intet C eller R */
     TEST_ASSERT_TRUE(SvcMute_IsIdle());
 }
 
@@ -626,10 +631,12 @@ void test_SvcMute_LockMutedUserAndAutoUnmuteDoNotUnmute(void)
 void test_SvcMute_LockMutedNoDacUnmuteWhilePlaying(void)
 {
     s_gate = SVCMUTE_DAC_GATE_OPEN;
+    TickNow();                                   /* spiller: kanalen er åben */
+    ClearLog();
     SvcMute_LockMuted();
     RunMs(20u);
 
-    TEST_ASSERT_EQUAL_STRING("L", s_log);
+    TEST_ASSERT_EQUAL_STRING("LOM", s_log);      /* relæer og DAC-kanal mutes også */
 }
 
 void test_SvcMute_LockMutedSurvivesAbortClearedByInit(void)
@@ -663,6 +670,71 @@ void test_SvcMute_LockMutedRejectedAutoUnmuteDoesNotStarveUserMute(void)
 
     TEST_ASSERT_FALSE(SvcMute_IsAutoMutedAtZero());
     TEST_ASSERT_TRUE(SvcMute_IsUserMuted());
+}
+
+/* ---------------------------------------------------------------- fejlet unmute (NFR-005) */
+
+/* Kan relæet ikke lukkes (fx fordi −6 dB ikke kunne skrives), forbliver der mutet uden at
+   gendanne niveauet, og der prøves ikke igen af sig selv. En ny unmute-request prøver igen. */
+void test_SvcMute_FailedRelayCloseStaysMutedUntilNewRequest(void)
+{
+    UserMuted();
+    s_closeOk = false;
+
+    SvcMute_RequestUserUnmute();
+    RunMs(50u);
+    TEST_ASSERT_EQUAL_STRING("C", s_log);        /* intet R: niveauet forbliver på 0 */
+    TEST_ASSERT_TRUE(SvcMute_IsRelayMuted());
+    TEST_ASSERT_TRUE(SvcMute_IsUnmuteFailed());
+
+    RunMs(1000u);
+    TEST_ASSERT_EQUAL_STRING("C", s_log);        /* intet automatisk gen-forsøg */
+
+    s_closeOk = true;
+    SvcMute_RequestUserUnmute();
+    RunMs(50u);
+    TEST_ASSERT_EQUAL_STRING("CCR", s_log);
+    TEST_ASSERT_FALSE(SvcMute_IsRelayMuted());
+    TEST_ASSERT_FALSE(SvcMute_IsUnmuteFailed());
+}
+
+void test_SvcMute_FailedRelayCloseAtHoldExpiryStaysMuted(void)
+{
+    s_postRestartHold = true;
+    s_postHoldMs      = SVCMUTE_T_HOLD_SHORT_MS;
+    s_closeOk         = false;
+
+    SvcMute_RequestTransitionMute(PostAction, NULL, true);
+    RunMs(50u + SVCMUTE_T_HOLD_SHORT_MS + 100u);
+
+    TEST_ASSERT_EQUAL_STRING("ZOPC", s_log);
+    TEST_ASSERT_TRUE(SvcMute_IsRelayMuted());
+    TEST_ASSERT_TRUE(SvcMute_IsUnmuteFailed());
+}
+
+/* En fejlet DAC-skrivning spejles ikke, og gaten prøver igen tidligst efter 500 ms. */
+void test_SvcMute_FailedDacWriteIsRetriedAfterRetryTime(void)
+{
+    s_gate = SVCMUTE_DAC_GATE_OPEN;
+    TickNow();
+    ClearLog();
+    s_dacOk = false;
+    s_gate  = SVCMUTE_DAC_GATE_CLOSED;            /* lock tabt */
+
+    RunMs(3u);
+    TEST_ASSERT_EQUAL_STRING("M", s_log);
+    TEST_ASSERT_FALSE(SvcMute_IsDacMuted());      /* ikke spejlet */
+
+    RunMs(SVCMUTE_T_DAC_RETRY_MS - 10u);
+    TEST_ASSERT_EQUAL_STRING("M", s_log);         /* ingen I²C hvert tick */
+
+    s_dacOk = true;
+    RunMs(20u);
+    TEST_ASSERT_EQUAL_STRING("MM", s_log);
+    TEST_ASSERT_TRUE(SvcMute_IsDacMuted());
+
+    RunMs(1000u);
+    TEST_ASSERT_EQUAL_STRING("MM", s_log);
 }
 
 /* ---------------------------------------------------------------- Abort */
@@ -725,6 +797,10 @@ int main(void)
     RUN_TEST(test_SvcMute_LockMutedNoDacUnmuteWhilePlaying);
     RUN_TEST(test_SvcMute_LockMutedSurvivesAbortClearedByInit);
     RUN_TEST(test_SvcMute_LockMutedRejectedAutoUnmuteDoesNotStarveUserMute);
+    /* fejlet unmute og DAC-skrivning */
+    RUN_TEST(test_SvcMute_FailedRelayCloseStaysMutedUntilNewRequest);
+    RUN_TEST(test_SvcMute_FailedRelayCloseAtHoldExpiryStaysMuted);
+    RUN_TEST(test_SvcMute_FailedDacWriteIsRetriedAfterRetryTime);
     /* Abort */
     RUN_TEST(test_SvcMute_AbortMidSequenceStaysIdleAcrossManyTicks);
     return UNITY_END();

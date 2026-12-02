@@ -28,6 +28,7 @@ static bool    s_inMenu;
 static bool    s_ready;
 static bool    s_dirty;
 static bool    s_fault;            /* læs og ryd, se AppAudioCtrl_TakeFault */
+static bool    s_minus6Failed;     /* −6 dB for s_curInp er ikke skrevet (D333 #231) */
 /* gæld: #10, #15 — modulerne og indstillingerne er en RAM-kopi, som app.c giver med SetModules
    og SetSettings. Når cfg_settings (#10) og svc_iostatus (#15) er flettet, læses de derfra, og
    kopien udgår (én kilde). */
@@ -85,27 +86,51 @@ static void OpOpenRelays(void)
     }
 }
 
-static void OpCloseRelay(void)
+/* Unmute-punktet for relæerne. Returnerer false, så svc_mute forbliver mutet uden at gendanne
+   niveauet (NFR-005), når:
+     - intet input er valgt endnu (s_curInp == 0, før første SetInput): ingen skrivning, ingen fejl,
+     - −6 dB for inputtet ikke er skrevet (D333 #231): det skrives igen først, og fejler det
+       stadig, lukkes relæet ikke, ellers spiller input 4 og 5 6 dB for højt,
+     - lukningen fejler. Shadowen i drv_mbexp står da på lukket, men svc_mute regner relæerne for
+       åbne og niveauet for 0, så brugerens næste unmute skriver relæet igen.
+   Fejlene rapporteres opad (TakeFault). */
+static bool OpCloseRelay(void)
 {
-    /* best-effort: som OpOpenRelays. Fejler lukningen, er der stille, til næste skrivning til
-       byte 0 flusher shadowen (brugerens næste mute, unmute eller inputskift); fejlen rapporteres
-       opad (TakeFault). */
+    if (s_curInp == 0u)
+    {
+        return false;
+    }
+    if (s_minus6Failed)
+    {
+        if (SvcInput_Select(s_curInp) != SVCINPUT_OK)
+        {
+            s_fault = true;
+            return false;
+        }
+        s_minus6Failed = false;
+    }
     if (SvcInput_CloseRelay(s_curInp) != SVCINPUT_OK)
     {
         s_fault = true;
+        return false;
     }
+    return true;
 }
 
-static void OpSetDacMute(bool mute)
+/* DAC-kanalen (kontrakten i svc_dac.h). En fejl rapporteres; svc_mute spejler den ikke og prøver
+   igen tidligst efter SVCMUTE_T_DAC_RETRY_MS. */
+static bool OpSetDacMute(bool mute)
 {
     if (!s_dac)
     {
-        return;
+        return true;
     }
-    /* best-effort: DAC-modulets helbred ejes af svc_dac (#15): en DAC, der ikke svarer, lukker
-       dens helbreds-gate, og et fejlet valg prøves igen og eskalerer til E31 (§9.19). Kanalen
-       skrives igen ved næste gate-ændring eller mute-sekvens. */
-    (void)SvcDac_SetChannelMute(mute);
+    if (SvcDac_SetChannelMute(mute) != SVCDAC_OK)
+    {
+        s_fault = true;
+        return false;
+    }
+    return true;
 }
 
 /* FR-404: på USB unmutes kanalen kun med kabel og lock. S/PDIF gates ikke (DAC'ens automute).
@@ -130,9 +155,9 @@ static SvcMute_DacGate_t OpDacGate(void)
 
 static void OpLockOutput(void)
 {
-    /* best-effort: drv_mbexp's shadow holder output-mute-bitten, så næste vellykkede skrivning
-       til byte 0 flusher den. Relæerne er desuden åbne, når låsen holder muten. Fejlen
-       rapporteres opad (TakeFault). */
+    /* best-effort: svc_mute åbner også input-relæerne ved låsen (D333 #366), så lyden er væk,
+       selvom denne skrivning fejler; bit 7 står i drv_mbexp's shadow og skrives med næste
+       vellykkede skrivning til byte 0 (relæerne). Fejlen rapporteres opad (TakeFault). */
     if (SvcInput_LockOutputMute() != SVCINPUT_OK)
     {
         s_fault = true;
@@ -145,9 +170,12 @@ static void OpLockOutput(void)
    Relæet lukkes af svc_mute's unmute efter holdet. */
 static void DoInputSwitch(uint8_t inp)
 {
-    if (SvcInput_Select(inp) != SVCINPUT_OK)
+    /* −6 dB skal være skrevet, før relæet lukkes (D333 #231). Fejler skrivningen, prøver
+       OpCloseRelay igen ved unmuten og holder muten, hvis det stadig fejler. */
+    s_minus6Failed = (SvcInput_Select(inp) != SVCINPUT_OK);
+    if (s_minus6Failed)
     {
-        s_fault = true;   /* best-effort: −6 dB-shadowen flushes af næste byte 2-skrivning */
+        s_fault = true;
     }
     ApplyVolumeContext(inp);
 
@@ -198,6 +226,7 @@ void AppAudioCtrl_Init(void)
     s_ready                = false;
     s_dirty                = false;
     s_fault                = false;
+    s_minus6Failed         = false;
     s_phono                = false;
     s_dac                  = false;
 
@@ -259,9 +288,15 @@ void AppAudioCtrl_SetReady(bool ready)
 {
     if (!ready && s_ready)
     {
-        /* Et sluk midt i en åben menu giver intet MenuExit (D333 #205). */
+        /* Et sluk midt i en åben menu giver intet MenuExit (D333 #205). På samme måde kan et sluk
+           ramme mellem SetInput og post-actionen: SvcMute_Abort (samme STOPPING-kant) dropper
+           transitionen, så det ventende skift skal ryddes her, ellers spærrer det volumen og
+           auto-politikken efter næste tænding. Det gemte input er s_curInp. */
         s_inMenu               = false;
         s_menuUserMutedAtEntry = false;
+        s_switchPending        = false;
+        s_pendingAnalog        = false;
+        s_pendingInput         = s_curInp;
     }
     s_ready = ready;
 }
@@ -326,9 +361,9 @@ static void AfterVolumeChange(uint8_t prev, uint8_t now)
     }
     else if (now > prev)
     {
-        if (SvcMute_IsUserMuted())
+        if (SvcMute_IsUserMuted() || SvcMute_IsUnmuteFailed())
         {
-            SvcMute_RequestUserUnmute();
+            SvcMute_RequestUserUnmute();             /* også et nyt forsøg efter en fejlet unmute */
         }
         if (SvcMute_IsAutoMutedAtZero())
         {
@@ -379,9 +414,9 @@ AppAudioCtrl_Status_t AppAudioCtrl_ToggleUserMute(void)
     {
         return APPAUDIO_REJECTED;                          /* FR-310 */
     }
-    if (SvcMute_IsUserMuted())
+    if (SvcMute_IsUserMuted() || SvcMute_IsUnmuteFailed())
     {
-        SvcMute_RequestUserUnmute();
+        SvcMute_RequestUserUnmute();   /* efter en fejlet unmute er tasten et nyt forsøg */
     }
     else
     {

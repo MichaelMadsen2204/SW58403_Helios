@@ -48,7 +48,15 @@ typedef struct
    ønsket til gen-forsøg (§9.19). */
 SvcDac_Result_t SvcDac_SelectInput(uint8_t inp);
 
-/* DAC-kanalens mute (ES9039 register 86). Kaldes kun af svc_mute via App. */
+/*
+ * DAC-kanalens mute (ES9039 register 86). Kaldes kun af svc_mute via App.
+ *
+ * Gen-forsøgs-kontrakt (til #15): Returnerer alt andet end SVCDAC_OK, regner kalderen kanalen for
+ * uændret. App rapporterer fejlen (AppAudioCtrl_TakeFault), og svc_mute prøver igen tidligst efter
+ * SVCMUTE_T_DAC_RETRY_MS (500 ms), så længe gaten kræver en anden tilstand. Funktionen må derfor
+ * ikke selv prøve igen i en løkke. Den skal returnere straks uden I²C (SVCDAC_ERR_NOT_RESPONDING),
+ * når DAC-modulets helbreds-gate er lukket, og SVCDAC_ERR_NOT_INSTALLED uden DAC-modul.
+ */
 SvcDac_Result_t SvcDac_SetChannelMute(bool mute);
 
 /* Annullér et ventende eller eskaleret valg uden I²C (skift til et analogt input, NFR-004). */

@@ -60,6 +60,9 @@ static bool s_failsafeMuted;
 static bool s_relayMuted;
 static bool s_dacMuted;
 static bool s_lockedMuted;    /* ryddes kun af Init */
+static bool s_unmuteFailed;   /* relæet kunne ikke lukkes; ny unmute-request prøver igen */
+static bool     s_dacRetryWait;   /* en DAC-skrivning fejlede; vent før næste forsøg */
+static uint32_t s_dacFailMs;
 static bool s_applyBusy;
 static bool s_dirty;
 
@@ -84,7 +87,7 @@ uint32_t SvcMute_GetHoldGeneration(void) { return s_holdGeneration; }
 static void OpVolumeZero(void)    { if (s_ops.requestVolumeZero != NULL)    { s_ops.requestVolumeZero(); } }
 static void OpVolumeRestore(void) { if (s_ops.requestVolumeRestore != NULL) { s_ops.requestVolumeRestore(); } }
 static void OpOpenRelays(void)    { if (s_ops.openInputRelays != NULL)      { s_ops.openInputRelays(); } }
-static void OpCloseRelay(void)    { if (s_ops.closeInputRelay != NULL)      { s_ops.closeInputRelay(); } }
+static bool OpCloseRelay(void)    { return (s_ops.closeInputRelay == NULL) || s_ops.closeInputRelay(); }
 static void OpLockOutput(void)    { if (s_ops.lockOutputMute != NULL)       { s_ops.lockOutputMute(); } }
 
 static bool OpVolumeBusy(void)    { return (s_ops.isVolumeBusy != NULL) && s_ops.isVolumeBusy(); }
@@ -98,15 +101,21 @@ static SvcMute_DacGate_t OpDacGate(void)
     return (s_ops.dacGate != NULL) ? s_ops.dacGate() : SVCMUTE_DAC_NONE;
 }
 
-/* DAC-kanalen skrives kun på et digitalt input, og spejlingen er ubetinget: App ejer fejlvejen
-   (svc_dac's eget gen-forsøg), og en ny skrivning sker ved næste gate-ændring eller sekvens. */
+/* DAC-kanalen skrives kun på et digitalt input. Tilstanden spejles kun ved succes. Ved en fejl
+   (App rapporterer den) tidsstemples forsøget, og gaten prøver igen tidligst efter
+   SVCMUTE_T_DAC_RETRY_MS, så en DAC, der ikke svarer, ikke får I²C i hvert tick. */
 static void SetDacMute(bool mute)
 {
-    if (s_ops.setDacMute != NULL)
+    if ((s_ops.setDacMute == NULL) || s_ops.setDacMute(mute))
     {
-        s_ops.setDacMute(mute);
+        s_dacMuted     = mute;
+        s_dacRetryWait = false;
     }
-    s_dacMuted = mute;
+    else
+    {
+        s_dacRetryWait = true;
+        s_dacFailMs    = DrvTime_NowMs();
+    }
 }
 
 static bool Elapsed(uint32_t sinceMs, uint32_t durationMs)
@@ -144,6 +153,9 @@ void SvcMute_Init(const SvcMute_Ops_t *ops)
     s_relayMuted      = false;
     s_dacMuted        = true;     /* ukendt ved boot: første åbne gate skriver unmute */
     s_lockedMuted     = false;
+    s_unmuteFailed    = false;
+    s_dacRetryWait    = false;
+    s_dacFailMs       = 0u;
     s_applyBusy       = false;
     s_dirty           = false;
 
@@ -183,9 +195,17 @@ void SvcMute_Abort(void)
 
 void SvcMute_LockMuted(void)
 {
-    /* App ejer fejlvejen for skrivningen (se app_audio_ctrl). Låsen gælder logisk uanset udfald,
-       så ingen unmute-vej kan slippe muten bagefter. */
+    /* Som D333 #366: muten trækkes straks, også på relæerne (og DAC-kanalen på et digitalt input),
+       så låsen ikke afhænger af én skrivning. App ejer fejlvejen for skrivningerne og rapporterer
+       dem (TakeFault). Låsen gælder logisk uanset udfald, så ingen unmute-vej kan slippe muten
+       bagefter. */
     OpLockOutput();
+    OpOpenRelays();
+    s_relayMuted = true;
+    if (OpDacGate() != SVCMUTE_DAC_NONE)
+    {
+        SetDacMute(true);
+    }
     s_lockedMuted = true;
     s_dirty       = true;
 }
@@ -336,7 +356,7 @@ static void HandleIdle(void)
     if (s_reqUserUnmute)
     {
         s_reqUserUnmute = false;
-        if (s_userMuted)
+        if (s_userMuted || s_unmuteFailed)
         {
             s_userMuted = false;
             s_dirty     = true;
@@ -357,7 +377,12 @@ static void HandleIdle(void)
         return;
     }
 
-    /* DAC-gaten (FR-404), mens der spilles. Kun ved ændring. */
+    /* DAC-gaten (FR-404), mens der spilles. Kun ved ændring, og efter en fejlet skrivning først
+       igen efter SVCMUTE_T_DAC_RETRY_MS. */
+    if (s_dacRetryWait && !Elapsed(s_dacFailMs, SVCMUTE_T_DAC_RETRY_MS))
+    {
+        return;
+    }
     if (IsPlaying())
     {
         const SvcMute_DacGate_t gate = OpDacGate();
@@ -424,8 +449,19 @@ static void HandleRelayUnmute(void)
     }
 
     s_autoMutedAtZero = false;
-    OpCloseRelay();
-    s_relayMuted = false;
+    if (!OpCloseRelay())
+    {
+        /* NFR-005: relæet blev ikke lukket (fx −6 dB kunne ikke skrives, D333 #231). Der forbliver
+           mutet uden at gendanne niveauet. Intet automatisk gen-forsøg: auto-mute er ryddet, så
+           App's politik ikke gen-anmoder hvert tick. Brugerens næste unmute, vol-op eller
+           inputskift prøver igen. App har rapporteret fejlen (TakeFault). */
+        s_unmuteFailed = true;
+        s_dirty        = true;
+        s_state        = SVCMUTE_ST_IDLE;
+        return;
+    }
+    s_unmuteFailed = false;
+    s_relayMuted   = false;
     if (OpDacGate() == SVCMUTE_DAC_GATE_OPEN)
     {
         SetDacMute(false);          /* §9.13: det eneste sted, DAC-kanalen unmutes */
@@ -458,7 +494,10 @@ void SvcMute_Tick(void)
 
         case SVCMUTE_ST_WAIT_VOL0:
             /* Fejler ZERO-sekvensen, kører svc_volume selv failsafe til indeks 0 og er busy
-               imens. Relæerne åbnes bagefter under alle omstændigheder (NFR-005). */
+               imens. Relæerne åbnes bagefter under alle omstændigheder (NFR-005).
+               Ingen egen timeout her eller i WAIT_RESTORE (som D333): svc_volume's busy er bundet
+               af konstruktion (højst én sekvens og ét failsafe-forsøg á 6 skrivninger med
+               TIM-09, og drv_volctl har timeout, NFR-012). */
             if (!OpVolumeBusy())
             {
                 EnterState(SVCMUTE_ST_VOL0_SETTLE);
@@ -571,6 +610,7 @@ bool SvcMute_IsAutoMutedAtZero(void)      { return s_autoMutedAtZero; }
 bool SvcMute_IsTransitionHoldActive(void) { return s_holdActive; }
 bool SvcMute_IsFailsafeMuted(void)        { return s_failsafeMuted; }
 bool SvcMute_IsLockedMuted(void)          { return s_lockedMuted; }
+bool SvcMute_IsUnmuteFailed(void)         { return s_unmuteFailed; }
 bool SvcMute_IsIdle(void)                 { return s_state == SVCMUTE_ST_IDLE; }
 
 bool SvcMute_GetDirtyFlag(void)   { return s_dirty; }

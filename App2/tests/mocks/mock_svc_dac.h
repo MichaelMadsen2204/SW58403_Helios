@@ -15,6 +15,8 @@ void MockSvcDac_SetStatus(bool usbPlugged, bool signalLock);
 void MockSvcDac_SetSelectPending(bool pending);
 void MockSvcDac_SetSelectEscalated(bool escalated);
 void MockSvcDac_SetSelectReturn(SvcDac_Result_t rc);
+/* Returværdi for SetChannelMute. Ved fejl ændres kanalen ikke (kontrakten i svc_dac.h). */
+void MockSvcDac_SetMuteReturn(SvcDac_Result_t rc);
 
 bool     MockSvcDac_IsChannelMuted(void);
 uint32_t MockSvcDac_GetSelectCount(void);

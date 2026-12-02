@@ -11,9 +11,22 @@ static uint32_t            s_failOnCall = 0u;
 static DrvMbexp_Status_t   s_failStatus = DRVMBEXP_OK;
 static uint8_t             s_byte0 = DRVMBEXP_OUTPUT_UNMUTE_BIT;
 static uint8_t             s_byte2 = 0u;
+static DrvMbexp_Status_t   s_opReturn[3] = { DRVMBEXP_OK, DRVMBEXP_OK, DRVMBEXP_OK };
+
+void MockDrvMbexp_SetOpReturn(MockDrvMbexp_Op_t op, DrvMbexp_Status_t status)
+{
+    if ((uint32_t)op < 3u)
+    {
+        s_opReturn[op] = status;
+    }
+}
 
 void MockDrvMbexp_Reset(void)
 {
+    for (uint32_t i = 0u; i < 3u; i++)
+    {
+        s_opReturn[i] = DRVMBEXP_OK;
+    }
     for (uint32_t i = 0u; i < MOCK_DRVMBEXP_LOG_SIZE; i++)
     {
         s_log[i].op = MOCKDRVMBEXP_OP_INPUT_RELAY;
@@ -61,6 +74,10 @@ static DrvMbexp_Status_t Record(MockDrvMbexp_Op_t op, uint8_t value)
     if ((s_failOnCall != 0u) && (s_callCount == s_failOnCall))
     {
         return s_failStatus;
+    }
+    if (s_opReturn[op] != DRVMBEXP_OK)
+    {
+        return s_opReturn[op];
     }
     return s_returnValue;
 }

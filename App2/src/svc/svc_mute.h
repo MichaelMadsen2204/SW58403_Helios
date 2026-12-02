@@ -51,6 +51,9 @@
 /* Hold efter et inputskift (TIM-08, FR-202): langt ved niveau > 0 eller AV, ellers kort. */
 #define SVCMUTE_T_HOLD_SHORT_MS      200u
 #define SVCMUTE_T_HOLD_LONG_MS       2000u
+/* Mindste afstand mellem to forsøg på at skrive DAC-kanalen efter en fejl (samme kadence som
+   svc_dac's gen-forsøg, §9.19). */
+#define SVCMUTE_T_DAC_RETRY_MS       500u
 
 /* DAC-kanalens gate (FR-404), set fra App. */
 typedef enum
@@ -61,8 +64,16 @@ typedef enum
 } SvcMute_DacGate_t;
 
 /*
- * Operationer leveret af App (app_audio_ctrl). Alle skal være sat; et NULL-felt springes over.
- * Aktuator-callbacks er void: App ejer fejlhåndteringen (spejling og rapportering, §6).
+ * Operationer leveret af App (app_audio_ctrl). Alle skal være sat; et NULL-felt springes over
+ * (en bool-operation, der mangler, regnes som lykkedes). App ejer fejlrapporteringen (TakeFault).
+ *   - openInputRelays og lockOutputMute er void: mute er best-effort, og niveauet står allerede på
+ *     indeks 0 (§9.11).
+ *   - closeInputRelay returnerer false, når unmuten ikke må eller ikke kunne gennemføres (fx −6 dB
+ *     kunne ikke skrives, eller intet input er valgt). Så forbliver servicen mutet uden at gendanne
+ *     niveauet (NFR-005), og SvcMute_IsUnmuteFailed() er true, til en ny unmute-request lykkes.
+ *     Der prøves ikke igen af sig selv.
+ *   - setDacMute returnerer false ved fejl. Kanalens tilstand antages da uændret, og gaten
+ *     prøver igen tidligst efter SVCMUTE_T_DAC_RETRY_MS.
  */
 typedef struct
 {
@@ -74,8 +85,8 @@ typedef struct
     bool              (*willAutoMuteAtRestore)(void);  /* niveau 0 på et input, der ikke er AV */
     /* Aktuatorer. */
     void              (*openInputRelays)(void);        /* alle input-relæer åbne */
-    void              (*closeInputRelay)(void);        /* relæet for det aktuelle input */
-    void              (*setDacMute)(bool mute);        /* DAC-kanalen */
+    bool              (*closeInputRelay)(void);        /* relæet for det aktuelle input */
+    bool              (*setDacMute)(bool mute);        /* DAC-kanalen */
     SvcMute_DacGate_t (*dacGate)(void);                /* FR-404; læser kun cachet status */
     void              (*lockOutputMute)(void);         /* output-mute på U26 (§9.32) */
 } SvcMute_Ops_t;
@@ -97,8 +108,8 @@ void SvcMute_Tick(void);
 void SvcMute_Abort(void);
 
 /*
- * Mute-låsen (§9.32): træk output-mute straks og hold muten resten af tænd-cyklussen. Ingen
- * unmute-vej slipper den. Niveau 0 springes over i senere sekvenser (en død volumen-expander kan
+ * Mute-låsen (§9.32): træk output-mute straks, åbn input-relæerne (og DAC-kanalen på et digitalt
+ * input), og hold muten resten af tænd-cyklussen. Ingen unmute-vej slipper den. Niveau 0 springes over i senere sekvenser (en død volumen-expander kan
  * ikke skrives). Overlever Abort; kun Init (ny boot) rydder den.
  */
 void SvcMute_LockMuted(void);
@@ -106,7 +117,8 @@ void SvcMute_LockMuted(void);
 /* --- Requests (prioriteten afgøres i IDLE) --- */
 
 void SvcMute_RequestUserMute(void);        /* (4) touch, IR, UART (FR-310) */
-void SvcMute_RequestUserUnmute(void);      /* (6) spærret af hold, auto-mute og apply */
+void SvcMute_RequestUserUnmute(void);      /* (6) spærret af hold, auto-mute og apply. Prøver
+                                              også en fejlet unmute igen (IsUnmuteFailed). */
 
 /*
  * (3) Transition med post-action (FR-202). analogMute = true kører niveau 0 og relæ-mute før
@@ -133,6 +145,7 @@ bool SvcMute_IsAutoMutedAtZero(void);
 bool SvcMute_IsTransitionHoldActive(void);
 bool SvcMute_IsFailsafeMuted(void);        /* mutet af en volumenfejl (NFR-005) */
 bool SvcMute_IsLockedMuted(void);
+bool SvcMute_IsUnmuteFailed(void);         /* sidste unmute kunne ikke lukke relæet */
 bool SvcMute_IsIdle(void);
 
 /* Dirty-flag til GUI: sættes, når mute-tilstanden ændrer sig synligt. */

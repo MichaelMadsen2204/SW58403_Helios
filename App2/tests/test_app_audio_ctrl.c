@@ -622,6 +622,98 @@ void test_AppAudio_RelayWriteErrorIsReported(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, Relays());     /* shadowen: flushes ved næste skrivning */
 }
 
+/* D333 #231: fejler −6 dB-skrivningen, må relæet ikke lukkes, før −6 dB er skrevet, ellers
+   spiller input 4 6 dB for højt. Unmuten skriver −6 dB igen først. */
+void test_AppAudio_FailedMinus6dbIsRewrittenBeforeRelayCloses(void)
+{
+    Playing(1u, 20u);
+    const uint32_t mark = MockDrvMbexp_GetCallCount();
+    MockDrvMbexp_FailOnNthCall(mark + 2u, DRVMBEXP_ERR_I2C_TRANSIENT);   /* 1: åbn, 2: −6 dB */
+
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetInput(4u));
+    Loop(2300u);
+
+    TEST_ASSERT_EQUAL(MOCKDRVMBEXP_OP_MINUS6DB, MockDrvMbexp_GetCall(mark + 1u).op);
+    TEST_ASSERT_TRUE(AppAudioCtrl_TakeFault());  /* den fejlede skrivning er rapporteret */
+    TEST_ASSERT_EQUAL(MOCKDRVMBEXP_OP_MINUS6DB, MockDrvMbexp_GetCall(mark + 2u).op);     /* igen */
+    TEST_ASSERT_EQUAL(MOCKDRVMBEXP_OP_INPUT_RELAY, MockDrvMbexp_GetCall(mark + 3u).op);  /* så luk */
+    TEST_ASSERT_EQUAL_HEX8(0x08u, Relays());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
+}
+
+/* Kan −6 dB stadig ikke skrives, forbliver der mutet på niveau 0, og fejlen rapporteres (NFR-005).
+   Brugerens næste unmute prøver igen. */
+void test_AppAudio_PersistentMinus6dbFailureKeepsMuted(void)
+{
+    Playing(1u, 20u);
+    MockDrvMbexp_SetOpReturn(MOCKDRVMBEXP_OP_MINUS6DB, DRVMBEXP_ERR_I2C_PERMANENT);
+
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetInput(4u));
+    Loop(2300u);
+
+    TEST_ASSERT_EQUAL_HEX8(0x00u, Relays());     /* relæet er ikke lukket */
+    TEST_ASSERT_TRUE(SvcMute_IsUnmuteFailed());
+    TEST_ASSERT_EQUAL_UINT8(0u, SvcVolume_GetIndex(SVCVOLUME_CH_LEFT));   /* niveauet står på 0 */
+    TEST_ASSERT_TRUE(AppAudioCtrl_TakeFault());
+
+    MockDrvMbexp_SetOpReturn(MOCKDRVMBEXP_OP_MINUS6DB, DRVMBEXP_OK);
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_ToggleUserMute());   /* brugeren prøver igen */
+    Loop(100u);
+
+    TEST_ASSERT_EQUAL_HEX8(0x08u, Relays());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
+    TEST_ASSERT_FALSE(SvcMute_IsUnmuteFailed());
+    TEST_ASSERT_FALSE(AppAudioCtrl_TakeFault());
+}
+
+/* Et sluk før post-actionen må ikke efterlade et ventende skift, der spærrer volumen. */
+void test_AppAudio_SetReadyFalseClearsPendingSwitch(void)
+{
+    Playing(1u, 20u);
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetInput(2u));
+    AppAudioCtrl_SetReady(false);                /* STOPPING-indgangen */
+    SvcMute_Abort();
+    AppAudioCtrl_SetReady(true);
+    Loop(10u);
+
+    TEST_ASSERT_FALSE(State().inputMuted);
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_VolumeStep(true));
+}
+
+/* En fejlet DAC-kanal-skrivning rapporteres og prøves igen (kontrakten i svc_dac.h). */
+void test_AppAudio_DacMuteFailureIsReportedAndRetried(void)
+{
+    MockSvcDac_SetStatus(true, true);
+    Playing(7u, 20u);
+    TEST_ASSERT_FALSE(MockSvcDac_IsChannelMuted());
+
+    MockSvcDac_SetMuteReturn(SVCDAC_ERR_DRIVER);
+    MockSvcDac_SetStatus(true, false);           /* lock tabt */
+    Loop(5u);
+    TEST_ASSERT_TRUE(AppAudioCtrl_TakeFault());
+    TEST_ASSERT_FALSE(MockSvcDac_IsChannelMuted());
+
+    MockSvcDac_SetMuteReturn(SVCDAC_OK);
+    Loop(SVCMUTE_T_DAC_RETRY_MS + 10u);
+    TEST_ASSERT_TRUE(MockSvcDac_IsChannelMuted());
+}
+
+/* Før første SetInput er intet input valgt: ingen relæskrivning og ingen falsk fejl. */
+void test_AppAudio_NoRelayCloseBeforeFirstInput(void)
+{
+    Loop(50u);                                   /* niveau 0: auto-mute */
+    TEST_ASSERT_TRUE(State().autoMuted);
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetVolume(10u));   /* vol-op: auto-unmute */
+    Loop(200u);
+
+    for (uint32_t i = 0u; i < MockDrvMbexp_GetCallCount(); i++)
+    {
+        const MockDrvMbexp_Call_t c = MockDrvMbexp_GetCall(i);
+        TEST_ASSERT_FALSE((c.op == MOCKDRVMBEXP_OP_INPUT_RELAY) && (c.value != 0u));
+    }
+    TEST_ASSERT_FALSE(AppAudioCtrl_TakeFault());
+}
+
 /* ---------------------------------------------------------------- mute-lås (§9.32) */
 
 void test_AppAudio_MuteLockHoldsOutputMuteThroughUnmutesAndSwitches(void)
@@ -685,6 +777,11 @@ int main(void)
     /* failsafe */
     RUN_TEST(test_AppAudio_VolumeFaultEndsMutedReportsAndRecovers);
     RUN_TEST(test_AppAudio_RelayWriteErrorIsReported);
+    RUN_TEST(test_AppAudio_FailedMinus6dbIsRewrittenBeforeRelayCloses);
+    RUN_TEST(test_AppAudio_PersistentMinus6dbFailureKeepsMuted);
+    RUN_TEST(test_AppAudio_SetReadyFalseClearsPendingSwitch);
+    RUN_TEST(test_AppAudio_DacMuteFailureIsReportedAndRetried);
+    RUN_TEST(test_AppAudio_NoRelayCloseBeforeFirstInput);
     /* mute-lås */
     RUN_TEST(test_AppAudio_MuteLockHoldsOutputMuteThroughUnmutesAndSwitches);
     return UNITY_END();

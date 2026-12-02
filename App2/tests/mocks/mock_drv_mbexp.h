@@ -12,7 +12,7 @@
 #include "drv/drv_mbexp.h"
 #include <stdint.h>
 
-#define MOCK_DRVMBEXP_LOG_SIZE 64u
+#define MOCK_DRVMBEXP_LOG_SIZE 256u
 
 typedef enum
 {
@@ -36,6 +36,9 @@ void MockDrvMbexp_SetReturnValue(DrvMbexp_Status_t value);
 
 /* Fejl på ét bestemt kald (1-baseret, samme tæller som GetCallCount). n = 0 slår det fra. */
 void MockDrvMbexp_FailOnNthCall(uint32_t n, DrvMbexp_Status_t status);
+
+/* Vedvarende returværdi for én slags kald (fx kun −6 dB). Har forrang for SetReturnValue. */
+void MockDrvMbexp_SetOpReturn(MockDrvMbexp_Op_t op, DrvMbexp_Status_t status);
 
 uint32_t            MockDrvMbexp_GetCallCount(void);
 MockDrvMbexp_Call_t MockDrvMbexp_GetCall(uint32_t i);   /* 0-baseret */

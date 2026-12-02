@@ -73,7 +73,15 @@ void AppAudioCtrl_Init(void);
    SvcVolume_Tick og SvcMute_Tick. */
 void AppAudioCtrl_Tick(void);
 
-/* Brugeren må styre (ON8). false ved STOPPING-indgangen nulstiller menu-gaten (D333 #205). */
+/*
+ * Brugeren må styre (ON8). false ved STOPPING-indgangen (samme kant som SvcMute_Abort) nulstiller
+ * menu-gaten og et ventende inputskift (D333 #205).
+ *
+ * Kontrakt ved tænding: app.c kalder SetReady(true) og straks derefter SetInput med det gemte og
+ * validerede input (SvcInput_ValidateAtPowerOn) i samme main-loop-skridt, før næste
+ * AppAudioCtrl_Tick. SetInput afvises før SetReady(true). Indtil et input er valgt, unmutes der
+ * ikke: relæet kan ikke lukkes (OpCloseRelay med input 0 skriver intet og giver ingen fejl).
+ */
 void AppAudioCtrl_SetReady(bool ready);
 
 /* Modul-detektionen fra ON5 (FR-407). Moduler kan ikke skiftes, mens enheden er tændt. */
@@ -111,7 +119,8 @@ void AppAudioCtrl_MenuExit(void);
 void AppAudioCtrl_GetState(AppAudioCtrl_State_t *state);
 
 /* Fejlhændelse (NFR-005), læs og ryd: true, hvis en audio-skrivning er fejlet siden sidste kald
-   (volumen via SvcVolume_TakeFault, input-relæer, −6 dB eller output-mute-låsen). */
+   (volumen via SvcVolume_TakeFault, input-relæer, −6 dB, output-mute-låsen eller DAC-kanalens
+   mute). */
 bool AppAudioCtrl_TakeFault(void);
 
 /* Dirty-flag til GUI: egen ændring eller svc_mute's. */

@@ -7,6 +7,7 @@ static SvcDac_Status_t s_status;
 static bool            s_pending;
 static bool            s_escalated;
 static SvcDac_Result_t s_selectReturn;
+static SvcDac_Result_t s_muteReturn;
 static bool            s_channelMuted;
 static uint32_t        s_selectCount;
 static uint8_t         s_lastSelected;
@@ -21,6 +22,7 @@ void MockSvcDac_Reset(void)
     s_pending      = false;
     s_escalated    = false;
     s_selectReturn = SVCDAC_OK;
+    s_muteReturn   = SVCDAC_OK;
     s_channelMuted = true;
     s_selectCount  = 0u;
     s_lastSelected = 0u;
@@ -38,6 +40,7 @@ void MockSvcDac_SetStatus(bool usbPlugged, bool signalLock)
 void MockSvcDac_SetSelectPending(bool pending)     { s_pending = pending; }
 void MockSvcDac_SetSelectEscalated(bool escalated) { s_escalated = escalated; }
 void MockSvcDac_SetSelectReturn(SvcDac_Result_t rc) { s_selectReturn = rc; }
+void MockSvcDac_SetMuteReturn(SvcDac_Result_t rc)   { s_muteReturn = rc; }
 
 bool     MockSvcDac_IsChannelMuted(void)   { return s_channelMuted; }
 uint32_t MockSvcDac_GetSelectCount(void)   { return s_selectCount; }
@@ -61,8 +64,11 @@ SvcDac_Result_t SvcDac_SelectInput(uint8_t inp)
 SvcDac_Result_t SvcDac_SetChannelMute(bool mute)
 {
     s_setMuteCount++;
-    s_channelMuted = mute;
-    return SVCDAC_OK;
+    if (s_muteReturn == SVCDAC_OK)
+    {
+        s_channelMuted = mute;
+    }
+    return s_muteReturn;
 }
 
 void SvcDac_CancelSelect(void)

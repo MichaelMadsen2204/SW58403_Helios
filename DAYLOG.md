@@ -38,13 +38,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
      fyldbyten efter korte navne skal stadig accepteres
-   - ~~#14.2: budget pr. expander → E21/E22~~ Lavet på `feat/app2-expander-budget` (CI grøn). #14
-     lukkes, når PR'en er flettet
-   - #13.2: `CONVENTION-EXCEPTION` på AC-målingen
-   - #13.3: trin 2 i `app_boot` (sleep uden DSINT0) fjernes; der søges i 500 ms som 1.0
-   - #13.4: ulæselig AC-setting → `wrongAcVoltageScreen`, intet relæ, ingen tænding; gentjekket hvert
-     200 ms læser EEPROM igen og laver software-reset ved match
-   - #15: ES9039 reg 83 = 0x01 (1.0)
+   - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 på
+     `feat/app2-opfoelgninger` (CI grøn, PR ikke åbnet endnu)
    - #16: `cfg/cfg_version.h` med `binFileName` og `firmwareVersion`; App2's postbuild læser den
 2. **PRD-branch til main:**
    - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
@@ -100,6 +95,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-02 (Små opfølgninger, branch `feat/app2-opfoelgninger`)
+
+PR #46 er flettet (`8883f81`), og #14 er lukket i hånden ("Lukker #14" på dansk lukker ikke
+automatisk på GitHub; brug "Closes #N" i PR-teksten). Hvert punkt er lavet med TDD, og hvert rødt
+trin er bevist i CI før rettelsen. Kun host.
+
+- **#15:** ES9039 reg 83 = 0x01 (1.0 `Dac_Control.c:212`).
+- **#13.2:** AC-målingens ventetid har en `CONVENTION-EXCEPTION`-markør for NFR-011, område 2, i
+  `svc_system.c` efter præcedensen i `svc_dac.c:514`. Bemærk: CONVENTIONS beskriver kun markøren
+  til lag-undtagelser, mens PRD NFR-011 også bruger den til tidsundtagelser. Vagten accepterer
+  begge.
+- **#13.3:** Trin 2 i `app_boot` er fjernet. Der søges efter knap, IR og 12V i 500 ms, også uden
+  DSINT0. `SvcSystem_WokeFromDsInt0` bruges ikke længere af beslutningen. De midlertidige tests er
+  vendt.
+- **#13.4:** `APPCORE_AC_DEGRADED` er erstattet af fejl-verdicten `APPCORE_AC_SETTING_UNREADABLE`
+  (`wrongAcVoltageScreen`, intet relæ, ingen tænding). Gentjekket læser settingen igen og laver
+  reset, når den kan læses og matcher eller er uprogrammeret. Med ulæselig setting er venstre
+  forsyning alene ikke længere nok til et reset.
 
 ### 2026-12-02 (Budget pr. expander, #14)
 

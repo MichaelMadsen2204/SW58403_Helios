@@ -207,8 +207,8 @@ static void ServiceAcFault(uint32_t now)
         if (AcRecheckMatches())
         {
             /* Software-reset ved match (FR-108, 1.0 ac_check.c:156-171). Om enheden derefter tænder,
-               afgøres af boot-beslutningen: app_boot søger efter knap, IR og 12V i 500 ms som 1.0,
-               også uden DSINT0 (svar 2026-12-02 på #13.3,
+               afgøres af boot-beslutningen: app_boot søger efter knap, IR og 12V i 500 ms, også
+               uden DSINT0, efter beslutningen på #13.3 (2026-12-02,
                test_Boot_AfterSoftwareReset_NotDsInt0_ButtonHeld_OnByButton). */
             s_resetRequested = true;
             SvcSystem_SoftwareReset();   /* returnerer ikke på target */

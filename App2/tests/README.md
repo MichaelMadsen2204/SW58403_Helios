@@ -59,7 +59,7 @@ afhænger derfor ikke af MCC.
 | `test_svc_system` | AC-majoriteten på `AC_RESULT` og `AC_RESET`, SP_RELAY, indgange og systemhandlinger | TST-53, FR-108, §9.4 |
 | `test_app_core` | AC-checket med seeding på 0x86, korrupt setting som HIGH, læsefejl som fejlskærm med gentjek og ny læsning, begge fejlskærme, blink og gentjek, bootloader-pinnens debounce i alle vågne tilstande, boot-tællerens optælling | TST-53, TST-57, FR-108, FR-1100, §9.5, §9.59, §9.40 |
 | `test_app_link12v` | 12V-linket: debounce, ønske om tænding, faldende flanke slukker, blokering efter manuel sluk | TST-52, FR-121, FR-106c, FR-107 |
-| `test_app_boot` | Boot-beslutningen efter reset og IDLE: link ved boot, vækkekilde, årsager og noise-guarden på 500 ms | TST-51, FR-120, §9.6 |
+| `test_app_boot` | Boot-beslutningen efter reset og IDLE: link ved boot, søgning uanset vækkekilde (#13.3), årsager og noise-guarden på 500 ms | TST-51, FR-120, §9.6 |
 | `test_drv_uart_test` | UART1-testinterfacets RX-poll og TX mod `mock_drv_uart1` | §9.46, §9.49 |
 | `test_drv_dbglog` | Fritekst-kontakten og tal-formattererne mod `mock_drv_uart1` | §9.44 |
 | `test_app_uartfmt` | Linjeformaterne (kvitteringer, `#0:..;`, `[BOOT]`, 1.0's tekster) | FR-1200–1202, §10.5 |

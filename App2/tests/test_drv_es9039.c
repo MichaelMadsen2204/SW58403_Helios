@@ -92,7 +92,7 @@ void test_DrvEs9039_FormatAndReceiver(void)
     AssertWrite(2u, 123u, 0xFFu);
 }
 
-void test_DrvEs9039_InitSequenceIsD333sWithVolRateSettles(void)
+void test_DrvEs9039_InitSequenceIsD333sWith10Reg83AndVolRateSettles(void)
 {
     TEST_ASSERT_EQUAL(DRVES9039_OK, DrvEs9039_RunInitSequence(4u, RecordSettle));
 
@@ -160,7 +160,7 @@ int main(void)
     RUN_TEST(test_DrvEs9039_PcmFilterOutOfRangeIsParamWithoutWrite);
     RUN_TEST(test_DrvEs9039_BckInvertWritesReg58);
     RUN_TEST(test_DrvEs9039_FormatAndReceiver);
-    RUN_TEST(test_DrvEs9039_InitSequenceIsD333sWithVolRateSettles);
+    RUN_TEST(test_DrvEs9039_InitSequenceIsD333sWith10Reg83AndVolRateSettles);
     RUN_TEST(test_DrvEs9039_InitStopsAtFirstFailure);
     RUN_TEST(test_DrvEs9039_InitRejectsBadFilterWithoutI2c);
     RUN_TEST(test_DrvEs9039_KeepsTransientPermanentDistinction);

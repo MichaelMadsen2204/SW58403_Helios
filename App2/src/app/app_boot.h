@@ -8,9 +8,10 @@
  *     1. 12V-linket er aktivt i to samples med 50 ms imellem: ON (LINK).
  *     2. Ellers søges en gyldig årsag inden for NOISE_GUARD_MS = 500 ms, også når linket var aktivt
  *        i første sample, men ikke i andet.
- *     Vækkekilden (DSINT0 eller ej) afgør ikke noget: 1.0 kalder wakeUp() ubetinget sidst i initAmp
- *     (:630), så en holdt knap, en IR-kode eller linket kan tænde også efter første nettilslutning
- *     og efter app_core's software-reset (svar 2026-12-02 på #13.3; FR-120 rettes).
+ *     Vækkekilden (DSINT0 eller ej) afgør ikke noget efter beslutningen på #13.3 (2026-12-02;
+ *     FR-120 rettes): en holdt knap, en IR-kode eller linket kan tænde inden for de 500 ms også
+ *     efter første nettilslutning og efter app_core's software-reset. 1.0 kalder wakeUp() sidst i
+ *     initAmp (:630), men tager uden DSINT0 kun et øjebliksbillede, så det er ikke 1.0's adfærd.
  *   Efter opvågning fra IDLE (manuel sluk med aktivt link, FR-120): direkte til søgningen.
  * Søgningen ser i hvert tick, i 1.0's rækkefølge: IR KeyOnOff, knappen (stabilt trykket i 20 ms,
  * TIM-55) og 12V-linket (AppLink12v_WantsOn: debounced og ikke blokeret). Findes en årsag i samme

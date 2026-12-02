@@ -64,7 +64,7 @@ void AppBoot_BeginAfterReset(void)
     }
     else
     {
-        EnterSearch(now);   /* også uden DSINT0, som 1.0 (svar på #13.3) */
+        EnterSearch(now);   /* også uden DSINT0, efter beslutningen på #13.3 */
     }
 }
 
@@ -116,7 +116,7 @@ void AppBoot_Tick(bool irPowerOn)
                 }
                 else
                 {
-                    EnterSearch(now);   /* 1.0: wakeUp() uden tjek af vækkekilden */
+                    EnterSearch(now);   /* uanset vækkekilde, efter beslutningen på #13.3 */
                 }
             }
             break;

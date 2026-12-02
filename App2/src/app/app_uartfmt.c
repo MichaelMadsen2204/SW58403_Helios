@@ -6,6 +6,7 @@
  * primitiv ([D333] #304: tal i en linje formateres ét sted). Ingen printf.
  */
 #include "app_uartfmt.h"
+#include "cfg/cfg_product.h"   /* CFG_PRODUCT_NAME, CFG_PRODUCT_SN_PREFIX (#27) */
 #include "drv/drv_dbglog.h"   /* DrvDbglog_FormatU32 — tværgående primitiv, jf. CONVENTIONS §1 */
 
 #define APPUARTFMT_EOL               "\r\n"
@@ -20,8 +21,8 @@
 #define APPUARTFMT_HEX_NIBBLE_MASK   0xFu
 #define APPUARTFMT_DIGIT_MAX         9u
 
-/* FR-1202's boot-linje. */
-#define APPUARTFMT_BOOT_PREFIX       "[BOOT] Helios "
+/* FR-1202's boot-linje. Produktnavnet ejes af Configuration Layer (CONVENTIONS §1, #27). */
+#define APPUARTFMT_BOOT_PREFIX       "[BOOT] " CFG_PRODUCT_NAME " "
 #define APPUARTFMT_BOOT_BUILD        "  build "
 
 /* `$8` (1.0, `uart_control.c:421-422`). */
@@ -29,8 +30,8 @@
 #define APPUARTFMT_VOLT_HIGH         "High"
 #define APPUARTFMT_VOLT_LOW          "Low"
 
-/* `$9` og `$S` (1.0 createSN: "SN: 584" + fire cifre). 584 er Helios' produktnummer i SN'et. */
-#define APPUARTFMT_SN_PREFIX         "SN: 584"
+/* `$9` og `$S` (1.0 createSN: "SN: 584" + fire cifre). Præfikset ejes af Configuration Layer (#27). */
+#define APPUARTFMT_SN_PREFIX         "SN: " CFG_PRODUCT_SN_PREFIX
 
 /* §10.5. */
 #define APPUARTFMT_UNKNOWN_PREFIX    "uart unknown command '"

@@ -44,7 +44,7 @@ afhænger derfor ikke af MCC.
 |---|---|---|
 | `test_smoke` | Rygtest af kæden. Må aldrig fjernes | #6 |
 | `test_mock_drv_time` | Tids-mocken og eksemplet på en driver-seam | NFR-014 |
-| `test_cfg_product` | Produktparametrene og headerens `_Static_assert`'er | #27, FR-200 |
+| `test_cfg_product` | Produktparametrene og headerens `_Static_assert`'er | #27, FR-200, FR-111 |
 | `test_svc_power` | ON/OFF-tilstandsmaskinen: ON1–8, OFF1–4, sluk-årsager og tider | #7, TST-10, FR-106 |
 | `test_drv_ir_rc5` | RC5/RC5X-dekoderens kerne, S1-kontrakten og sample-skemaets grænsetider | TST-08, FR-700, §9.20 |
 | `test_mock_drv_ir_rc5` | Mocken af dekoderens API (frame i kø, Init-tæller) | #8, CONVENTIONS §11 |
@@ -56,6 +56,7 @@ afhænger derfor ikke af MCC.
 | `test_svc_settings` | EEPROM-persistens mod `mock_drv_eeprom` (1.0-layout, defaults, guards, rollback) | TST-06, #10 |
 | `test_app_standby` | Auto Standby: nedtælling, advarsel og udløb med tids-mock | FR-107, FR-816, #10 |
 | `test_app_health` | SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering, navigation og `$C`'s bitmaske. Låser tidskriterierne i `cfg_health.h` | TST-50, FR-830, §6 |
+| `test_svc_system` | AC-majoriteten på `AC_RESULT` og `AC_RESET`, SP_RELAY, indgange og systemhandlinger | TST-53, FR-108, §9.4 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

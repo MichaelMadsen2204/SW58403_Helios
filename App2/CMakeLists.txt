@@ -100,6 +100,10 @@ add_unity_test(test_app_standby tests/test_app_standby.c ${SRC_DIR}/app/app_stan
 # SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering og navigation (#14, TST-50, FR-830).
 add_unity_test(test_app_health tests/test_app_health.c ${SRC_DIR}/app/app_health.c)
 
+# System-indgange, AC-majoritet og systemhandlinger (#13, TST-53).
+add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system.c
+               ${MOCK_DIR}/mock_drv_sysio.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

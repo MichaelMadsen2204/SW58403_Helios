@@ -6,12 +6,11 @@
  * og noise-guarden evalueres i hvert tick (§9.6):
  *   Efter reset (deep-sleep-opvågning eller første nettilslutning):
  *     1. 12V-linket er aktivt i to samples med 50 ms imellem: ON (LINK).
- *     2. Ellers, hvis vækkekilden ikke er DSINT0: tilbage i sleep.
- *     3. Ellers søges en gyldig årsag inden for NOISE_GUARD_MS = 500 ms.
- *     Som i 1.0 springes trin 2 over, når linket var aktivt i første sample, men ikke i andet
- *     (if/else-if i initAmp): så søges der direkte.
- *     Trin 2 følger PRD FR-120. 1.0 kalder wakeUp() ubetinget sidst i initAmp (:630), så en holdt
- *     knap eller en IR-kode kan tænde dér også uden DSINT0. Afvigelsen står som spørgsmål på #13.
+ *     2. Ellers søges en gyldig årsag inden for NOISE_GUARD_MS = 500 ms, også når linket var aktivt
+ *        i første sample, men ikke i andet.
+ *     Vækkekilden (DSINT0 eller ej) afgør ikke noget: 1.0 kalder wakeUp() ubetinget sidst i initAmp
+ *     (:630), så en holdt knap, en IR-kode eller linket kan tænde også efter første nettilslutning
+ *     og efter app_core's software-reset (svar 2026-12-02 på #13.3; FR-120 rettes).
  *   Efter opvågning fra IDLE (manuel sluk med aktivt link, FR-120): direkte til søgningen.
  * Søgningen ser i hvert tick, i 1.0's rækkefølge: IR KeyOnOff, knappen (stabilt trykket i 20 ms,
  * TIM-55) og 12V-linket (AppLink12v_WantsOn: debounced og ikke blokeret). Findes en årsag i samme
@@ -51,7 +50,7 @@ typedef enum
 /* Nulstil: ingen beslutning i gang. */
 void AppBoot_Init(void);
 
-/* Start beslutningen efter et reset (trin 1-3). Kan afgøre den med det samme (SLEEP). */
+/* Start beslutningen efter et reset (trin 1-2). Afgør den aldrig med det samme. */
 void AppBoot_BeginAfterReset(void);
 
 /* Start søgningen efter opvågning fra IDLE. */

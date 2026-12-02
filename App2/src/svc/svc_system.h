@@ -41,7 +41,8 @@ bool SvcSystem_IsLink12VActive(void);
 bool SvcSystem_IsOnOffButtonPressed(void);
 bool SvcSystem_IsBootloaderRequested(void);   /* RA5 aktiv */
 
-/* Sidste reset var deep-sleep-opvågning fra INT0 (FR-120: vækkekilden er DSINT0). */
+/* Sidste reset var deep-sleep-opvågning fra INT0. Boot-beslutningen bruger den ikke længere
+   (svar 2026-12-02 på #13.3: der søges også uden DSINT0, som 1.0); den bliver til diagnose. */
 bool SvcSystem_WokeFromDsInt0(void);
 
 /* Software-reset (FR-108: match på fejlskærmen). Returnerer ikke på target. */

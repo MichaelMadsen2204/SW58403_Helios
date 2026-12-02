@@ -13,9 +13,19 @@
  * der er i gang, afbrydes aldrig, for relæerne står i overlap midt i den.
  *
  * Fejlvej (NFR-005): Fejler en skrivning, afbrydes sekvensen, fejltilstanden sættes
- * (GetStatus), en fejlhændelse gemmes (TakeFault), den ventende anmodning droppes, og ét
- * failsafe-forsøg kører relæerne til indeks 0. Selve muten (input-relæerne) ejes ikke af dette
- * modul; kalderen mutes på SvcVolume_GetStatus() og rapporterer SvcVolume_TakeFault() opad.
+ * (GetStatus), en fejlhændelse gemmes (TakeFault), den ventende anmodning droppes, og en
+ * failsafe-sekvens kører relæerne til indeks 0 efter TIM-09. Fejler failsafe også, prøves den
+ * igen hvert CFG_HEALTH_EXPANDER_RETRY_MS, indtil en sekvens lykkes, eller en kanal er død.
+ * Selve muten (input-relæerne) ejes ikke af dette modul; kalderen mutes på
+ * SvcVolume_GetStatus() og rapporterer SvcVolume_TakeFault() opad.
+ *
+ * Budget pr. expander (FR-830, #14, som D333 #235): Hver fejlet skrivning tæller for den kanal,
+ * der fejlede (U16 venstre, U20 højre), højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS. En
+ * OK-skrivning til kanalen nulstiller tællingen. Ved CFG_HEALTH_EXPANDER_ATTEMPTS talte fejl i
+ * træk er kanalen død (IsExpanderDead), tidligst CFG_HEALTH_EXPANDER_BUDGET_MS efter første fejl,
+ * og genforsøgene stopper. Brugerens anmodninger skrives stadig. Kun Init rydder den døde kanal.
+ * Audio-sekvensernes fejl (input-relæer, −6 dB, output-mute på U26) tæller ikke her; U26 er E13
+ * (beslutning 2026-12-02 på #14).
  *
  * Alle funktioner er main-loop only.
  */
@@ -113,7 +123,8 @@ uint8_t SvcVolume_GetLevel(void);
 /* Sidst bekræftede relæ-indeks for kanalen (opdateres kun, når alle seks skrivninger lykkedes). */
 uint8_t SvcVolume_GetIndex(SvcVolume_Channel_t ch);
 
-/* true, mens en make-before-break-sekvens kører eller en anmodning venter. */
+/* true, mens en make-before-break-sekvens kører eller en anmodning venter. Et genforsøg af
+   failsafe, der venter på kadencen, tæller ikke (svc_mute venter på IsBusy). */
 bool SvcVolume_IsBusy(void);
 
 /* Auto-mute-betingelsen (FR-305): niveau 0 på et input, der ikke er AV. */
@@ -129,5 +140,6 @@ SvcVolume_Status_t SvcVolume_GetStatus(void);
    D333 har latchen i app_health. Beslutning 2026-12-01 på #9. */
 bool SvcVolume_TakeFault(void);
 
-/* true, når kanalens expander (venstre = U16, højre = U20) har brugt sit budget (FR-830, #14). */
+/* true, når kanalens expander (venstre = U16, højre = U20) har brugt sit budget (se øverst).
+   Låst til Init. App sender den til app_health som expanderDeadL/R → E21/E22 (gæld: #19). */
 bool SvcVolume_IsExpanderDead(SvcVolume_Channel_t ch);

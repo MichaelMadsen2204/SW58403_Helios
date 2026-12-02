@@ -24,7 +24,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #16 | Servicestick (1.0-kompatibel kommandofil), boot-tæller i `app_core` | #41 | `18d505b` |
   | #17 | GUI-modeller og `gui_bridge` uden Legato, `app_display` | #42 | `ef7cec4` |
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
-  Alt er kun bevist på host (CI på ubuntu). App2 er ikke target-bygget siden skelettet. På
+  Alt er bevist på host (CI på ubuntu). App2 target-bygger grønt med XC32 4.60 og alle moduler i
+  projektet (`feat/app2-target-build`, 2026-12-02), men intet kalder dem endnu. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
 - Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
@@ -64,8 +65,16 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - FR-881: fade ind i ON3 og ud i ON6 (1.0)
    - §4.6: reg 83 = 0x01, edge-reg 0x60 skrives ikke, reg 89 én gang, init kun I2S, reg 58 = 0x01
    - GUI-002: navnevalidering = tastaturets tegnsæt, og navnefonten skal have dem alle
-3. **Target: #18 (power, IR og UART med orakel) er næste HITL.** Kompositionsroden i `app.c`
-   mangler helt. Kontrakterne står i headerne (`gæld: #18`/`#19`):
+3. **Target: #18 (power, IR og UART med orakel) er i gang på `feat/app2-target-build`.**
+   Plan med byg mellem hvert skridt:
+   1. Gjort: `-Wall -Wextra`, 0 warnings i egen kode
+   2. **Næste:** `drv_time` og `drv_sysio`, portet fra D333 med Helios' pins
+   3. `drv_uart1` under `drv_uart_test`/`drv_dbglog`
+   4. `drv_ir_rc5`'s timer-ISR
+   5. kompositionsroden i `app.c`. Linkerfejlene viser, hvad der ellers mangler (fx `drv_mbexp`/`drv_i2c2`)
+   6. bænk: knap, IR og UART-linjerne
+
+   Kompositionsroden i `app.c` mangler helt. Kontrakterne står i headerne (`gæld: #18`/`#19`):
    - `SetReady(true)` og straks derefter `SetInput`
    - `GuiBridge_Init` før registreringerne
    - `AppCore_IncrementBootCount` før `SvcPower_RequestOn`
@@ -106,6 +115,20 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-02 (Første target-byg af App2, #18 skridt 1)
+
+- Michael har lagt `app/ cfg/ drv/ gui/ svc/` ind i MPLAB-projektet. Det første target-byg er grønt
+  med XC32 4.60, og `.reset` = `0xBD000200` (`app_mz.ld`). Commit `83c7b77`.
+- Grønt betyder kun, at koden kompilerer. Intet kalder modulerne (`app.c` er MCC's skabelon), så
+  `--gc-sections` smider dem væk (map-filen: "Discarded input sections"). Derfor ingen
+  `undefined reference` til de 8 drivere uden `.c` (`drv_eeprom`, `drv_i2c2`, `drv_mbexp`, `drv_sysio`,
+  `drv_time`, `drv_uart1`, `drv_usbmsd`, `drv_volctl`). Det kommer først med kompositionsroden.
+- `-Wall -Wextra` slået til (`29929d4`). Egen kode giver 0 warnings. Alle 530 ligger i MCC-koden under
+  `src/config/`, mest i USB-stakken (`-Wunused-parameter`, `-Wold-style-declaration`). Derfor ingen `-Werror`.
+- MPLAB X 6.25 gemmer "Additional options" som elementet `<appendMe value="…"/>`, ikke som
+  `<property key="appendMe">`. En håndrettelse af property-formen blev fjernet af IDE'en. Sæt den i GUI'en.
+- Loaderens meldinger om FPLLRNG og DMTCNT er ikke nye i 2.0. App har de samme `#pragma config`-værdier.
 
 ### 2026-12-02 (PR #48 flettet, review-fund på PR #47 rettet)
 

@@ -24,7 +24,6 @@ static bool          s_link12V;
 static bool          s_onOffButton;
 static bool          s_activateBootloader;
 static bool          s_ioExpInt;
-static bool          s_wokeFromDsInt0;
 static uint32_t      s_acDelayCount;
 static uint32_t      s_acDelayLastUs;
 static uint32_t      s_softwareResetCount;
@@ -86,7 +85,6 @@ void MockDrvSysio_Reset(void)
     s_onOffButton          = false;
     s_activateBootloader   = false;
     s_ioExpInt             = false;
-    s_wokeFromDsInt0       = true;
     s_acDelayCount         = 0u;
     s_acDelayLastUs        = 0u;
     s_softwareResetCount   = 0u;
@@ -113,7 +111,6 @@ void MockDrvSysio_SetLink12V(bool active)             { s_link12V = active; }
 void MockDrvSysio_SetOnOffButton(bool pressed)        { s_onOffButton = pressed; }
 void MockDrvSysio_SetActivateBootloader(bool active)  { s_activateBootloader = active; }
 void MockDrvSysio_SetIoExpInt(bool active)            { s_ioExpInt = active; }
-void MockDrvSysio_SetWokeFromDsInt0(bool dsInt0)      { s_wokeFromDsInt0 = dsInt0; }
 
 void MockDrvSysio_QueueAcResult(const bool* samples, uint32_t count) { SampleQueue(&s_acResult, samples, count); }
 void MockDrvSysio_QueueAcReset(const bool* samples, uint32_t count)  { SampleQueue(&s_acReset, samples, count); }
@@ -140,7 +137,6 @@ bool DrvSysio_GetLink12V(void)             { return s_link12V; }
 bool DrvSysio_GetOnOffButton(void)         { return s_onOffButton; }
 bool DrvSysio_GetActivateBootloader(void)  { return s_activateBootloader; }
 bool DrvSysio_GetIoExpInt(void)            { return s_ioExpInt; }
-bool DrvSysio_WokeFromDsInt0(void)         { return s_wokeFromDsInt0; }
 
 void DrvSysio_AcSampleDelayUs(uint32_t us)
 {

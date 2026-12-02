@@ -57,6 +57,5 @@ void SvcSystem_SetStatusLed(bool on)        { DrvSysio_SetOnStbyLed(on); }
 bool SvcSystem_IsLink12VActive(void)        { return DrvSysio_GetLink12V(); }
 bool SvcSystem_IsOnOffButtonPressed(void)   { return DrvSysio_GetOnOffButton(); }
 bool SvcSystem_IsBootloaderRequested(void)  { return DrvSysio_GetActivateBootloader(); }
-bool SvcSystem_WokeFromDsInt0(void)         { return DrvSysio_WokeFromDsInt0(); }
 void SvcSystem_SoftwareReset(void)          { DrvSysio_SoftwareReset(); }
 void SvcSystem_ResetToBootloader(void)      { DrvSysio_ResetToBootloader(); }

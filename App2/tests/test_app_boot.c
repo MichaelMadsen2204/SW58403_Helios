@@ -86,7 +86,6 @@ void test_Boot_LinkActiveTwiceAfter50Ms_OnByLink(void)
 void test_Boot_LinkActiveNotDsInt0_StillOnByLink(void)
 {
     MockDrvSysio_SetLink12V(true);
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
     LoopAt(APPBOOT_LINK_CONFIRM_MS, false);
     AssertOn(APPBOOT_CAUSE_LINK);
@@ -96,7 +95,6 @@ void test_Boot_LinkActiveNotDsInt0_StillOnByLink(void)
 void test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0(void)
 {
     MockDrvSysio_SetLink12V(true);
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
     MockDrvSysio_SetLink12V(false);
     LoopAt(APPBOOT_LINK_CONFIRM_MS, false);
@@ -119,7 +117,6 @@ void test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0(void)
  */
 void test_Boot_AfterSoftwareReset_NotDsInt0_ButtonHeld_OnByButton(void)
 {
-    MockDrvSysio_SetWokeFromDsInt0(false);
     MockDrvSysio_SetOnOffButton(true);
     BeginResetAt(2000u);
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
@@ -130,7 +127,6 @@ void test_Boot_AfterSoftwareReset_NotDsInt0_ButtonHeld_OnByButton(void)
 
 void test_Boot_NotDsInt0_IrWithinGuard_OnByIr(void)
 {
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
     LoopAt(1u, true);
@@ -139,7 +135,6 @@ void test_Boot_NotDsInt0_IrWithinGuard_OnByIr(void)
 
 void test_Boot_NotDsInt0_NoCause_SleepsAfter500Ms(void)
 {
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
     LoopEveryMs(0u, APPBOOT_NOISE_GUARD_MS - 1u);
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
@@ -302,7 +297,6 @@ void test_BootIdle_BlockedLink_DoesNotTurnOn(void)
 void test_BootIdle_ButtonHeld_OnByButton(void)
 {
     BlockLinkByManualOff();
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginIdleAt(50000u);
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
     MockDrvSysio_SetOnOffButton(true);

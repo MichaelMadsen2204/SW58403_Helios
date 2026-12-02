@@ -165,20 +165,16 @@ void test_Inputs_PassThroughDriverLevels(void)
     MockDrvSysio_SetLink12V(true);
     MockDrvSysio_SetOnOffButton(true);
     MockDrvSysio_SetActivateBootloader(true);
-    MockDrvSysio_SetWokeFromDsInt0(true);
     TEST_ASSERT_TRUE(SvcSystem_IsLink12VActive());
     TEST_ASSERT_TRUE(SvcSystem_IsOnOffButtonPressed());
     TEST_ASSERT_TRUE(SvcSystem_IsBootloaderRequested());
-    TEST_ASSERT_TRUE(SvcSystem_WokeFromDsInt0());
 
     MockDrvSysio_SetLink12V(false);
     MockDrvSysio_SetOnOffButton(false);
     MockDrvSysio_SetActivateBootloader(false);
-    MockDrvSysio_SetWokeFromDsInt0(false);
     TEST_ASSERT_FALSE(SvcSystem_IsLink12VActive());
     TEST_ASSERT_FALSE(SvcSystem_IsOnOffButtonPressed());
     TEST_ASSERT_FALSE(SvcSystem_IsBootloaderRequested());
-    TEST_ASSERT_FALSE(SvcSystem_WokeFromDsInt0());
 }
 
 void test_SoftwareReset_CallsDriverOnce(void)

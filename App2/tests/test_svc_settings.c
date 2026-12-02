@@ -261,6 +261,29 @@ void test_SvcSettings_LoadPcmFilterAboveRangeGivesDefault(void)
     TEST_ASSERT_EQUAL_UINT8(4u, CfgSettings_GetAll()->pcmFilter);
 }
 
+/* Øverste gyldige værdi skal holdes, ikke defaultes (review #10, skridt 5). */
+void test_SvcSettings_LoadBalanceAtMaxIsKept(void)
+{
+    SeedV10();
+    const uint8_t twelve = 12u;
+    MockDrvEeprom_Seed(0x03u, &twelve, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_BALANCE_MAX, CfgSettings_GetAll()->balance);
+    TEST_ASSERT_EQUAL_UINT8(12u, CfgSettings_GetAll()->balance);
+}
+
+void test_SvcSettings_LoadPcmFilterAtMaxIsKept(void)
+{
+    SeedV10();
+    const uint8_t seven = 7u;
+    MockDrvEeprom_Seed(0x07u, &seven, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_PCMFILTER_MAX, CfgSettings_GetAll()->pcmFilter);
+    TEST_ASSERT_EQUAL_UINT8(7u, CfgSettings_GetAll()->pcmFilter);
+}
+
 void test_SvcSettings_LoadClampsVolumeLikeLegacy(void)
 {
     SeedV10();
@@ -600,6 +623,8 @@ int main(void)
     RUN_TEST(test_SvcSettings_LoadCurInpZeroGivesInput1);
     RUN_TEST(test_SvcSettings_LoadInvalidBytesGiveDefaultsInRamOnly);
     RUN_TEST(test_SvcSettings_LoadPcmFilterAboveRangeGivesDefault);
+    RUN_TEST(test_SvcSettings_LoadBalanceAtMaxIsKept);
+    RUN_TEST(test_SvcSettings_LoadPcmFilterAtMaxIsKept);
     RUN_TEST(test_SvcSettings_LoadClampsVolumeLikeLegacy);
     RUN_TEST(test_SvcSettings_LoadReadErrorLeavesNotLoaded);
     RUN_TEST(test_SvcSettings_LoadNamesReadErrorLeavesCfgUntouched);

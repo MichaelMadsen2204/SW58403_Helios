@@ -16,10 +16,12 @@
 /* Seneste AC-checks udfald og fejltilstanden (fejlskærmen står, til et reset eller et nyt check). */
 static AppCore_AcVerdict_t s_acVerdict;
 static bool                s_acFault;
-/* Den setting, gentjekket skal matche. false = ingen setting (uprogrammeret eller ulæselig): så
-   er det nok, at venstre forsyning er der. */
+/* Den setting, gentjekket skal matche. false = ingen setting (uprogrammeret): så er det nok, at
+   venstre forsyning er der. */
 static bool                s_haveExpected;
 static uint8_t             s_expected;
+/* Settingen kunne ikke læses ved checket: gentjekket læser den igen (#13.4). */
+static bool                s_settingUnreadable;
 static bool                s_ledOn;
 static uint32_t            s_blinkSinceMs;
 static uint32_t            s_recheckSinceMs;
@@ -43,6 +45,7 @@ void AppCore_Init(void)
     s_acFault        = false;
     s_haveExpected   = false;
     s_expected       = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
+    s_settingUnreadable = false;
     s_ledOn          = false;
     s_blinkSinceMs   = now;
     s_recheckSinceMs = now;
@@ -74,7 +77,7 @@ AppCore_AcResult_t AppCore_AcCheck(void)
     if (unprogrammed)
     {
         /* Seeding kræver to ens læsninger af 0xFF: en enkelt fejllæsning må aldrig overskrive et
-           programmeret felt. Afviger anden læsning, er settingen ulæselig (DEGRADED). */
+           programmeret felt. Afviger anden læsning, er settingen ulæselig. */
         uint8_t again = 0u;
         if ((SvcSettings_LoadVoltageSetting(&again) != SVCSETTINGS_OK)
             || (again != CFG_PRODUCT_VOLTAGE_UNPROGRAMMED))
@@ -90,9 +93,10 @@ AppCore_AcResult_t AppCore_AcCheck(void)
     }
     bool settingValid = storedReadOk && !unprogrammed;
 
-    s_acFault      = false;
-    s_haveExpected = settingValid;
-    s_expected     = stored;
+    s_acFault           = false;
+    s_haveExpected      = settingValid;
+    s_expected          = stored;
+    s_settingUnreadable = !storedReadOk;
 
     bool leftPresent = SvcSystem_MeasureLeftSupplyPresent();
     r.measured       = SvcSystem_MeasureAcVariant();
@@ -124,9 +128,12 @@ AppCore_AcResult_t AppCore_AcCheck(void)
     }
     else
     {
-        /* Ulæselig setting (EEPROM-fejl): D333 app_core.c:105-113. Bricker ikke på en transient,
-           og der gemmes intet, fordi vi ikke ved, om feltet er programmeret. */
-        r.verdict = APPCORE_AC_DEGRADED;
+        /* Ulæselig setting (EEPROM-fejl): fejlskærm, intet relæ, ingen tænding, intet gemmes
+           (svar 2026-12-02 på #13.4, hverken D333's DEGRADED eller 1.0's HIGH). En transient
+           fejl slipper via gentjekket, som læser settingen igen. */
+        r.verdict = APPCORE_AC_SETTING_UNREADABLE;
+        EnterFault(r.verdict);
+        return r;
     }
 
     SvcSystem_ApplyVoltageRelay(r.measured);
@@ -150,6 +157,25 @@ static bool AcRecheckMatches(void)
     if (!SvcSystem_MeasureLeftSupplyPresent())
     {
         return false;
+    }
+    if (s_settingUnreadable)
+    {
+        /* Læs settingen igen (#13.4). Uprogrammeret giver reset, så næste boot seeder med sine
+           to læsninger; en korrupt byte læses som HIGH, som i checket. */
+        uint8_t stored = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
+        if (SvcSettings_LoadVoltageSetting(&stored) != SVCSETTINGS_OK)
+        {
+            return false;
+        }
+        if (stored == CFG_PRODUCT_VOLTAGE_UNPROGRAMMED)
+        {
+            return true;
+        }
+        if (stored != CFG_PRODUCT_VOLTAGE_LOW)
+        {
+            stored = CFG_PRODUCT_VOLTAGE_HIGH;
+        }
+        return SvcSystem_MeasureAcVariant() == stored;
     }
     return !s_haveExpected || (SvcSystem_MeasureAcVariant() == s_expected);
 }

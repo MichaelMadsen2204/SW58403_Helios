@@ -79,3 +79,23 @@ _Static_assert(CFG_PRODUCT_VOLTAGE_LOW != CFG_PRODUCT_VOLTAGE_HIGH,
 _Static_assert((CFG_PRODUCT_VOLTAGE_UNPROGRAMMED != CFG_PRODUCT_VOLTAGE_LOW)
                && (CFG_PRODUCT_VOLTAGE_UNPROGRAMMED != CFG_PRODUCT_VOLTAGE_HIGH),
                "en tom EEPROM-celle må ikke ligne en gyldig setting");
+
+/* --- Display-modes og baglys (FR-811, FR-812, #17) ---
+ * Mode-koderne er 1.0's (app.h:141-146) og ligger i Page0-byten 0x04 (cfg_settings). Procenten er
+ * PWM-værdien pr. mode (1.0 Screen_Display_Setup.c:14-45, screen_Action.c:336-369). 0–3 er faste.
+ * AUTO OFF og AUTO DIM lyser 100 % ved aktivitet og går efter T_DIM til den hvilende værdi her. */
+#define CFG_PRODUCT_DISPMODE_100         0u
+#define CFG_PRODUCT_DISPMODE_75          1u
+#define CFG_PRODUCT_DISPMODE_50          2u
+#define CFG_PRODUCT_DISPMODE_25          3u
+#define CFG_PRODUCT_DISPMODE_AUTO_OFF    4u
+#define CFG_PRODUCT_DISPMODE_AUTO_DIM    5u
+#define CFG_PRODUCT_DISPMODE_COUNT       6u
+
+#define CFG_PRODUCT_BACKLIGHT_PCT_100        100u
+#define CFG_PRODUCT_BACKLIGHT_PCT_75         60u
+#define CFG_PRODUCT_BACKLIGHT_PCT_50         40u
+#define CFG_PRODUCT_BACKLIGHT_PCT_25         15u
+#define CFG_PRODUCT_BACKLIGHT_PCT_AUTO_OFF   0u
+#define CFG_PRODUCT_BACKLIGHT_PCT_AUTO_DIM   15u
+#define CFG_PRODUCT_BACKLIGHT_PCT_FULL       100u   /* aktivitet, menu og overlay (FR-882, FR-816) */

@@ -70,6 +70,13 @@ afhænger derfor ikke af MCC.
 | `test_app_audio_ctrl` | Audio-politikken mod de rigtige services: inputskift med relæbits, −6 dB, hold og maxInp, volumen- og mute-regler, menu, USB-lock-gaten, failsafe og mute-låsen. `svc_dac` er en seam (`mock_svc_dac`) til #15 | TST-01, TST-03, TST-04, FR-200–207, FR-305, FR-310, FR-314, FR-404 |
 | `test_svc_usb` | Servicestickens transport: én behandling pr. mount, gate, ekko, gammel kvittering fjernes først, behandlingstid | TST-56, FR-1300, FR-1302, #16 |
 | `test_app_usbcmd` | Kommandofilen (parse alt først, afviste linjer), kvitteringen byte for byte med 1.0's tekster, gaten med AC-fault fra app_core | TST-56, FR-1301–1303, §9.40, §9.53–9.58, #16 |
+| `test_gui_bridge` | GUI-broen uden Legato: kun current screen, aldrig under skift, dirty-kilder, `ShowScreenThen` | TST-58, NFR-020, #17 |
+| `test_app_display` | Baglys: display-modes og PWM, `T_DIM` = 8 s, menu- og overlay-hold, `T_SCREENSWAP` og fade fra tick | TST-58, FR-811, FR-812, FR-816, FR-880–882 |
+| `test_gui_action_timeout` | `T_ACTIONVIEW`: action → simple view efter 6 s, gentagelse efter BUSY | TST-58, FR-810 |
+| `test_gui_autostby_overlay` | Auto Standby-advarslen: vis, annullér, menu-exit ved annullering i menuen, ingen ved udløb | TST-58, FR-816, §9.36 |
+| `test_gui_text` | `%` i et inputnavn er data, kapacitet afledt af bufferen, mode- og Auto Standby-tekster, fontdækning | TST-58, §9.28, NFR-021, GUI-002 |
+| `test_gui_selector` | Vælgerknapper tegnes ud fra modellen, AV 3/4 som bits og None | TST-58, GUI-001, §9.39, FR-855 |
+| `test_gui_name_edit` | Navneredigering i 1.0's tastaturlayout, `%`, 8 tegn, 11 input, tomt navn gemmes ikke | TST-58, §9.28, GUI-002 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

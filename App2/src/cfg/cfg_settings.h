@@ -36,6 +36,12 @@
 #define CFG_SETTINGS_DISP_MODE_MASK       0x7Fu
 #define CFG_SETTINGS_DISP_SIMPLEVIEW_BIT  0x80u
 
+/* Mode-koderne i byte 0x04 er cfg_product's display-modes (1.0 app.h:141-146, #17). */
+_Static_assert(CFG_SETTINGS_DISPMODE_DIM == CFG_PRODUCT_DISPMODE_AUTO_DIM,
+               "default-moden er AUTO DIM, samme 1.0-kode (5) som i cfg_product");
+_Static_assert(CFG_SETTINGS_DISPMODE_MAX == (CFG_PRODUCT_DISPMODE_COUNT - 1u),
+               "load-grænsen for dispMode skal dække netop cfg_product's modes");
+
 /* EEPROM-kodninger fra 1.0 (app.h). Bemærk: UART-linjen har den modsatte IR-kodning (§9). */
 #define CFG_SETTINGS_IR_REAR          0u
 #define CFG_SETTINGS_IR_FRONT         1u

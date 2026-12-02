@@ -159,6 +159,21 @@ add_unity_test(test_app_audio_ctrl tests/test_app_audio_ctrl.c ${SRC_DIR}/app/ap
                ${SRC_DIR}/cfg/cfg_volume.c ${MOCK_DIR}/mock_drv_volctl.c ${MOCK_DIR}/mock_drv_mbexp.c
                ${MOCK_DIR}/mock_svc_dac.c ${MOCK_DIR}/mock_drv_time.c)
 
+# GUI-modeller uden Legato (#17, TST-58): broen bag UNIT_TEST-seamen.
+add_unity_test(test_gui_bridge tests/test_gui_bridge.c ${SRC_DIR}/gui/gui_bridge.c)
+# Baglys: display-modes, T_DIM, menu- og overlay-hold, T_SCREENSWAP og fade fra tick (FR-811, FR-880–882).
+add_unity_test(test_app_display tests/test_app_display.c ${SRC_DIR}/app/app_display.c
+               ${SRC_DIR}/cfg/cfg_settings.c)
+# Navigation: T_ACTIONVIEW (FR-810) og Auto Standby-advarslen (FR-816, §9.36).
+add_unity_test(test_gui_action_timeout tests/test_gui_action_timeout.c ${SRC_DIR}/gui/gui_action_timeout.c)
+add_unity_test(test_gui_autostby_overlay tests/test_gui_autostby_overlay.c
+               ${SRC_DIR}/gui/gui_autostby_overlay.c)
+# Tekster, vælgerknapper og navneredigering (§9.28, §9.39, NFR-021, GUI-001, GUI-002).
+add_unity_test(test_gui_text tests/test_gui_text.c ${SRC_DIR}/gui/gui_text.c)
+add_unity_test(test_gui_selector tests/test_gui_selector.c ${SRC_DIR}/gui/gui_selector.c)
+add_unity_test(test_gui_name_edit tests/test_gui_name_edit.c ${SRC_DIR}/gui/gui_name_edit.c
+               ${SRC_DIR}/gui/gui_text.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

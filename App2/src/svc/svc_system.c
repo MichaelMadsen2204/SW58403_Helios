@@ -22,6 +22,9 @@ static uint8_t CountTrueSamples(bool (*read)(void))
         }
         if ((i + 1u) < SVCSYSTEM_AC_SAMPLE_COUNT)
         {
+            // CONVENTION-EXCEPTION: NFR-011, område 2 — AC-målingen (FR-108) venter blokerende
+            // mellem samples, i alt (SAMPLE_COUNT − 1) × SPACING ≈ 800 µs pr. måling. Den kører
+            // før ON1 og i gentjekket på fejlskærmen, ikke i normal drift (svar 2026-12-02 på #13.2).
             DrvSysio_AcSampleDelayUs(SVCSYSTEM_AC_SAMPLE_SPACING_US);
         }
     }

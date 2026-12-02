@@ -37,7 +37,7 @@ size_t AppUartfmt_FormatAckHex(char* dst, size_t cap, char cmd, uint8_t value);
 /* FR-1201: "#0:01;\r\n" når tændsekvensen er færdig, "#0:00;\r\n" ved sluk. */
 size_t AppUartfmt_FormatPowerStatus(char* dst, size_t cap, bool on);
 
-/* FR-1202: "[BOOT] Helios <fw>  build <date> <time>\r\n" (to mellemrum før "build"). fw er
+/* FR-1202: "[BOOT] <CFG_PRODUCT_NAME> <fw>  build <date> <time>\r\n" (to mellemrum før "build"). fw er
  * firmwareVersion-definen, date og time er __DATE__ og __TIME__. Går gennem fritekst-kontakten. */
 size_t AppUartfmt_FormatBootLine(char* dst, size_t cap, const char* fw, const char* date,
                                  const char* time);
@@ -45,8 +45,8 @@ size_t AppUartfmt_FormatBootLine(char* dst, size_t cap, const char* fw, const ch
 /* `$8:00;`: "<fw>  -  Voltage Setting = High\r\n" eller "... = Low\r\n" (`uart_control.c:421-422`). */
 size_t AppUartfmt_FormatFwLine(char* dst, size_t cap, const char* fw, bool voltageHigh);
 
-/* `$9:00;` og `$S`: "SN: 584<d0><d1><d2><d3>\r\n" (createSN, `uart_control.c:432`). Hvert ciffer skal
- * være 0–9; ellers gives "" og 0. */
+/* `$9:00;` og `$S`: "SN: <CFG_PRODUCT_SN_PREFIX><d0><d1><d2><d3>\r\n" (createSN,
+ * `uart_control.c:432`). Hvert ciffer skal være 0–9; ellers gives "" og 0. */
 size_t AppUartfmt_FormatSerialLine(char* dst, size_t cap, const uint8_t digits[APPUARTFMT_SN_DIGITS]);
 
 /* "uart unknown command '<c>'\r\n" (PRD §10.5, `uart_control.c:477`). */

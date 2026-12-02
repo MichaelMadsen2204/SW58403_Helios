@@ -67,7 +67,7 @@ afhænger derfor ikke af MCC.
 | `test_app_uartcmd` | Alle kommandoer og grænser. `$C` viser app_health's fejlbyte | TST-07, FR-1200, §6 |
 | `test_svc_input` | Relæbits, −6 dB, maxInp og tilgængelighed ud fra modulerne, validering ved tænding | TST-03, FR-200–204, §9.14 |
 | `test_svc_mute` | Mute-rækkefølgen, transition og hold (analog og digital), generationstæller, user-mute på tværs af digitale skift, DAC-gaten, failsafe, mute-lås og Abort | TST-01, FR-202, FR-310, FR-404, §9.11, §9.13, §9.32, NFR-005 |
-| `test_app_audio_ctrl` | Audio-politikken mod de rigtige services: inputskift med relæbits, −6 dB, hold og maxInp, volumen- og mute-regler, menu, USB-lock-gaten, failsafe og mute-låsen. `svc_dac` er en seam (`mock_svc_dac`) til #15 | TST-01, TST-03, TST-04, FR-200–207, FR-305, FR-310, FR-314, FR-404 |
+| `test_app_audio_ctrl` | Audio-politikken mod de rigtige services: inputskift med relæbits, −6 dB, hold og maxInp, volumen- og mute-regler, menu, USB-lock-gaten, failsafe og mute-låsen. Modulerne og DAC-status kommer fra `svc_iostatus` (`mock_svc_iostatus`), og `svc_dac` er `mock_svc_dac`. Status fra pollen går videre til `svc_dac` | TST-01, TST-03, TST-04, FR-200–207, FR-305, FR-310, FR-314, FR-404 |
 | `test_svc_usb` | Servicestickens transport: én behandling pr. mount, gate, ekko, gammel kvittering fjernes først, behandlingstid | TST-56, FR-1300, FR-1302, #16 |
 | `test_app_usbcmd` | Kommandofilen (parse alt først, afviste linjer), kvitteringen byte for byte med 1.0's tekster, gaten med AC-fault fra app_core | TST-56, FR-1301–1303, §9.40, §9.53–9.58, #16 |
 | `test_gui_bridge` | GUI-broen uden Legato: kun current screen, aldrig under skift, dirty-kilder, `ShowScreenThen` | TST-58, NFR-020, #17 |
@@ -77,6 +77,13 @@ afhænger derfor ikke af MCC.
 | `test_gui_text` | `%` i et inputnavn er data, kapacitet afledt af bufferen, mode- og Auto Standby-tekster, fontdækning | TST-58, §9.28, NFR-021, GUI-002 |
 | `test_gui_selector` | Vælgerknapper tegnes ud fra modellen, AV 3/4 som bits og None | TST-58, GUI-001, §9.39, FR-855 |
 | `test_gui_name_edit` | Navneredigering i 1.0's tastaturlayout, `%`, 8 tegn, 11 input, tomt navn gemmes ikke | TST-58, §9.28, GUI-002 |
+| `test_drv_es9039` | DAC-chippens registre: init-sekvensen byte for byte med ventetiderne efter volume-rate, filtertabellen, S/PDIF-valg og BCK-invert mod `mock_drv_i2c2` | TST-55, FR-203, FR-400, FR-401 |
+| `test_drv_ak4118` | DIR'ens init, reset, RX-valg og Fs-kode mod `mock_drv_i2c2` | TST-55, FR-203, §9.15 |
+| `test_drv_dacexp` | DAC-modulets expander: init, statusordet og udgangene. AI-bitten ved multi-byte-adgang | TST-55, FR-400, FR-403, §9.62 |
+| `test_svc_dac` | DAC-modulet: init med ventetider, FR-203 som tilstandsmaskine (kanalen efterlades mutet), receiver og filtre ved statusændring, retry med eskalering til E31, helbreds-gaten og S/PDIF-Fs-tilstandsmaskinen. Mod `mock_drv_es9039`, `mock_drv_ak4118` og `mock_drv_dacexp` med fælles log (`mock_dac_log`) | TST-55, TST-04, FR-203, FR-400–405, §9.13, §9.15, §9.19 |
+| `test_svc_iostatus` | I/O-status: hjerteslag hver TIM-80, poll ved INT (TIM-10/13), moduldetektion med LED'er, DAC-prøven med læseudfaldet og E13 | TST-55, FR-403, FR-407, FR-830, §9.63 |
+| `test_svc_greenbias` | Green bias: tærsklerne i begge tabeller, 1.0's mønstre på bit 4–6, AV på indeks 66, skrivning kun ved ændring | TST-54, FR-410, §9.18 |
+| `test_app_dacview` | Fs-visningen: USB- og DIR-tabellen, "NA", "USB UNPLUGGED", "NO SIGNAL" uden lock og under retry, holdet på 350 ms på USB | TST-55, FR-406, §9.16, §9.19 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

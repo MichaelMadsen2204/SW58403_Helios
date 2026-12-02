@@ -35,6 +35,7 @@ bool DrvSysio_GetAcReset(void);              /* AC_RESET: true = venstre forsyni
 bool DrvSysio_GetLink12V(void);              /* LINK_12V: true = linket aktivt (pinnen er aktiv lav) */
 bool DrvSysio_GetOnOffButton(void);          /* ON_OFF_BUTTON: true = trykket */
 bool DrvSysio_GetActivateBootloader(void);   /* ACTIVATE_BOOTLOADER (RA5): true = aktiv (pin lav) */
+bool DrvSysio_GetIoExpInt(void);             /* IO_EXP_INT: true = aktiv (pinnen er lav; U26 har en hændelse, FR-403) */
 bool DrvSysio_WokeFromDsInt0(void);          /* sidste reset var deep-sleep-opvågning fra INT0 */
 
 /*

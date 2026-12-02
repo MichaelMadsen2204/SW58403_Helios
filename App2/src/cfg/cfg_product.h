@@ -99,3 +99,20 @@ _Static_assert((CFG_PRODUCT_VOLTAGE_UNPROGRAMMED != CFG_PRODUCT_VOLTAGE_LOW)
 #define CFG_PRODUCT_BACKLIGHT_PCT_AUTO_OFF   0u
 #define CFG_PRODUCT_BACKLIGHT_PCT_AUTO_DIM   15u
 #define CFG_PRODUCT_BACKLIGHT_PCT_FULL       100u   /* aktivitet, menu og overlay (FR-882, FR-816) */
+
+/* --- Green bias (FR-410, §4.6, §9.18) ---
+ * Tærsklerne for de to tabeller, som settingen 0 eller 1 vælger på skærmen Green Bias (1.0
+ * `MB_IOexp_U26_Control.c:365-389`). Niveau op til LOW_MAX giver LOW, op til MID_MAX giver MID, og
+ * op til HIGH_MAX giver HIGH. */
+#define CFG_PRODUCT_GB_TABLE_COUNT     2u
+#define CFG_PRODUCT_GB0_LOW_MAX        26u
+#define CFG_PRODUCT_GB0_MID_MAX        46u
+#define CFG_PRODUCT_GB1_LOW_MAX        38u
+#define CFG_PRODUCT_GB1_MID_MAX        58u
+#define CFG_PRODUCT_GB_HIGH_MAX        84u
+
+_Static_assert((CFG_PRODUCT_GB0_LOW_MAX < CFG_PRODUCT_GB0_MID_MAX)
+               && (CFG_PRODUCT_GB0_MID_MAX < CFG_PRODUCT_GB_HIGH_MAX)
+               && (CFG_PRODUCT_GB1_LOW_MAX < CFG_PRODUCT_GB1_MID_MAX)
+               && (CFG_PRODUCT_GB1_MID_MAX < CFG_PRODUCT_GB_HIGH_MAX),
+               "green bias-tærsklerne skal stige: LOW < MID < HIGH");

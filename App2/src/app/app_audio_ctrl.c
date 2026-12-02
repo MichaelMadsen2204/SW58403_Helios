@@ -10,6 +10,7 @@
 #include "svc/svc_volume.h"
 #include "svc/svc_input.h"
 #include "svc/svc_dac.h"
+#include "svc/svc_iostatus.h"
 #include <stddef.h>
 
 /* AV kan kun udpeges på input 3 og 4 (FR-355). Én kilde: cfg_product. */
@@ -29,11 +30,9 @@ static bool    s_ready;
 static bool    s_dirty;
 static bool    s_fault;            /* læs og ryd, se AppAudioCtrl_TakeFault */
 static bool    s_minus6Failed;     /* −6 dB for s_curInp er ikke skrevet (D333 #231) */
-/* gæld: #10, #15 — modulerne og indstillingerne er en RAM-kopi, som app.c giver med SetModules
-   og SetSettings. Når cfg_settings (#10) og svc_iostatus (#15) er flettet, læses de derfra, og
-   kopien udgår (én kilde). */
-static bool    s_phono;
-static bool    s_dac;
+/* gæld: #10 — indstillingerne er en RAM-kopi, som app.c giver med SetSettings. Når app.c læser
+   cfg_settings (#10), læses de derfra, og kopien udgår (én kilde). Modulerne læses fra
+   svc_iostatus (#15). */
 static AppAudioCtrl_Settings_t s_settings;
 
 /* ---------------------------------------------------------------- hjælpere */
@@ -121,7 +120,7 @@ static bool OpCloseRelay(void)
    igen tidligst efter SVCMUTE_T_DAC_RETRY_MS. */
 static bool OpSetDacMute(bool mute)
 {
-    if (!s_dac)
+    if (!SvcDac_IsInstalled())   /* intet modul, eller init fejlede (E31 fra svc_dac) */
     {
         return true;
     }
@@ -137,11 +136,11 @@ static bool OpSetDacMute(bool mute)
    Mens et valg venter eller er eskaleret, er DAC'en konfigureret til det gamle input (§9.19). */
 static SvcMute_DacGate_t OpDacGate(void)
 {
-    if (!s_dac || !SvcInput_IsDigital(s_curInp))
+    if (!SvcIostatus_IsDacPresent() || !SvcInput_IsDigital(s_curInp))
     {
         return SVCMUTE_DAC_NONE;
     }
-    if (SvcDac_IsSelectPending() || SvcDac_IsSelectEscalated())
+    if (!SvcDac_IsInstalled() || SvcDac_IsSelectPending() || SvcDac_IsSelectEscalated())
     {
         return SVCMUTE_DAC_GATE_CLOSED;
     }
@@ -182,7 +181,8 @@ static void DoInputSwitch(uint8_t inp)
     if (SvcInput_IsDigital(inp))
     {
         /* best-effort: et fejlet valg huskes af svc_dac og prøves igen fra SvcDac_Tick (§9.19);
-           gaten er lukket imens, og en eskalering vises som E31. */
+           gaten er lukket imens, og en eskalering vises som E31. NOT_INSTALLED (fejlet init)
+           er allerede E31 fra SvcDac_Init, og gaten er lukket (OpDacGate). */
         (void)SvcDac_SelectInput(inp);
     }
     else
@@ -227,8 +227,6 @@ void AppAudioCtrl_Init(void)
     s_dirty                = false;
     s_fault                = false;
     s_minus6Failed         = false;
-    s_phono                = false;
-    s_dac                  = false;
 
     s_settings.avMask = 0u;
     for (uint8_t i = 0u; i < APPAUDIO_LVLMATCH_COUNT; i++)
@@ -271,12 +269,27 @@ static void RunAutoMutePolicy(void)
     }
 }
 
+/* DAC-modulets status fra svc_iostatus' poll til svc_dac (FR-403; peer-service dataoverdrag,
+   CONVENTIONS §1). Expanderen læses kun på et digitalt input. */
+static void ForwardDacStatus(void)
+{
+    SvcIostatus_SetDigitalInputActive(SvcInput_IsDigital(s_curInp));
+
+    uint16_t           raw = 0u;
+    DrvDacexp_Status_t readStatus = DRVDACEXP_ERR_I2C_TRANSIENT;
+    if (SvcIostatus_TakeDacSample(&raw, &readStatus))
+    {
+        SvcDac_UpdateFromRaw(raw, readStatus);
+    }
+}
+
 void AppAudioCtrl_Tick(void)
 {
     if (SvcVolume_TakeFault())
     {
         s_fault = true;   /* NFR-005: rapportér opad; svc_mute har allerede mutet */
     }
+    ForwardDacStatus();
     if (s_ready)
     {
         RunAutoMutePolicy();
@@ -301,13 +314,6 @@ void AppAudioCtrl_SetReady(bool ready)
     s_ready = ready;
 }
 
-void AppAudioCtrl_SetModules(bool phonoPresent, bool dacPresent)
-{
-    s_phono = phonoPresent;
-    s_dac   = dacPresent;
-    s_dirty = true;
-}
-
 AppAudioCtrl_Status_t AppAudioCtrl_SetSettings(const AppAudioCtrl_Settings_t *settings)
 {
     if ((settings == NULL) || ((settings->avMask & (uint8_t)~APPAUDIO_AV_MASK) != 0u))
@@ -327,7 +333,8 @@ AppAudioCtrl_Status_t AppAudioCtrl_SetSettings(const AppAudioCtrl_Settings_t *se
 
 AppAudioCtrl_Status_t AppAudioCtrl_SetInput(uint8_t inp)
 {
-    if (!s_ready || !SvcInput_IsAvailable(inp, s_phono, s_dac))
+    if (!s_ready || !SvcInput_IsAvailable(inp, SvcIostatus_IsPhonoPresent(),
+                                                SvcIostatus_IsDacPresent()))
     {
         return APPAUDIO_REJECTED;                          /* §9.22, §9.23 */
     }
@@ -470,7 +477,8 @@ void AppAudioCtrl_GetState(AppAudioCtrl_State_t *state)
     const bool av = IsAv(s_curInp);
     state->input         = s_curInp;
     state->volume        = SvcVolume_GetLevel();
-    state->maxInp        = SvcInput_GetMaxInp(s_phono, s_dac);
+    state->maxInp        = SvcInput_GetMaxInp(SvcIostatus_IsPhonoPresent(),
+                                              SvcIostatus_IsDacPresent());
     state->isAv          = av;
     state->isDigital     = SvcInput_IsDigital(s_curInp);
     state->userMuted     = SvcMute_IsUserMuted();

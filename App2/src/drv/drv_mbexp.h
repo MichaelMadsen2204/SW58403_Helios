@@ -15,8 +15,9 @@
  * derfor den ønskede tilstand ubetinget (CONVENTIONS §6, "Driver-shadow og kalder-tilstand").
  *
  * Seam: svc_input kender kun denne header. På host linkes tests/mocks/mock_drv_mbexp.c.
- * Target-implementationen (drv_mbexp.c oven på I2C2) hører til #15 og #19. Headeren må ikke
- * inkludere Harmony.
+ * Target-implementationen (drv_mbexp.c oven på I2C2) hører til #19 og #20. Headeren må ikke
+ * inkludere Harmony. Input-byte 1 (moduler og IO_EXP_INT-kilden), modul-LED'erne og green bias
+ * kom med #15.
  */
 #pragma once
 
@@ -29,8 +30,17 @@
 #define DRVMBEXP_INPUT_MASK        0x7Fu   /* bit 0–6: input-relæer, bit 6 = DAC-modulets udgang */
 #define DRVMBEXP_OUTPUT_UNMUTE_BIT 0x80u   /* bit 7: 1 = unmute, 0 = output-mute */
 
-/* Output-byte 2 (1.0: U26_OUT_MINUS6_MASK). */
+/* Output-byte 2 (1.0: U26_OUT_MINUS6_MASK, PHONO_REG_LED_OFF, DAC_REG_LED_OFF, U26_OUT_GB_ALL). */
 #define DRVMBEXP_MINUS6DB_BIT      0x02u   /* bit 1: −6 dB-relæet er til */
+#define DRVMBEXP_PHONO_LED_OFF_BIT 0x04u   /* bit 2: phono-modulets LED, aktiv lav (1 = slukket) */
+#define DRVMBEXP_DAC_LED_OFF_BIT   0x08u   /* bit 3: DAC-modulets LED, aktiv lav */
+#define DRVMBEXP_GREENBIAS_SHIFT   4u      /* bit 4–6: green bias GB0–GB2 (FR-410) */
+#define DRVMBEXP_GREENBIAS_MASK    0x70u
+#define DRVMBEXP_GREENBIAS_MAX     0x07u   /* mønstret GB2..GB0 */
+
+/* Input-byte 1 (1.0 `app.h:128-130`; FR-407). */
+#define DRVMBEXP_IN_PHONO_BIT      0x01u   /* bit 0: phono-modul monteret */
+#define DRVMBEXP_IN_DAC_BIT        0x02u   /* bit 1: DAC-modul monteret (DAC_REGI) */
 
 typedef enum
 {
@@ -49,3 +59,14 @@ DrvMbexp_Status_t DrvMbexp_SetMinus6dB(bool on);
 
 /* Output-mute (byte 0, bit 7, aktiv lav): true = mute. Øvrige bit i byte 0 bevares. */
 DrvMbexp_Status_t DrvMbexp_SetOutputMute(bool mute);
+
+/* Modul-LED'erne (byte 2, bit 2 og 3, aktiv lav): true = tændt (FR-407). Main-loop only. */
+DrvMbexp_Status_t DrvMbexp_SetModuleLeds(bool phonoOn, bool dacOn);
+
+/* Green bias-mønstret GB2..GB0 (byte 2, bit 4–6, FR-410). pattern > DRVMBEXP_GREENBIAS_MAX giver
+   DRVMBEXP_ERR_PARAM uden skrivning. Main-loop only. */
+DrvMbexp_Status_t DrvMbexp_SetGreenBias(uint8_t pattern);
+
+/* Læs input-byte 1 (register 0x01, én byte uden AI). Hjerteslaget og moduldetektionen (FR-403,
+   FR-407). *byte1 røres ikke ved fejl. Main-loop only. */
+DrvMbexp_Status_t DrvMbexp_ReadInputs(uint8_t *byte1);

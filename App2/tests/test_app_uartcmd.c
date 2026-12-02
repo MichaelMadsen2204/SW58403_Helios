@@ -45,6 +45,7 @@ static uint8_t  f_snSaved[APPUARTFMT_SN_DIGITS];
 static bool     f_ac;
 static uint8_t  f_faultByte[APPHEALTH_FAULT_PAGE_BOOT + 1u];   /* app_health's side 0 og 1 */
 static uint32_t f_faultCalls;
+static bool     f_faultFail;          /* GetFaultByte giver ERR_PARAM */
 static bool     f_eraseOk;
 static uint32_t f_eraseCalls;
 static uint32_t f_busClearCalls;
@@ -114,7 +115,7 @@ static bool FakeGetAcResult(void)                         { return f_ac; }
 static AppHealth_Status_t FakeGetFaultByte(uint8_t page, uint8_t* out)
 {
     ++f_faultCalls;
-    if ((page > APPHEALTH_FAULT_PAGE_BOOT) || (out == NULL))
+    if (f_faultFail || (page > APPHEALTH_FAULT_PAGE_BOOT) || (out == NULL))
     {
         return APPHEALTH_ERR_PARAM;
     }
@@ -189,7 +190,7 @@ static void ResetFakes(void)
     f_snLoadCalls = 0u;     f_snSaveCalls = 0u;
     memset(f_snSaved, 0xEE, sizeof(f_snSaved));
     f_ac = false;
-    memset(f_faultByte, 0, sizeof(f_faultByte)); f_faultCalls = 0u;
+    memset(f_faultByte, 0, sizeof(f_faultByte)); f_faultCalls = 0u; f_faultFail = false;
     f_eraseOk = true;       f_eraseCalls = 0u;
     f_busClearCalls = 0u;   f_i2cDiagCalls = 0u;     f_i2cTxAtCall = 0u;
     f_ddrCalls = 0u;        f_ddrLast = 0u;          f_ddrTxAtCall = 0u;
@@ -526,6 +527,17 @@ void test_AppUartcmd_Sn_00_Laesefejl_KvitteringOgFejllinje(void)
     TEST_ASSERT_EQUAL_STRING("#9:00;\r\nuart eeprom error\r\n", Tx());
 }
 
+void test_AppUartcmd_Sn_00_LagretCifferOverNi_KvitteringOgFejllinje(void)
+{
+    /* §9.64, TST-07: fx efter $E står cifrene på 0xFF. Det er ikke et SN. */
+    const uint8_t sn[APPUARTFMT_SN_DIGITS] = { 1u, 0xFFu, 3u, 4u };
+    memcpy(f_sn, sn, sizeof(sn));
+
+    Send("$9:00;");
+
+    TEST_ASSERT_EQUAL_STRING("#9:00;\r\nuart eeprom error\r\n", Tx());
+}
+
 void test_AppUartcmd_Sn_AndenVaerdi_KunKvittering(void)
 {
     Send("$9:01;");
@@ -593,6 +605,31 @@ void test_AppUartcmd_SnCifre_S_Laesefejl_FejllinjeOgIntetGemt(void)
 
     TEST_ASSERT_EQUAL_UINT32(0u, f_snSaveCalls);
     TEST_ASSERT_EQUAL_STRING("#S:04;\r\nuart eeprom error\r\n", Tx());
+}
+
+void test_AppUartcmd_SnCifre_S_LagretCifferOverNi_FejllinjeOgIntetGemt(void)
+{
+    /* §9.64, TST-07: et lagret, ikke-ventende ciffer over 9 (fx 0xFF efter $E) giver intet SN. */
+    memset(f_sn, 0xFF, sizeof(f_sn));
+
+    Send("$t:03;$S:04;");
+
+    TEST_ASSERT_EQUAL_UINT32(0u, f_snSaveCalls);
+    TEST_ASSERT_EQUAL_STRING("#t:03;\r\n#S:04;\r\nuart eeprom error\r\n", Tx());
+}
+
+void test_AppUartcmd_SnCifre_S_LagretCifferOverNi_VentendeCifreBevares(void)
+{
+    memset(f_sn, 0xFF, sizeof(f_sn));
+    Send("$t:03;$S:04;");
+    MockDrvUartTest_ClearTx();
+
+    Send("$T:01;$H:02;$S:04;");   /* $t:03 venter stadig, så alle fire er sat */
+
+    const uint8_t want[APPUARTFMT_SN_DIGITS] = { 1u, 2u, 3u, 4u };
+    TEST_ASSERT_EQUAL_UINT32(1u, f_snSaveCalls);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(want, f_snSaved, APPUARTFMT_SN_DIGITS);
+    TEST_ASSERT_EQUAL_STRING("#T:01;\r\n#H:02;\r\n#S:04;\r\nSN: 5841234\r\n", Tx());
 }
 
 void test_AppUartcmd_SnCifre_S_Gemmefejl_SnLinjeOgFejllinje(void)
@@ -714,6 +751,16 @@ void test_AppUartcmd_Fejl_Side0_BrugerIkkeBootSiden(void)
     Send("$C:00;");
 
     TEST_ASSERT_EQUAL_STRING("#C:00;\r\n", Tx());
+}
+
+void test_AppUartcmd_Fejl_GetFaultByteFejler_FejltekstUdenMaske(void)
+{
+    /* En kvittering ville ligne en gyldig maske (#C:00;), så fejlen skal kunne skelnes. */
+    f_faultFail = true;
+
+    Send("$C:00;");
+
+    TEST_ASSERT_EQUAL_STRING("uart health error\r\n", Tx());
 }
 
 void test_AppUartcmd_Fejl_AndenVaerdi_KunKvitteringDecimal(void)
@@ -975,6 +1022,7 @@ int main(void)
     RUN_TEST(test_AppUartcmd_Fw_AndenVaerdi_KunKvittering);
     RUN_TEST(test_AppUartcmd_Sn_00_KvitteringOgSnLinje);
     RUN_TEST(test_AppUartcmd_Sn_00_Laesefejl_KvitteringOgFejllinje);
+    RUN_TEST(test_AppUartcmd_Sn_00_LagretCifferOverNi_KvitteringOgFejllinje);
     RUN_TEST(test_AppUartcmd_Sn_AndenVaerdi_KunKvittering);
     RUN_TEST(test_AppUartcmd_SnCifre_THt_KvittererUdenAtGemme);
     RUN_TEST(test_AppUartcmd_SnCifre_OverNi_Tavse);
@@ -982,6 +1030,8 @@ int main(void)
     RUN_TEST(test_AppUartcmd_SnCifre_KunS_BeholderGemteCifre);
     RUN_TEST(test_AppUartcmd_SnCifre_AlleFireSat_GemmerUdenAtLaese);
     RUN_TEST(test_AppUartcmd_SnCifre_S_Laesefejl_FejllinjeOgIntetGemt);
+    RUN_TEST(test_AppUartcmd_SnCifre_S_LagretCifferOverNi_FejllinjeOgIntetGemt);
+    RUN_TEST(test_AppUartcmd_SnCifre_S_LagretCifferOverNi_VentendeCifreBevares);
     RUN_TEST(test_AppUartcmd_SnCifre_S_Gemmefejl_SnLinjeOgFejllinje);
     RUN_TEST(test_AppUartcmd_SnCifre_EfterGemtS_NulstillesVentendeCifre);
     RUN_TEST(test_AppUartcmd_SnCifre_9_KasserVentendeCifreSom10);
@@ -994,6 +1044,7 @@ int main(void)
     RUN_TEST(test_AppUartcmd_Fejl_Side0_AlleSat_FF);
     RUN_TEST(test_AppUartcmd_Fejl_Side1_ViserBootSiden);
     RUN_TEST(test_AppUartcmd_Fejl_Side0_BrugerIkkeBootSiden);
+    RUN_TEST(test_AppUartcmd_Fejl_GetFaultByteFejler_FejltekstUdenMaske);
     RUN_TEST(test_AppUartcmd_Fejl_AndenVaerdi_KunKvitteringDecimal);
     RUN_TEST(test_AppUartcmd_Dbg_00_SlukkerOgKvittererFaktisk);
     RUN_TEST(test_AppUartcmd_Dbg_01_TaenderOgKvittererFaktisk);

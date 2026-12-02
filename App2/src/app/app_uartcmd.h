@@ -16,11 +16,16 @@
  * aflæsning, ingen registersemantik. Fritekst-kontakten (`$D`) er en tværgående primitiv og kaldes
  * direkte (CONVENTIONS §1).
  *
+ * app_health (`$C`) går også via tabellen, så testen kan give fejlbyten direkte uden at bygge
+ * app_health's kilder op. Kun typen og sidekonstanterne hentes fra app_health.h, og
+ * kompositionsroden sætter GetFaultByte = AppHealth_GetFaultByte, så app_health forbliver eneste
+ * kilde til koderne og bitplaceringen (#14).
+ *
  * Fejlkanal: setterne i tabellen er void. Kvitteringerne for $1, $2 og $5 læser den FAKTISKE værdi
  * tilbage bagefter, og det er fangsten (FR-1200: `#1:<curLvl>;`, `#2:<curInp>;`, `#5:<faktisk>;`,
  * hvor `#5` er oversat til linjens kodning).
  * $3 kvitterer den ønskede tilstand som 1.0. Fejl i $6 ejes af implementeringen (kvitteringen
- * sendes før handlingen, FR-1200). $9, $S og $E melder fejl med en tekstlinje.
+ * sendes før handlingen, FR-1200). $9, $S, $E og $C melder fejl med en tekstlinje.
  *
  * Alle kald er main-loop only (handleren kaldes fra AppTestcmd_Tick).
  */
@@ -71,7 +76,9 @@ typedef struct
     const char* (*GetFwVersion)(void);
     bool    (*IsVoltageHigh)(void);
 
-    /* $9, $T, $H, $t, $S: SN-cifrene i EEPROM, rækkefølge tusinder, hundreder, tiere, enere. */
+    /* $9, $T, $H, $t, $S: SN-cifrene i EEPROM, rækkefølge tusinder, hundreder, tiere, enere.
+     * LoadSerialDigits giver de rå bytes og validerer IKKE 0–9. Det gør app_uartcmd: Et ciffer
+     * over 9 (fx 0xFF efter $E) giver `uart eeprom error`, og $S gemmer så intet (§9.64). */
     bool    (*LoadSerialDigits)(uint8_t digits[APPUARTFMT_SN_DIGITS]);
     bool    (*SaveSerialDigits)(const uint8_t digits[APPUARTFMT_SN_DIGITS]);
 

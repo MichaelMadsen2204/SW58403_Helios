@@ -73,6 +73,10 @@
  * ny i 2.0 og følger 1.0's "uart ..."-form (PRD §4.12 og §9.64). */
 #define APPUARTCMD_TEXT_SN_ERROR    "uart eeprom error\r\n"
 
+/* $C, når app_health ikke kan give fejlbyten. Ny i 2.0 i 1.0's "uart ..."-form som §9.64. Den er ikke
+ * i PRD'en endnu (spørgsmål på #11). */
+#define APPUARTCMD_TEXT_HEALTH_ERROR "uart health error\r\n"
+
 static const AppUartcmd_Deps_t* s_deps;
 static uint8_t s_snPending[APPUARTFMT_SN_DIGITS];   /* cifre fra $T/$H/$t/$S, der venter på $S */
 static bool    s_snIsPending[APPUARTFMT_SN_DIGITS];
@@ -228,12 +232,21 @@ static void CmdSerialDigit(char cmd, size_t pos, uint8_t value)
         Send(APPUARTCMD_TEXT_SN_ERROR);   /* intet gemt; de ventende cifre bevares til et nyt $S */
         return;
     }
+    bool valid = true;
     for (size_t i = 0u; i < APPUARTFMT_SN_DIGITS; ++i)
     {
         if (s_snIsPending[i])
         {
             digits[i] = s_snPending[i];
         }
+        valid = valid && (digits[i] <= APPUARTCMD_DIGIT_MAX_VAL);
+    }
+    if (!valid)
+    {
+        /* Et lagret ciffer over 9 (fx 0xFF efter $E) er ikke et SN (§9.64). Intet gemmes, og de
+         * ventende cifre bevares til et nyt $S. */
+        Send(APPUARTCMD_TEXT_SN_ERROR);
+        return;
     }
 
     SendSerialLine(digits);
@@ -262,11 +275,12 @@ static void CmdErrorStatus(uint8_t value)
     }
 
     /* app_health ejer koderne og bitplaceringen (#14). Siden er 0 eller 1, og out er aldrig NULL,
-     * så ERR_PARAM kan kun komme af en programmeringsfejl. Så sendes kun kvitteringen. */
+     * så ERR_PARAM kan kun komme af en programmeringsfejl. En kvittering ville ligne en gyldig
+     * maske, så fejlen meldes med en tekstlinje som de andre fejlveje. */
     uint8_t mask = 0u;
     if (s_deps->GetFaultByte(value, &mask) != APPHEALTH_OK)
     {
-        Ack(APPUARTCMD_CMD_ERROR, value);
+        Send(APPUARTCMD_TEXT_HEALTH_ERROR);
         return;
     }
 

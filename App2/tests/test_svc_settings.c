@@ -516,6 +516,64 @@ void test_SvcSettings_FactoryResetPage0FailureAfterDataRollsBack(void)
     TEST_ASSERT_EQUAL_UINT8(3u, CfgSettings_GetAll()->curInp);
 }
 
+/* Review-fund på #10: Fejler rollbackens Page0-skrivning, må defaults' reserverede bytes ikke
+   blive hængende i den cachede Page0. Næste gemning skal skrive de oprindelige tilbage (§9.17). */
+void test_SvcSettings_FactoryResetRollbackPage0FailureKeepsOldReserved(void)
+{
+    SeedV10();
+    const uint8_t rsv8 = 0x5Au;
+    const uint8_t rsvD = 0x11u;
+    const uint8_t rsvF = 0x22u;
+    MockDrvEeprom_Seed(0x08u, &rsv8, 1u);
+    MockDrvEeprom_Seed(0x0Du, &rsvD, 1u);
+    MockDrvEeprom_Seed(0x0Fu, &rsvF, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+
+    MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);   /* navnene fejler → rollback */
+    MockDrvEeprom_FailWriteAtAddrHit(0x00u, 2u);   /* rollbackens Page0 fejler også */
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_FactoryReset());
+
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SavePage0());
+    TEST_ASSERT_EQUAL_HEX8(0x5Au, PeekByte(0x08u));
+    TEST_ASSERT_EQUAL_HEX8(0x11u, PeekByte(0x0Du));
+    TEST_ASSERT_EQUAL_HEX8(0x22u, PeekByte(0x0Fu));
+}
+
+/* Review-fund på #10: Defaults skriver hele level match-siden 0x10–0x1F, så rollback skal
+   gendanne hele siden, ikke kun 0x10–0x15. */
+void test_SvcSettings_FactoryResetRollbackRestoresWholeLevelMatchPage(void)
+{
+    SeedV10();
+    const uint8_t rsv[10] = { 0x77u, 0x77u, 0x77u, 0x77u, 0x77u, 0x77u, 0x77u, 0x77u, 0x77u, 0x77u };
+    MockDrvEeprom_Seed(0x16u, rsv, sizeof(rsv));
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+
+    MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_FactoryReset());
+
+    uint8_t lvl[6];
+    MockDrvEeprom_Peek(0x10u, lvl, sizeof(lvl));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(k_V10LvlMatch, lvl, 6);
+    uint8_t after[10];
+    MockDrvEeprom_Peek(0x16u, after, sizeof(after));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(rsv, after, 10);
+}
+
+void test_SvcSettings_FactoryResetLevelMatchReadFailureWritesNothing(void)
+{
+    InitAndLoadV10();
+    CfgSettings_t before = *CfgSettings_GetAll();
+    MockDrvEeprom_FailReadsAtAddr(0x10u);
+
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_FactoryReset());
+
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetWriteCallCount());
+    TEST_ASSERT_EQUAL_MEMORY(&before, CfgSettings_GetAll(), sizeof(before));
+}
+
 void test_SvcSettings_BlankChipDefaultsFailureLeavesBlankForRetry(void)
 {
     MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);
@@ -559,6 +617,9 @@ int main(void)
     RUN_TEST(test_SvcSettings_FactoryResetWritesDefaultsAndKeepsPickup);
     RUN_TEST(test_SvcSettings_FactoryResetNameFailureRollsBackAndKeepsCfg);
     RUN_TEST(test_SvcSettings_FactoryResetPage0FailureAfterDataRollsBack);
+    RUN_TEST(test_SvcSettings_FactoryResetRollbackPage0FailureKeepsOldReserved);
+    RUN_TEST(test_SvcSettings_FactoryResetRollbackRestoresWholeLevelMatchPage);
+    RUN_TEST(test_SvcSettings_FactoryResetLevelMatchReadFailureWritesNothing);
     RUN_TEST(test_SvcSettings_BlankChipDefaultsFailureLeavesBlankForRetry);
     return UNITY_END();
 }

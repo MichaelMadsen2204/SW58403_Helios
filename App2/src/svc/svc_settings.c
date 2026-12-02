@@ -168,12 +168,14 @@ static SvcSettings_Status_t WriteAllNames(const CfgSettings_t* s)
    for en fejl betyder ikke "intet skrevet" ([D333] #411). Update-semantikken gør, at uændrede
    felter ikke koster en skrivning.
    - cfg indlæst (fabriksreset): cfg-RAM holder stadig brugerens model, så Page0, level match og
-     navne skrives tilbage derfra.
+     navne skrives tilbage derfra. Level match-siden skrives hele (0x10–0x1F), fordi defaults
+     skrev hele siden: de reserverede 0x16–0x1F tages fra den side, der blev læst før defaults.
    - cfg ikke indlæst (tom-EEPROM-vejen fra Load): der er ingen gammel model. curInp sættes tilbage
      til slettet byte, så næste opstart igen rammer defaults-vejen (FR-1010).
    best-effort: hver skrivning forsøges uanset forrige udfald, og udfaldet kasseres; kalderen
    returnerer den oprindelige fejl, som kaldstedet viser eller melder. */
-static void RollbackFailedDefaults(const uint8_t oldReserved[DRV_EEPROM_PAGE0_LEN])
+static void RollbackFailedDefaults(const uint8_t oldReserved[DRV_EEPROM_PAGE0_LEN],
+                                   const uint8_t oldLvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN])
 {
     if (!CfgSettings_IsLoaded())
     {
@@ -182,8 +184,12 @@ static void RollbackFailedDefaults(const uint8_t oldReserved[DRV_EEPROM_PAGE0_LE
         return;
     }
     const CfgSettings_t* s = CfgSettings_GetAll();
+    uint8_t lvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN];
+    memcpy(lvlPage, oldLvlPage, sizeof(lvlPage));
+    memcpy(lvlPage, s->inpLvlMatch, DRV_EEPROM_LVLMATCH_LEN);
+
     (void)WritePage0(s, oldReserved);
-    (void)WriteLevelMatch(s);
+    (void)DrvEeprom_Update(DRV_EEPROM_ADDR_LVLMATCH, lvlPage, sizeof(lvlPage));
     (void)WriteAllNames(s);
 }
 
@@ -197,6 +203,14 @@ static SvcSettings_Status_t WriteDefaults(uint8_t pickupSel)
 
     uint8_t oldReserved[DRV_EEPROM_PAGE0_LEN];
     memcpy(oldReserved, s_page0Raw, sizeof(oldReserved));
+
+    /* Læs den gamle level match-side, før noget skrives, så rollback kan gendanne hele siden.
+       Fejler læsningen, er intet skrevet, og fejlen returneres. */
+    uint8_t oldLvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN];
+    if (DrvEeprom_Read(DRV_EEPROM_ADDR_LVLMATCH, oldLvlPage, sizeof(oldLvlPage)) != DRVEEPROM_OK)
+    {
+        return SVCSETTINGS_ERR_EEPROM;
+    }
 
     uint8_t reserved[DRV_EEPROM_PAGE0_LEN];
     memset(reserved, SVCSETTINGS_RSV_ZERO_DEFAULT, sizeof(reserved));
@@ -217,7 +231,10 @@ static SvcSettings_Status_t WriteDefaults(uint8_t pickupSel)
     }
     if (st != SVCSETTINGS_OK)
     {
-        RollbackFailedDefaults(oldReserved);
+        RollbackFailedDefaults(oldReserved, oldLvlPage);
+        /* WritePage0 opdaterer kun cachen ved succes. Fejlede rollbackens Page0, ville defaults'
+           reserverede bytes ellers blive hængende og blive skrevet ved næste gemning (§9.17). */
+        memcpy(s_page0Raw, oldReserved, sizeof(s_page0Raw));
         return st;
     }
 

@@ -168,6 +168,27 @@ void test_SvcSettings_LoadAutoStandbyValidHoursKept(void)
     TEST_ASSERT_EQUAL_UINT8(10u, CfgSettings_GetAll()->autoStandbyHours);
 }
 
+/* Review af PR #36: nederste gyldige time (1) holdes, og første værdi over 10 (11) giver fra. */
+static uint8_t LoadAutoStandbyByte(uint8_t raw)
+{
+    SeedV10();
+    MockDrvEeprom_Seed(0x0Eu, &raw, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    return CfgSettings_GetAll()->autoStandbyHours;
+}
+
+void test_SvcSettings_LoadAutoStandbyOneHourKept(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(1u, LoadAutoStandbyByte(1u));
+}
+
+void test_SvcSettings_LoadAutoStandbyElevenGivesOff(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_AUTOSTBY_OFF, LoadAutoStandbyByte(11u));
+    TEST_ASSERT_EQUAL_HEX8(11u, PeekByte(0x0Eu));   /* rettes først ved næste gemning */
+}
+
 /* Beslutning på #10: Auto Standby ligger på 0x0E. En firmware fra før 1.0 kan have skrevet
    spændingen (0/1) på 0x0D, og den må ikke give Auto Standby på 1 time. */
 void test_SvcSettings_LoadIgnoresOneOn0x0D(void)
@@ -687,6 +708,8 @@ int main(void)
     RUN_TEST(test_SvcSettings_LoadNeverWritesValidEeprom);
     RUN_TEST(test_SvcSettings_LoadAutoStandbyErasedByteGivesOff);
     RUN_TEST(test_SvcSettings_LoadAutoStandbyValidHoursKept);
+    RUN_TEST(test_SvcSettings_LoadAutoStandbyOneHourKept);
+    RUN_TEST(test_SvcSettings_LoadAutoStandbyElevenGivesOff);
     RUN_TEST(test_SvcSettings_LoadCurInpAbove11WritesDefaults);
     RUN_TEST(test_SvcSettings_LoadCurInp11IsKept);
     RUN_TEST(test_SvcSettings_LoadCurInpZeroGivesInput1);

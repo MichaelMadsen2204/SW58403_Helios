@@ -77,6 +77,9 @@ afhænger derfor ikke af MCC.
 | `test_gui_text` | `%` i et inputnavn er data, kapacitet afledt af bufferen, mode- og Auto Standby-tekster, fontdækning | TST-58, §9.28, NFR-021, GUI-002 |
 | `test_gui_selector` | Vælgerknapper tegnes ud fra modellen, AV 3/4 som bits og None | TST-58, GUI-001, §9.39, FR-855 |
 | `test_gui_name_edit` | Navneredigering i 1.0's tastaturlayout, `%`, 8 tegn, 11 input, tomt navn gemmes ikke | TST-58, §9.28, GUI-002 |
+| `test_drv_es9039` | DAC-chippens registre: init-sekvensen byte for byte med ventetiderne efter volume-rate, filtertabellen, S/PDIF-valg og BCK-invert mod `mock_drv_i2c2` | TST-55, FR-203, FR-400, FR-401 |
+| `test_drv_ak4118` | DIR'ens init, reset, RX-valg og Fs-kode mod `mock_drv_i2c2` | TST-55, FR-203, §9.15 |
+| `test_drv_dacexp` | DAC-modulets expander: init, statusordet og udgangene. AI-bitten ved multi-byte-adgang | TST-55, FR-400, FR-403, §9.62 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

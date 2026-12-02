@@ -173,6 +173,13 @@ add_unity_test(test_gui_text tests/test_gui_text.c ${SRC_DIR}/gui/gui_text.c)
 add_unity_test(test_gui_selector tests/test_gui_selector.c ${SRC_DIR}/gui/gui_selector.c)
 add_unity_test(test_gui_name_edit tests/test_gui_name_edit.c ${SRC_DIR}/gui/gui_name_edit.c
                ${SRC_DIR}/gui/gui_text.c)
+# DAC-modulets drivere mod mock_drv_i2c2: registersekvenserne og AI-bitten (#15, TST-55, §9.62).
+add_unity_test(test_drv_es9039 tests/test_drv_es9039.c ${SRC_DIR}/drv/drv_es9039.c
+               ${MOCK_DIR}/mock_drv_i2c2.c)
+add_unity_test(test_drv_ak4118 tests/test_drv_ak4118.c ${SRC_DIR}/drv/drv_ak4118.c
+               ${MOCK_DIR}/mock_drv_i2c2.c)
+add_unity_test(test_drv_dacexp tests/test_drv_dacexp.c ${SRC_DIR}/drv/drv_dacexp.c
+               ${MOCK_DIR}/mock_drv_i2c2.c)
 
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c

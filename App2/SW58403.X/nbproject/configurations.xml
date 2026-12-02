@@ -104,7 +104,6 @@
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_displayIntensityScreen.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_displaySimpleView.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_dsdLpSimpleView.h</itemPath>
-                  <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_errorDisplay.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_filterSimpleView.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_greenBiasScreen.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_inpLvlMatchScreen.h</itemPath>
@@ -119,6 +118,7 @@
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_splashScreen.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_volSettingsScreen.h</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_wrongAcVoltageScreen.h</itemPath>
+                  <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_systemErrorScreen.h</itemPath>
                 </logicalFolder>
                 <itemPath>../src/config/default/gfx/legato/generated/le_gen_assets.h</itemPath>
                 <itemPath>../src/config/default/gfx/legato/generated/le_gen_harmony.h</itemPath>
@@ -534,7 +534,6 @@
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_displayIntensityScreen.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_displaySimpleView.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_dsdLpSimpleView.c</itemPath>
-                  <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_errorDisplay.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_filterSimpleView.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_greenBiasScreen.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_inpLvlMatchScreen.c</itemPath>
@@ -549,6 +548,7 @@
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_splashScreen.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_volSettingsScreen.c</itemPath>
                   <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_wrongAcVoltageScreen.c</itemPath>
+                  <itemPath>../src/config/default/gfx/legato/generated/screen/le_gen_screen_systemErrorScreen.c</itemPath>
                 </logicalFolder>
                 <itemPath>../src/config/default/gfx/legato/generated/le_gen_globalpalette.c</itemPath>
                 <itemPath>../src/config/default/gfx/legato/generated/le_gen_harmony.c</itemPath>

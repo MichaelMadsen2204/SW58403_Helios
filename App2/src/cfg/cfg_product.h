@@ -36,8 +36,12 @@ _Static_assert(CFG_PRODUCT_INPUT_DSD == CFG_PRODUCT_FIRST_DIGITAL_INP,
 #define CFG_PRODUCT_AV_INP_LAST        4u
 
 _Static_assert((CFG_PRODUCT_MINUS6DB_INP_A >= 1u) &&
+               (CFG_PRODUCT_MINUS6DB_INP_A < CFG_PRODUCT_INPUT_PHONO) &&
+               (CFG_PRODUCT_MINUS6DB_INP_B >= 1u) &&
                (CFG_PRODUCT_MINUS6DB_INP_B < CFG_PRODUCT_INPUT_PHONO),
                "-6 dB-inputtene skal være analoge line-input");
+_Static_assert(CFG_PRODUCT_MINUS6DB_INP_A != CFG_PRODUCT_MINUS6DB_INP_B,
+               "de to -6 dB-input skal være forskellige");
 _Static_assert((CFG_PRODUCT_AV_INP_FIRST >= 1u) &&
                (CFG_PRODUCT_AV_INP_LAST < CFG_PRODUCT_INPUT_PHONO) &&
                (CFG_PRODUCT_AV_INP_FIRST <= CFG_PRODUCT_AV_INP_LAST),

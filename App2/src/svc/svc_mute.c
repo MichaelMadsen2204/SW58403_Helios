@@ -269,11 +269,12 @@ static void FinalizeMute(void)
     s_state   = SVCMUTE_ST_IDLE;
 }
 
-/* Spilles der (ingen mute af nogen art, ingen sekvens)? Så gælder DAC-gaten. */
+/* Spilles der (ingen mute af nogen art, ingen sekvens)? Så gælder DAC-gaten. En fejlet unmute er
+   en mute: efter et digitalt skift står relæet lukket, og kun DAC-kanalen holder stille. */
 static bool IsPlaying(void)
 {
     return !s_relayMuted && !s_userMuted && !s_autoMutedAtZero && !s_failsafeMuted
-           && !s_lockedMuted && !s_holdActive && !s_applyBusy;
+           && !s_lockedMuted && !s_unmuteFailed && !s_holdActive && !s_applyBusy;
 }
 
 /* IDLE: vælg den ventende request efter prioritet. */
@@ -456,6 +457,12 @@ static void HandleRelayUnmute(void)
            App's politik ikke gen-anmoder hvert tick. Brugerens næste unmute, vol-op eller
            inputskift prøver igen. App har rapporteret fejlen (TakeFault). */
         s_unmuteFailed = true;
+        /* Efter et digitalt skift er relæet lukket hele vejen (FR-202); så er DAC-kanalen den
+           eneste mute. Post-actionen efterlod den mutet (§9.13); er den alligevel åben, mutes den. */
+        if ((OpDacGate() != SVCMUTE_DAC_NONE) && !s_dacMuted)
+        {
+            SetDacMute(true);
+        }
         s_dirty        = true;
         s_state        = SVCMUTE_ST_IDLE;
         return;
@@ -564,9 +571,11 @@ void SvcMute_Tick(void)
             break;
 
         case SVCMUTE_ST_RESTORE_VOLUME:
-            if (s_userMuted || s_holdActive || s_applyBusy)
+            if (s_userMuted || s_holdActive || s_applyBusy || s_lockedMuted)
             {
-                s_state = SVCMUTE_ST_IDLE;   /* mutet igen undervejs: den ventende request muter */
+                /* Mutet igen undervejs: den ventende request muter. Kom låsen i UNMUTE_SETTLE, har
+                   den allerede åbnet relæerne, og niveauet må ikke gendannes (§9.32). */
+                s_state = SVCMUTE_ST_IDLE;
                 break;
             }
             if (OpWillAutoMute())

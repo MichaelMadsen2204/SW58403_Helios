@@ -712,6 +712,47 @@ void test_SvcMute_FailedRelayCloseAtHoldExpiryStaysMuted(void)
     TEST_ASSERT_TRUE(SvcMute_IsUnmuteFailed());
 }
 
+/* Digital → digital: relæet er lukket hele vejen. Fejler unmuten ved hold-udløbet, skal
+   DAC-kanalen forblive mutet; gaten må ikke unmute den i næste IDLE-tick. */
+void test_SvcMute_FailedUnmuteAfterDigitalSwitchKeepsDacMuted(void)
+{
+    s_gate = SVCMUTE_DAC_GATE_OPEN;
+    TickNow();                                   /* spiller: kanalen er åben */
+    ClearLog();
+    s_postRestartHold = true;
+    s_postHoldMs      = SVCMUTE_T_HOLD_SHORT_MS;
+    s_closeOk         = false;
+
+    SvcMute_RequestTransitionMute(PostAction, NULL, false);
+    RunMs(SVCMUTE_T_HOLD_SHORT_MS + 100u);
+
+    TEST_ASSERT_EQUAL_STRING("PC", s_log);       /* ingen U efter den fejlede unmute */
+    TEST_ASSERT_TRUE(SvcMute_IsUnmuteFailed());
+    TEST_ASSERT_TRUE(SvcMute_IsDacMuted());
+
+    RunMs(1000u);
+    TEST_ASSERT_EQUAL_STRING("PC", s_log);
+}
+
+/* Kommer låsen, mens unmuten venter (UNMUTE_SETTLE), må niveauet ikke gendannes. */
+void test_SvcMute_LockDuringUnmuteSettleSkipsRestore(void)
+{
+    UserMuted();
+    SvcMute_RequestUserUnmute();
+    for (uint32_t i = 0u; (i < 10u) && (strchr(s_log, 'C') == NULL); i++)
+    {
+        RunMs(1u);
+    }
+    TEST_ASSERT_EQUAL_STRING("C", s_log);
+
+    SvcMute_LockMuted();                         /* midt i UNMUTE_SETTLE */
+    RunMs(50u);
+
+    TEST_ASSERT_NULL(strchr(s_log, 'R'));
+    TEST_ASSERT_TRUE(SvcMute_IsRelayMuted());
+    TEST_ASSERT_TRUE(SvcMute_IsIdle());
+}
+
 /* En fejlet DAC-skrivning spejles ikke, og gaten prøver igen tidligst efter 500 ms. */
 void test_SvcMute_FailedDacWriteIsRetriedAfterRetryTime(void)
 {
@@ -800,6 +841,8 @@ int main(void)
     /* fejlet unmute og DAC-skrivning */
     RUN_TEST(test_SvcMute_FailedRelayCloseStaysMutedUntilNewRequest);
     RUN_TEST(test_SvcMute_FailedRelayCloseAtHoldExpiryStaysMuted);
+    RUN_TEST(test_SvcMute_FailedUnmuteAfterDigitalSwitchKeepsDacMuted);
+    RUN_TEST(test_SvcMute_LockDuringUnmuteSettleSkipsRestore);
     RUN_TEST(test_SvcMute_FailedDacWriteIsRetriedAfterRetryTime);
     /* Abort */
     RUN_TEST(test_SvcMute_AbortMidSequenceStaysIdleAcrossManyTicks);

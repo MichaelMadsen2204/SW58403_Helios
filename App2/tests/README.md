@@ -72,6 +72,8 @@ afhænger derfor ikke af MCC.
 | `test_app_usbcmd` | Kommandofilen (parse alt først, afviste linjer), kvitteringen byte for byte med 1.0's tekster, gaten med AC-fault fra app_core | TST-56, FR-1301–1303, §9.40, §9.53–9.58, #16 |
 | `test_gui_bridge` | GUI-broen uden Legato: kun current screen, aldrig under skift, dirty-kilder, `ShowScreenThen` | TST-58, NFR-020, #17 |
 | `test_app_display` | Baglys: display-modes og PWM, `T_DIM` = 8 s, menu- og overlay-hold, `T_SCREENSWAP` og fade fra tick | TST-58, FR-811, FR-812, FR-816, FR-880–882 |
+| `test_gui_action_timeout` | `T_ACTIONVIEW`: action → simple view efter 6 s, gentagelse efter BUSY | TST-58, FR-810 |
+| `test_gui_autostby_overlay` | Auto Standby-advarslen: vis, annullér, menu-exit ved annullering i menuen, ingen ved udløb | TST-58, FR-816, §9.36 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

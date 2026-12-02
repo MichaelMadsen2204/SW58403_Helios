@@ -119,6 +119,11 @@ bool AppStandby_IsWarningActive(void)
     return s_state == APPSTANDBY_STATE_WARNING;
 }
 
+bool AppStandby_IsExpired(void)
+{
+    return s_state == APPSTANDBY_STATE_EXPIRED;
+}
+
 uint32_t AppStandby_GetSecondsRemaining(void)
 {
     return s_secondsRemaining;

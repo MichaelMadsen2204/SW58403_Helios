@@ -119,6 +119,35 @@ void test_AppStandby_ExpiresOnlyOncePerRunningPeriod(void)
     TEST_ASSERT_FALSE(AdvanceAndTick(2u * ONE_HOUR_MS));
 }
 
+/* #17: GUI skelner udløb fra annullering, når advarslen forsvinder (§9.36). */
+void test_AppStandby_IsExpiredFromExpiryUntilRunningEnds(void)
+{
+    AppStandby_SetTimeoutHours(1u);
+    (void)AppStandby_Tick(true);
+    TEST_ASSERT_FALSE(AdvanceAndTick(ONE_HOUR_MS - 1u));
+    TEST_ASSERT_FALSE(AppStandby_IsExpired());
+    TEST_ASSERT_TRUE(AdvanceAndTick(1u));
+    TEST_ASSERT_TRUE(AppStandby_IsExpired());
+    TEST_ASSERT_FALSE(AppStandby_IsWarningActive());
+    (void)AdvanceAndTick(1u);
+    TEST_ASSERT_TRUE(AppStandby_IsExpired());
+    (void)AppStandby_Tick(false);
+    TEST_ASSERT_FALSE(AppStandby_IsExpired());
+}
+
+/* En annulleret advarsel er ikke et udløb. */
+void test_AppStandby_CancelledWarningIsNotExpired(void)
+{
+    AppStandby_SetTimeoutHours(1u);
+    (void)AppStandby_Tick(true);
+    (void)AdvanceAndTick(ONE_HOUR_MS - WARN_MS);
+    TEST_ASSERT_TRUE(AppStandby_IsWarningActive());
+    AppStandby_NoteActivity();
+    (void)AdvanceAndTick(1u);
+    TEST_ASSERT_FALSE(AppStandby_IsWarningActive());
+    TEST_ASSERT_FALSE(AppStandby_IsExpired());
+}
+
 void test_AppStandby_NoCountdownOutsideRunning(void)
 {
     AppStandby_SetTimeoutHours(1u);
@@ -264,6 +293,8 @@ int main(void)
     RUN_TEST(test_AppStandby_OffNeverExpires);
     RUN_TEST(test_AppStandby_ExpiresAfterTimeoutInRunning);
     RUN_TEST(test_AppStandby_ExpiresOnlyOncePerRunningPeriod);
+    RUN_TEST(test_AppStandby_IsExpiredFromExpiryUntilRunningEnds);
+    RUN_TEST(test_AppStandby_CancelledWarningIsNotExpired);
     RUN_TEST(test_AppStandby_NoCountdownOutsideRunning);
     RUN_TEST(test_AppStandby_NewRunningPeriodRearmsAfterExpiry);
     RUN_TEST(test_AppStandby_ActivityResetsCountdown);

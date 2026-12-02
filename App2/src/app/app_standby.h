@@ -57,5 +57,9 @@ bool AppStandby_Tick(bool isRunning);
 /* true, mens advarslen skal vises (de sidste APPSTANDBY_WARN_MS). */
 bool AppStandby_IsWarningActive(void);
 
+/* true, efter nedtællingen er udløbet og sluk er anmodet, til RUNNING ophører. GUI skelner med
+ * den et udløb fra en annullering, når advarslen forsvinder (FR-816, §9.36, #17). */
+bool AppStandby_IsExpired(void);
+
 /* Sekunder til sluk, afrundet op, mens advarslen er aktiv. Ellers 0. */
 uint32_t AppStandby_GetSecondsRemaining(void);

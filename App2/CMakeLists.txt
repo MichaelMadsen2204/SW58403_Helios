@@ -164,6 +164,10 @@ add_unity_test(test_gui_bridge tests/test_gui_bridge.c ${SRC_DIR}/gui/gui_bridge
 # Baglys: display-modes, T_DIM, menu- og overlay-hold, T_SCREENSWAP og fade fra tick (FR-811, FR-880–882).
 add_unity_test(test_app_display tests/test_app_display.c ${SRC_DIR}/app/app_display.c
                ${SRC_DIR}/cfg/cfg_settings.c)
+# Navigation: T_ACTIONVIEW (FR-810) og Auto Standby-advarslen (FR-816, §9.36).
+add_unity_test(test_gui_action_timeout tests/test_gui_action_timeout.c ${SRC_DIR}/gui/gui_action_timeout.c)
+add_unity_test(test_gui_autostby_overlay tests/test_gui_autostby_overlay.c
+               ${SRC_DIR}/gui/gui_autostby_overlay.c)
 
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c

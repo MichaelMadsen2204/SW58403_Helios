@@ -15,7 +15,7 @@ typedef enum
 {
     APPBOOT_STATE_IDLE = 0,       /* ingen beslutning i gang, eller den er truffet */
     APPBOOT_STATE_LINK_CONFIRM,   /* trin 1: venter på andet link-sample */
-    APPBOOT_STATE_SEARCH,         /* trin 3: søger en årsag inden for noise-guarden */
+    APPBOOT_STATE_SEARCH,         /* trin 2: søger en årsag inden for noise-guarden */
 } AppBoot_State_t;
 
 static AppBoot_State_t    s_state;
@@ -62,13 +62,9 @@ void AppBoot_BeginAfterReset(void)
         s_cause    = APPBOOT_CAUSE_NONE;
         s_sinceMs  = now;
     }
-    else if (!SvcSystem_WokeFromDsInt0())
-    {
-        Decide(APPBOOT_DECISION_SLEEP, APPBOOT_CAUSE_NONE);   /* fx første nettilslutning */
-    }
     else
     {
-        EnterSearch(now);
+        EnterSearch(now);   /* også uden DSINT0, efter beslutningen på #13.3 */
     }
 }
 
@@ -120,7 +116,7 @@ void AppBoot_Tick(bool irPowerOn)
                 }
                 else
                 {
-                    EnterSearch(now);   /* 1.0: wakeUp() uden tjek af vækkekilden */
+                    EnterSearch(now);   /* uanset vækkekilde, efter beslutningen på #13.3 */
                 }
             }
             break;

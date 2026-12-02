@@ -26,6 +26,9 @@ void MockDrvEeprom_Peek(uint16_t addr, void* dst, size_t len);
 /* Read mod præcis denne start-adresse fejler med DRVEEPROM_ERR_NACK. */
 void MockDrvEeprom_FailReadsAtAddr(uint16_t addr);
 
+/* Slå læsefejlen fra igen, men behold indholdet (EEPROM'en svarer igen, #13.4). */
+void MockDrvEeprom_ClearReadFail(void);
+
 /* Det n'te (1-baserede) Write- eller Update-kald mod præcis denne start-adresse fejler med
    DRVEEPROM_ERR_NACK uden at skrive. Op til MOCK_DRV_EEPROM_MAX_FAILS armeringer. */
 #define MOCK_DRV_EEPROM_MAX_FAILS  4u

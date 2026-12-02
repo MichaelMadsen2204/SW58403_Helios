@@ -9,10 +9,11 @@
  *     og der er to fejlskærme: leftPowerMissingScreen og wrongAcVoltageScreen.
  *   - En korrupt setting-byte (hverken LOW, HIGH eller 0xFF) læses som HIGH, som 1.0
  *     (voltageSetting.h:26-28). Det er fail-safe: et LOW-net giver mismatch-skærmen.
- *   - En læsefejl giver DEGRADED (målt værdi, intet gemmes), som D333 app_core.c:105-113. 1.0 brugte
- *     HIGH ved læsefejl. Valget står som spørgsmål 4 på #13.
+ *   - En læsefejl giver fejlskærmen (wrongAcVoltageScreen) uden relæ og tænding, og intet gemmes.
+ *     Gentjekket læser settingen igen (svar 2026-12-02 på #13.4). Hverken D333's DEGRADED (tænd på
+ *     målt værdi, app_core.c:105-113) eller 1.0's HIGH.
  *   - Seeding (§9.5, FR-111) kræver to ens læsninger af 0xFF. Afviger anden læsning, behandles
- *     settingen som ulæselig (DEGRADED), så en enkelt fejllæsning aldrig overskriver feltet.
+ *     settingen som ulæselig, så en enkelt fejllæsning aldrig overskriver feltet.
  *   - På fejlskærmen er ON/STBY-LED'en slukket ved indgangen og skifter derefter hvert 1000 ms, og
  *     der gentjekkes hvert 200 ms. Ved match laves et software-reset (1.0 ac_check.c:126-174).
  *   - Bootloader-pinnen polles i alle vågne tilstande: fra AC-checket til ON7 (svc_power STARTING),
@@ -21,7 +22,8 @@
  *
  * Ansvarsdeling: app_core læser spændingssettingen (svc_settings), seeder den ved første boot,
  * beslutter og sætter SP_RELAY. Kalderen (kompositionsroden) viser fejlskærmen med displayet tændt
- * direkte og kalder SvcPower_RequestOn() ved MATCH, SEED og DEGRADED (svc_power.h).
+ * direkte og kalder SvcPower_RequestOn() ved MATCH og SEED (svc_power.h). WRONG_VOLTAGE og
+ * SETTING_UNREADABLE viser begge wrongAcVoltageScreen.
  *
  * Alle funktioner er main-loop only.
  */
@@ -41,11 +43,12 @@ typedef enum
     APPCORE_AC_SEED,               /* uprogrammeret setting: den målte værdi gemmes (seedSaved
                                       siger, om det lykkedes) og SP_RELAY sættes efter den (§9.5),
                                       tænd */
-    APPCORE_AC_DEGRADED,           /* settingen kunne ikke læses (EEPROM-fejl): SP_RELAY efter målt,
-                                      intet gemmes, tænd (D333 app_core.c:105-113). Synlig via
-                                      AppCore_GetAcVerdict til UART (#11) og [BOOT]-linjen */
     APPCORE_AC_LEFT_MISSING,       /* fejl: leftPowerMissingScreen, intet relæ, ingen tænding */
     APPCORE_AC_WRONG_VOLTAGE,      /* fejl: wrongAcVoltageScreen, intet relæ, ingen tænding */
+    APPCORE_AC_SETTING_UNREADABLE, /* fejl: settingen kunne ikke læses (EEPROM-fejl, #13.4):
+                                      wrongAcVoltageScreen, intet relæ, ingen tænding, intet gemmes.
+                                      Gentjekket læser igen. Synlig via AppCore_GetAcVerdict til
+                                      UART (#11) og [BOOT]-linjen */
 } AppCore_AcVerdict_t;
 
 typedef struct
@@ -62,13 +65,18 @@ void AppCore_Init(void);
 /*
  * AC-checket før ON1 (FR-108). Læser settingen på 0x86 (svc_settings, som skal være Init'et).
  * Venstre forsyning afgøres først (som 1.0's AC_ReadActualFromPins), og uden den seedes der ikke.
- * Ved LEFT_MISSING og WRONG_VOLTAGE går app_core i fejltilstand (AppCore_IsAcFault) til reset.
+ * Ved LEFT_MISSING, WRONG_VOLTAGE og SETTING_UNREADABLE går app_core i fejltilstand
+ * (AppCore_IsAcFault) til reset.
  */
 AppCore_AcResult_t AppCore_AcCheck(void);
 
-/* Sand på fejlskærmen; GetAcVerdict giver da hvilken (LEFT_MISSING eller WRONG_VOLTAGE). */
+/* Sand på fejlskærmen; GetAcVerdict giver da hvilken (LEFT_MISSING, WRONG_VOLTAGE eller
+   SETTING_UNREADABLE). Gentjekket kan skifte skærm, når settingen var ulæselig ved checket
+   (review af PR #47): LEFT_MISSING -> SETTING_UNREADABLE, når forsyningen kommer, men EEPROM
+   stadig fejler, og SETTING_UNREADABLE -> WRONG_VOLTAGE, når settingen kan læses, men ikke
+   matcher. */
 bool                AppCore_IsAcFault(void);
-AppCore_AcVerdict_t AppCore_GetAcVerdict(void);   /* seneste AC-checks udfald, til næste check */
+AppCore_AcVerdict_t AppCore_GetAcVerdict(void);   /* seneste udfald: AC-checket eller gentjekket */
 
 /*
  * Kaldes hvert main-loop-gennemløb. På fejlskærmen: LED-blink, gentjek og software-reset ved
@@ -93,8 +101,8 @@ typedef enum
  *  - Ved SVCSETTINGS_BOOTCOUNT_MAX (0xFFFE) mætter den: ingen skrivning, APPCORE_OK.
  *  - Fejler skrivningen, gives APPCORE_ERR_PERSIST.
  * Kontrakt for kaldstedet (kompositionsroden, #18): kaldes én gang pr. godkendt tænding, dvs. når
- * AppCore_AcCheck har givet MATCH, SEED eller DEGRADED, lige før SvcPower_RequestOn(). Ikke ved
- * LEFT_MISSING/WRONG_VOLTAGE (fejlskærmen). Opstarten fortsætter uanset udfaldet; en fejl logges som
+ * AppCore_AcCheck har givet MATCH eller SEED, lige før SvcPower_RequestOn(). Ikke ved
+ * LEFT_MISSING, WRONG_VOLTAGE eller SETTING_UNREADABLE (fejlskærmen). Opstarten fortsætter uanset udfaldet; en fejl logges som
  * "[BOOT] boot-taeller ikke opdateret (EEPROM)" ([D333] app.c:510-521).
  */
 AppCore_Status_t AppCore_IncrementBootCount(void);

@@ -158,18 +158,19 @@ void test_AcCheck_Programmed_ReadsOnce(void)
     TEST_ASSERT_EQUAL_UINT32(before + 1u, MockDrvEeprom_GetReadCallCount());
 }
 
-/* Første læsning 0xFF, anden LOW: ulæselig (DEGRADED), intet seedes, feltet røres ikke. */
-void test_AcCheck_SecondReadDiffers_DegradedWithoutSeed(void)
+/* Første læsning 0xFF, anden LOW: ulæselig (fejlskærm, #13.4), intet seedes, feltet røres ikke. */
+void test_AcCheck_SecondReadDiffers_UnreadableWithoutSeed(void)
 {
     MockDrvSysio_SetAcResult(AC_HIGH);
     MockDrvEeprom_SetByteAfterReadHit(DRV_EEPROM_ADDR_VOLTAGE, 1u, CFG_PRODUCT_VOLTAGE_LOW);
     AppCore_AcResult_t r = CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
 
-    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, r.verdict);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SETTING_UNREADABLE, r.verdict);
     TEST_ASSERT_FALSE(r.seedSaved);
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
     TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, PeekVoltage());
-    TEST_ASSERT_FALSE(AppCore_IsAcFault());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_SP_RELAY));
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
 }
 
 /* Første boot seeder, og næste tænding (nyt AC-check på samme net) giver MATCH uden skrivning. */
@@ -222,19 +223,144 @@ void test_AcCheck_WithoutSettingsInit_SeedNotSaved(void)
     TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
 }
 
-/* D333 app_core.c:105-113: en læsefejl bricker ikke; målt variant, intet gemmes, og udfaldet er
-   synligt for kalderen (UART og [BOOT]-linjen). */
-void test_AcCheck_ReadError_DegradesToMeasuredAndIsVisible(void)
+/* Svar 2026-12-02 på #13.4: hverken D333's DEGRADED eller 1.0's HIGH. En ulæselig setting giver
+   fejlskærmen (wrongAcVoltageScreen), intet relæ, ingen tænding, og intet gemmes. */
+void test_AcCheck_ReadError_FaultWithoutRelay(void)
 {
     MockDrvSysio_SetAcResult(AC_LOW);
     AppCore_AcResult_t r = CheckAt(0u, false, 0u);
 
-    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, r.verdict);
-    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, AppCore_GetAcVerdict());
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SETTING_UNREADABLE, r.verdict);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SETTING_UNREADABLE, AppCore_GetAcVerdict());
     TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, r.measured);
-    TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_SP_RELAY));
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
-    TEST_ASSERT_FALSE(AppCore_IsAcFault());
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+}
+
+/* Gentjekket læser EEPROM igen hvert 200 ms. Så længe den er ulæselig, sker der intet reset. */
+void test_AcFault_Unreadable_RecheckReadsAgainNoResetWhileUnreadable(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    (void)CheckAt(0u, false, 0u);
+    uint32_t reads = MockDrvEeprom_GetReadCallCount();
+
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS - 1u);
+    TEST_ASSERT_EQUAL_UINT32(reads, MockDrvEeprom_GetReadCallCount());
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(reads + 1u, MockDrvEeprom_GetReadCallCount());
+    TickAt(10u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+}
+
+/* EEPROM svarer igen, og settingen matcher nettet: software-reset (ny boot afgør på ny). */
+void test_AcFault_Unreadable_ResetWhenReadableAndMatches(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    uint8_t low = CFG_PRODUCT_VOLTAGE_LOW;
+    MockDrvEeprom_Seed(DRV_EEPROM_ADDR_VOLTAGE, &low, 1u);
+    (void)CheckAt(0u, false, 0u);
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+
+    MockDrvEeprom_ClearReadFail();
+    TickAt(2u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+}
+
+/* EEPROM svarer igen, men settingen matcher ikke nettet: fejlskærmen står, intet reset. */
+void test_AcFault_Unreadable_NoResetWhenReadableButMismatch(void)
+{
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    uint8_t low = CFG_PRODUCT_VOLTAGE_LOW;
+    MockDrvEeprom_Seed(DRV_EEPROM_ADDR_VOLTAGE, &low, 1u);
+    (void)CheckAt(0u, false, 0u);
+    MockDrvEeprom_ClearReadFail();
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TickAt(5u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+}
+
+/* Review af PR #47, punkt 2: kan settingen læses igen, men matcher den ikke nettet, skifter verdict
+   til WRONG_VOLTAGE. Derefter læser gentjekket ikke EEPROM mere og opfører sig som den almindelige
+   mismatch-skærm: reset, når nettet matcher den læste setting. */
+void test_AcFault_Unreadable_ReadableMismatch_BecomesWrongVoltageAndStopsReading(void)
+{
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    uint8_t low = CFG_PRODUCT_VOLTAGE_LOW;
+    MockDrvEeprom_Seed(DRV_EEPROM_ADDR_VOLTAGE, &low, 1u);
+    (void)CheckAt(0u, false, 0u);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SETTING_UNREADABLE, AppCore_GetAcVerdict());
+
+    MockDrvEeprom_ClearReadFail();
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_WRONG_VOLTAGE, AppCore_GetAcVerdict());
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+
+    uint32_t reads = MockDrvEeprom_GetReadCallCount();
+    TickAt(2u * APPCORE_AC_FAULT_RECHECK_MS);
+    TickAt(3u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(reads, MockDrvEeprom_GetReadCallCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+
+    MockDrvSysio_SetAcResult(AC_LOW);       /* nettet matcher nu den læste setting */
+    TickAt(4u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+    TEST_ASSERT_EQUAL_UINT32(reads, MockDrvEeprom_GetReadCallCount());
+}
+
+/* EEPROM svarer igen med et uprogrammeret felt: reset, så næste boot seeder (med to læsninger).
+   LOW-net: på et HIGH-net ville 0xFF læst som HIGH også give reset, så 0xFF-grenen var utestet. */
+void test_AcFault_Unreadable_ResetWhenReadableAndUnprogrammed(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    (void)CheckAt(0u, false, 0u);   /* tom chip: feltet er 0xFF */
+    MockDrvEeprom_ClearReadFail();
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());   /* gentjekket seeder ikke */
+}
+
+/* EEPROM svarer igen med en korrupt byte: den læses som HIGH (1.0), så et HIGH-net giver reset. */
+void test_AcFault_Unreadable_ReadableCorrupt_HighNet_Reset(void)
+{
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    uint8_t corrupt = 0x42u;
+    MockDrvEeprom_Seed(DRV_EEPROM_ADDR_VOLTAGE, &corrupt, 1u);
+    (void)CheckAt(0u, false, 0u);
+    MockDrvEeprom_ClearReadFail();
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT8(0x42u, PeekVoltage());
+}
+
+/* Venstre forsyning mangler og settingen er ulæselig: forsyningen alene er ikke nok til et reset.
+   Review af PR #47, punkt 1: når forsyningen kommer, men EEPROM stadig fejler, skifter verdict til
+   SETTING_UNREADABLE (wrongAcVoltageScreen). */
+void test_AcFault_LeftMissingUnreadable_RecheckNeedsReadableSetting(void)
+{
+    MockDrvSysio_SetAcReset(false);
+    MockDrvSysio_SetAcResult(AC_LOW);
+    uint8_t low = CFG_PRODUCT_VOLTAGE_LOW;
+    MockDrvEeprom_Seed(DRV_EEPROM_ADDR_VOLTAGE, &low, 1u);
+    AppCore_AcResult_t r = CheckAt(0u, false, 0u);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_LEFT_MISSING, r.verdict);
+
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);    /* forsyningen mangler stadig: verdict står */
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_LEFT_MISSING, AppCore_GetAcVerdict());
+
+    MockDrvSysio_SetAcReset(true);
+    TickAt(2u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SETTING_UNREADABLE, AppCore_GetAcVerdict());
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+
+    MockDrvEeprom_ClearReadFail();
+    TickAt(3u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
 }
 
 /* 1.0 (voltageSetting.h:26-28): en korrupt byte læses som HIGH. På et HIGH-net: match, intet gemmes. */
@@ -679,11 +805,18 @@ int main(void)
     RUN_TEST(test_AcCheck_SeedWriteFails_SeedNotSavedButRelay);
     RUN_TEST(test_AcCheck_Unprogrammed_ReadsTwiceBeforeSeeding);
     RUN_TEST(test_AcCheck_Programmed_ReadsOnce);
-    RUN_TEST(test_AcCheck_SecondReadDiffers_DegradedWithoutSeed);
+    RUN_TEST(test_AcCheck_SecondReadDiffers_UnreadableWithoutSeed);
     RUN_TEST(test_AcCheck_SeedThenNextCheck_Match);
     RUN_TEST(test_AcCheck_StoredCorruptLeftMissing_LeftScreenRecheckExpectsHigh);
     RUN_TEST(test_AcCheck_WithoutSettingsInit_SeedNotSaved);
-    RUN_TEST(test_AcCheck_ReadError_DegradesToMeasuredAndIsVisible);
+    RUN_TEST(test_AcCheck_ReadError_FaultWithoutRelay);
+    RUN_TEST(test_AcFault_Unreadable_RecheckReadsAgainNoResetWhileUnreadable);
+    RUN_TEST(test_AcFault_Unreadable_ResetWhenReadableAndMatches);
+    RUN_TEST(test_AcFault_Unreadable_NoResetWhenReadableButMismatch);
+    RUN_TEST(test_AcFault_Unreadable_ReadableMismatch_BecomesWrongVoltageAndStopsReading);
+    RUN_TEST(test_AcFault_Unreadable_ResetWhenReadableAndUnprogrammed);
+    RUN_TEST(test_AcFault_Unreadable_ReadableCorrupt_HighNet_Reset);
+    RUN_TEST(test_AcFault_LeftMissingUnreadable_RecheckNeedsReadableSetting);
     RUN_TEST(test_AcCheck_StoredCorrupt_HighNet_MatchAsHigh);
     RUN_TEST(test_AcCheck_StoredCorrupt_LowNet_WrongVoltage);
     RUN_TEST(test_AcFault_StoredCorrupt_ResetWhenNetIsHigh);

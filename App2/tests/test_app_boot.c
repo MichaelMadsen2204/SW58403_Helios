@@ -86,7 +86,6 @@ void test_Boot_LinkActiveTwiceAfter50Ms_OnByLink(void)
 void test_Boot_LinkActiveNotDsInt0_StillOnByLink(void)
 {
     MockDrvSysio_SetLink12V(true);
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
     LoopAt(APPBOOT_LINK_CONFIRM_MS, false);
     AssertOn(APPBOOT_CAUSE_LINK);
@@ -96,7 +95,6 @@ void test_Boot_LinkActiveNotDsInt0_StillOnByLink(void)
 void test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0(void)
 {
     MockDrvSysio_SetLink12V(true);
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
     MockDrvSysio_SetLink12V(false);
     LoopAt(APPBOOT_LINK_CONFIRM_MS, false);
@@ -109,36 +107,38 @@ void test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0(void)
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
 }
 
-/* ===================== Trin 2: vækkekilden ===================== */
+/* ===================== Vækkekilden afgør ikke noget ===================== */
 
 /*
- * Dokumenterer den nuværende adfærd (PRD FR-120, trin 2): et reset, der ikke er en DSINT0-opvågning
- * (første nettilslutning eller app_core's software-reset ved match på AC-fejlskærmen), giver SLEEP,
- * også med en holdt knap og en IR-kode. 1.0 kalder wakeUp() ubetinget sidst i initAmp
- * (On_Off_Control.c:630) og kan derfor tænde her. Afvigelsen og §9.53 står som spørgsmål på #13.
- * MIDLERTIDIG: testen låser kun den nuværende adfærd, til spørgsmål 3 på #13 (PRD §9.53) er
- * besvaret. Ændres beslutningen, skal testen vendes, ikke slettes.
+ * Svar 2026-12-02 på #13.3: følg 1.0. initAmp kalder wakeUp() ubetinget (On_Off_Control.c:630), så
+ * et reset, der ikke er en DSINT0-opvågning (første nettilslutning eller app_core's software-reset
+ * ved match på AC-fejlskærmen), søger også efter knap, IR og 12V i NOISE_GUARD_MS. FR-120 rettes.
+ * (Vendt fra den midlertidige test, der låste trin 2 "tilbage i sleep uden DSINT0".)
  */
-void test_Boot_AfterSoftwareReset_NotDsInt0_Sleeps(void)
+void test_Boot_AfterSoftwareReset_NotDsInt0_ButtonHeld_OnByButton(void)
 {
-    MockDrvSysio_SetWokeFromDsInt0(false);
     MockDrvSysio_SetOnOffButton(true);
     BeginResetAt(2000u);
-    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
 
     LoopEveryMs(0u, SVCDEBOUNCE_T_BUTTON_MS);
-    LoopAt(SVCDEBOUNCE_T_BUTTON_MS + 1u, true);
-    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
+    AssertOn(APPBOOT_CAUSE_BUTTON);
 }
 
-void test_Boot_NotDsInt0_SleepsAtOnce(void)
+void test_Boot_NotDsInt0_IrWithinGuard_OnByIr(void)
 {
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginResetAt(2000u);
-    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
-
-    /* En senere årsag ændrer ikke beslutningen. */
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
     LoopAt(1u, true);
+    AssertOn(APPBOOT_CAUSE_IR);
+}
+
+void test_Boot_NotDsInt0_NoCause_SleepsAfter500Ms(void)
+{
+    BeginResetAt(2000u);
+    LoopEveryMs(0u, APPBOOT_NOISE_GUARD_MS - 1u);
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
+    LoopAt(APPBOOT_NOISE_GUARD_MS, false);
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
 }
 
@@ -297,7 +297,6 @@ void test_BootIdle_BlockedLink_DoesNotTurnOn(void)
 void test_BootIdle_ButtonHeld_OnByButton(void)
 {
     BlockLinkByManualOff();
-    MockDrvSysio_SetWokeFromDsInt0(false);
     BeginIdleAt(50000u);
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
     MockDrvSysio_SetOnOffButton(true);
@@ -340,8 +339,9 @@ int main(void)
     RUN_TEST(test_Boot_LinkActiveTwiceAfter50Ms_OnByLink);
     RUN_TEST(test_Boot_LinkActiveNotDsInt0_StillOnByLink);
     RUN_TEST(test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0);
-    RUN_TEST(test_Boot_NotDsInt0_SleepsAtOnce);
-    RUN_TEST(test_Boot_AfterSoftwareReset_NotDsInt0_Sleeps);
+    RUN_TEST(test_Boot_AfterSoftwareReset_NotDsInt0_ButtonHeld_OnByButton);
+    RUN_TEST(test_Boot_NotDsInt0_IrWithinGuard_OnByIr);
+    RUN_TEST(test_Boot_NotDsInt0_NoCause_SleepsAfter500Ms);
     RUN_TEST(test_Boot_NoCause_SleepsAfter500Ms);
     RUN_TEST(test_Boot_NoCause_SingleLateTick_Sleeps);
     RUN_TEST(test_Boot_NoCause_GuardAcrossTimeWrap);

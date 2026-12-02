@@ -547,6 +547,51 @@ void test_ProcessingAllowed_PaaAcFaultSkaermen(void)
     TEST_ASSERT_TRUE(AppUsbcmd_IsProcessingAllowed(SVCPOWER_STANDBY));
 }
 
+/* Bring app_core på fejlskærmen for ulæselig setting (#13.4) med LOW gemt og et HIGH-net, og lad
+   EEPROM svare igen. Næste gentjek er ved APPCORE_AC_FAULT_RECHECK_MS. */
+static void EnterUnreadableThenEepromRecovers(void)
+{
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_LOW);
+    MockDrvEeprom_FailReadsAtAddr(DRV_EEPROM_ADDR_VOLTAGE);
+    MockDrvTime_SetMs(0u);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SETTING_UNREADABLE, AppCore_AcCheck().verdict);
+    MockDrvEeprom_ClearReadFail();
+}
+
+/* Beslutning (review af PR #47, punkt 3, §9.53): skriver en stick VOLTAGE på fejlskærmen for
+   ulæselig setting, før gentjekket har læst EEPROM igen, læser gentjekket den nye værdi og laver
+   reset, når den matcher nettet. Det accepteres, selvom kvitteringen siger "Power-cycle required". */
+void test_AcFaultUnreadable_StickVoltageFoerGentjek_GiverSelvReset(void)
+{
+    EnterUnreadableThenEepromRecovers();
+
+    Run("VOLTAGE=HIGH\r\n");
+    TEST_ASSERT_NOT_NULL(strstr(s_ack, "ACTION: Power-cycle required\r\n"));
+    TEST_ASSERT_EQUAL_HEX8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
+
+    MockDrvTime_SetMs(APPCORE_AC_FAULT_RECHECK_MS);
+    AppCore_Tick();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+}
+
+/* Har gentjekket først læst EEPROM igen (WRONG_VOLTAGE, punkt 2), bruger det den læste værdi, og en
+   stick-VOLTAGE giver ikke selv-reset: netstikket skal tages som på den almindelige mismatch-skærm. */
+void test_AcFaultUnreadable_StickVoltageEfterGentjek_IntetSelvReset(void)
+{
+    EnterUnreadableThenEepromRecovers();
+    MockDrvTime_SetMs(APPCORE_AC_FAULT_RECHECK_MS);
+    AppCore_Tick();
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_WRONG_VOLTAGE, AppCore_GetAcVerdict());
+
+    Run("VOLTAGE=HIGH\r\n");
+    TEST_ASSERT_EQUAL_HEX8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
+
+    MockDrvTime_SetMs(2u * APPCORE_AC_FAULT_RECHECK_MS);
+    AppCore_Tick();
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+}
+
 /* ===== Ende til ende gennem svc_usb ====================================== */
 
 void test_Init_RegistrererHosSvcUsb_FilIndKvitteringUd(void)
@@ -613,6 +658,8 @@ int main(void)
     RUN_TEST(test_LilleAckBuffer_TrunkeresMenErNulTermineret);
     RUN_TEST(test_ProcessingAllowed_KunRunningUdenAcFault);
     RUN_TEST(test_ProcessingAllowed_PaaAcFaultSkaermen);
+    RUN_TEST(test_AcFaultUnreadable_StickVoltageFoerGentjek_GiverSelvReset);
+    RUN_TEST(test_AcFaultUnreadable_StickVoltageEfterGentjek_IntetSelvReset);
     RUN_TEST(test_Init_RegistrererHosSvcUsb_FilIndKvitteringUd);
     return UNITY_END();
 }

@@ -22,6 +22,10 @@ static uint8_t CountTrueSamples(bool (*read)(void))
         }
         if ((i + 1u) < SVCSYSTEM_AC_SAMPLE_COUNT)
         {
+            // CONVENTION-EXCEPTION: NFR-011, område 2 — AC-målingen (FR-108) venter blokerende
+            // mellem samples, i alt (SAMPLE_COUNT − 1) × SPACING ≈ 800 µs pr. måling. Den kører
+            // før ON1 og i gentjekket på fejlskærmen, ikke i normal drift (svar 2026-12-02 på #13.2).
+            // PRD's NFR-011/område 2 er endnu ikke rettet til at nævne den (PRD-listen i DAYLOG).
             DrvSysio_AcSampleDelayUs(SVCSYSTEM_AC_SAMPLE_SPACING_US);
         }
     }
@@ -54,6 +58,5 @@ void SvcSystem_SetStatusLed(bool on)        { DrvSysio_SetOnStbyLed(on); }
 bool SvcSystem_IsLink12VActive(void)        { return DrvSysio_GetLink12V(); }
 bool SvcSystem_IsOnOffButtonPressed(void)   { return DrvSysio_GetOnOffButton(); }
 bool SvcSystem_IsBootloaderRequested(void)  { return DrvSysio_GetActivateBootloader(); }
-bool SvcSystem_WokeFromDsInt0(void)         { return DrvSysio_WokeFromDsInt0(); }
 void SvcSystem_SoftwareReset(void)          { DrvSysio_SoftwareReset(); }
 void SvcSystem_ResetToBootloader(void)      { DrvSysio_ResetToBootloader(); }

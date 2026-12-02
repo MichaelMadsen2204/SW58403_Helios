@@ -104,6 +104,11 @@ add_unity_test(test_app_health tests/test_app_health.c ${SRC_DIR}/app/app_health
 add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system.c
                ${MOCK_DIR}/mock_drv_sysio.c)
 
+# AC-kontrol med begge fejlskærme og bootloader-pinnen (#13, TST-53, TST-57).
+add_unity_test(test_app_core tests/test_app_core.c ${SRC_DIR}/app/app_core.c
+               ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
+               ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

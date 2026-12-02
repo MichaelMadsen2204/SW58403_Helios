@@ -112,8 +112,9 @@ static bool IsDigit(uint8_t b)
 /* Validér den samlede ramme, og kald handleren eller svar med 1.0's fejltekst (§9.45, §10.5). */
 static void ProcessFrame(void)
 {
-    bool structOk = (s_frame[APPTESTCMD_POS_START] == (uint8_t)APPTESTCMD_START_CHAR)
-                 && (s_frame[APPTESTCMD_POS_COLON] == (uint8_t)APPTESTCMD_COLON_CHAR)
+    /* `$` på plads 0 tjekkes ikke: FeedByte starter kun en ramme på `$` (resync, §9.65), så
+     * pladsen kan ikke være andet. */
+    bool structOk = (s_frame[APPTESTCMD_POS_COLON] == (uint8_t)APPTESTCMD_COLON_CHAR)
                  && (s_frame[APPTESTCMD_POS_END]   == (uint8_t)APPTESTCMD_END_CHAR);
     if (!structOk)
     {

@@ -4,8 +4,11 @@
  * Samler rammer fra UART1-bytes (drv_uart_test) i main-loopet, validerer `$<c>:<vv>;` og giver
  * gyldige rammer videre til én registreret handler (app_uartcmd). Ugyldige rammer besvares med 1.0's
  * fejltekster (§10.5):
- *   - `$` på plads 0, `:` på plads 2 og `;` på plads 5 mangler -> "uart read error",
+ *   - en ramme, der starter med `$`, mangler `:` på plads 2 eller `;` på plads 5 -> "uart read
+ *     error",
  *   - et værdi-tegn er ikke 0–9 -> "uart parse error" (§9.45; 1.0 udførte `$1:0X;` som 0).
+ * Et `$` starter altid en ny ramme, og bytes uden for en ramme kasseres tavst (§9.65, som [D333]).
+ * 1.0 svarede "uart read error" på alt, der ikke var `$`…`:`…`;` i et fast vindue.
  * Kendte og ukendte kommandoer skelnes af handleren. Mekanismen er [D333]'s (`app_testcmd.c`
  * @ fe1787d); kommandoer og format er Helios 1.0's (PRD §1).
  *

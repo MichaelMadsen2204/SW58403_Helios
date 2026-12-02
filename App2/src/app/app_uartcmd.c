@@ -6,8 +6,9 @@
  * gennem afhængighedstabellen, så modulet ikke kender svc-lagets headere. Kvitteringer sendes med
  * AppTestcmd_SendStatus og går dermed uden om fritekst-kontakten (§9.44).
  *
- * Testkommandoerne kvitterer FØR handlingen: kvitteringen er bænkens "kommandoen nåede frem" og
- * t0, og hæng-kommandoerne vender ikke tilbage ([D333] §9.33–9.37).
+ * Testkommandoerne $I, $M, $N og $W kvitterer FØR handlingen: kvitteringen er bænkens "kommandoen
+ * nåede frem" og t0, og hæng-kommandoerne vender ikke tilbage ([D333] §9.33–9.37). $E kvitterer
+ * EFTER sletningen som [D333], og resultatlinjen bagefter skiller fejl fra succes (PRD §9.50).
  *
  * Tilstand: kun SN-cifrene, der venter på `$S` (ingen state machine).
  */
@@ -67,17 +68,17 @@
 #define APPUARTCMD_SN_TENS          2u
 #define APPUARTCMD_SN_SINGLES       3u
 
-/* $E's resultatlinjer ([D333] `app_uartcmd.c`, §9.50). */
+/* $E's resultatlinjer ([D333] `app_uartcmd.c`, PRD §4.12 og §9.50). */
 #define APPUARTCMD_TEXT_ERASE_OK    "EEPROM erased to 0xFF - power-cycle now\r\n"
 #define APPUARTCMD_TEXT_ERASE_FAIL  "EEPROM erase FAILED\r\n"
 
 /* $9 og $S, når EEPROM'en ikke kan læses eller skrives. 1.0 havde ingen fejlvej her; teksten er
- * ny i 2.0 og følger 1.0's "uart ..."-form (§10.5). TODO(PRD §4.12): teksten er ikke fastlagt i
- * PRD'en. */
+ * ny i 2.0 og følger 1.0's "uart ..."-form (PRD §4.12 og §9.64). */
 #define APPUARTCMD_TEXT_SN_ERROR    "uart eeprom error\r\n"
 
 /* $C: fejlkoden på hver bit, side 0 og 1 (PRD §6). APPUARTCMD_ERR_COUNT markerer en tom bit. */
-static const AppUartcmd_Error_t k_ErrorPage[2][APPUARTCMD_ERR_PAGE_BITS] =
+#define APPUARTCMD_ERR_PAGE_COUNT   2u
+static const AppUartcmd_Error_t k_ErrorPage[APPUARTCMD_ERR_PAGE_COUNT][APPUARTCMD_ERR_PAGE_BITS] =
 {
     {
         APPUARTCMD_ERR_E11, APPUARTCMD_ERR_E12, APPUARTCMD_ERR_E13, APPUARTCMD_ERR_E21,
@@ -296,7 +297,7 @@ static void CmdErrorStatus(uint8_t value)
 
 static void CmdDbglog(uint8_t value)
 {
-    /* TODO(PRD §4.12): andre værdier end 00 og 01 er ikke fastlagt; de er tavse som i [D333]. */
+    /* PRD §4.12 definerer kun $D:00; og $D:01;. Andre værdier er tavse som i [D333]. */
     if (value <= APPUARTCMD_DBGLOG_MAX_VAL)
     {
         DrvDbglog_SetEnabled(value == APPUARTCMD_VAL_ON);
@@ -306,7 +307,8 @@ static void CmdDbglog(uint8_t value)
 
 static void CmdErase(uint8_t value)
 {
-    /* TODO(PRD §4.12): andre værdier end 00 er ikke fastlagt; de er tavse som i [D333]. */
+    /* PRD §4.12 definerer kun $E:00;. Andre værdier er tavse som i [D333]. Kvitteringen sendes
+     * efter sletningen, og resultatlinjen bærer udfaldet (§9.50). */
     if (value == APPUARTCMD_INFO_VAL)
     {
         bool ok = s_deps->EraseEeprom();

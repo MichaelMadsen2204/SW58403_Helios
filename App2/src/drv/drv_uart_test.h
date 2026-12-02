@@ -21,7 +21,12 @@
 #include <stdbool.h>
 
 /* UART1's RX-FIFO er 8 bytes dyb (PIC32MZ DA). Loftet pr. Poll() er 2 × dybden, så en normal FIFO
- * tømmes i ét kald, mens kontinuerlig støj aldrig kan holde tick'et fanget (§4). */
+ * tømmes i ét kald, mens kontinuerlig støj aldrig kan holde tick'et fanget (§4).
+ *
+ * Åben risiko (review 2026-11-30 på #11): Ved 115200 baud er FIFO'en fuld efter ca. 0,7 ms. Sender
+ * et stativ to rammer i træk, og er main-loopet langsommere end det, giver det OERR (§9.46), og
+ * rammen tabes. Mocken modellerer ikke OERR, så det kan kun måles på bænken (§9.49). Målingen og
+ * valget mellem poll og RX-interrupt hører til target-wiringen af UART (#18). */
 #define DRV_UART_TEST_HW_FIFO_DEPTH    8u
 #define DRV_UART_TEST_POLL_MAX_BYTES   (2u * DRV_UART_TEST_HW_FIFO_DEPTH)
 

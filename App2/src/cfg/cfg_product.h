@@ -34,3 +34,17 @@ _Static_assert(CFG_PRODUCT_INPUT_DSD == CFG_PRODUCT_FIRST_DIGITAL_INP,
 #define CFG_PRODUCT_SN_PREFIX          "584"
 
 _Static_assert(sizeof(CFG_PRODUCT_SN_PREFIX) - 1u == 3u, "SN-præfikset er tre cifre");
+
+/* --- AC-spændingssetting (FR-108, FR-111, §9.5) ---
+ * Værdierne er 1.0's voltage_setting_t (voltageSetting.h:7-11). Settingen ligger i EEPROM på
+ * 0x86, og en tom celle er 0xFF (uprogrammeret, seedes ved første boot, §9.5). 1.0's leftMissing
+ * (2) er et måleresultat og ikke en setting, så den findes ikke her. */
+#define CFG_PRODUCT_VOLTAGE_LOW           0u
+#define CFG_PRODUCT_VOLTAGE_HIGH          1u
+#define CFG_PRODUCT_VOLTAGE_UNPROGRAMMED  0xFFu
+
+_Static_assert(CFG_PRODUCT_VOLTAGE_LOW != CFG_PRODUCT_VOLTAGE_HIGH,
+               "LOW og HIGH skal være forskellige");
+_Static_assert((CFG_PRODUCT_VOLTAGE_UNPROGRAMMED != CFG_PRODUCT_VOLTAGE_LOW)
+               && (CFG_PRODUCT_VOLTAGE_UNPROGRAMMED != CFG_PRODUCT_VOLTAGE_HIGH),
+               "en tom EEPROM-celle må ikke ligne en gyldig setting");

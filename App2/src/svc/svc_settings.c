@@ -380,3 +380,18 @@ SvcSettings_Status_t SvcSettings_FactoryReset(void)
     }
     return WriteDefaults(CfgSettings_GetAll()->pickupSel);   /* restore bevarer pickup (§10.4) */
 }
+
+SvcSettings_Status_t SvcSettings_LoadVoltageSetting(uint8_t* voltage)
+{
+    if (voltage == NULL)
+    {
+        return SVCSETTINGS_ERR_PARAM;
+    }
+    return MapEepromStatus(DrvEeprom_Read(DRV_EEPROM_ADDR_VOLTAGE, voltage, 1u));
+}
+
+SvcSettings_Status_t SvcSettings_SaveVoltageSetting(uint8_t voltage)
+{
+    /* Ingen persist-guard (se svc_settings.h): en HW-målt værdi i et selvstændigt felt. */
+    return MapEepromStatus(DrvEeprom_Update(DRV_EEPROM_ADDR_VOLTAGE, &voltage, 1u));
+}

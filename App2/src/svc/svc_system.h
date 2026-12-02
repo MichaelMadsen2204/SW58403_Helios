@@ -1,0 +1,51 @@
+/*
+ * svc_system.h — Service Layer: system-indgange, AC-måling og systemhandlinger (#13).
+ *
+ * Tynd semantisk service over drv_sysio, så Application Layer (app_core, app_boot, app_link12v)
+ * kan træffe boot-, link-, AC- og bootloader-beslutninger uden at kende pins (CONVENTIONS §1).
+ * Skabelonen er D333's svc_system (SW_U3_REBUILD @ fe1787d, svc_system.c:68-113, PRD §8): kun de
+ * dele, #13 bruger, er taget med. Watchdog, reset-årsag og diagnostik kommer i egne issues.
+ *
+ * AC-målingen (FR-108, §9.4) er D333's SvcSystem_MeasureAcVariant: 9 samples med 100 µs imellem,
+ * og majoriteten afgør. Helios bruger samme majoritet på AC_RESET (venstre forsyning). Målingen
+ * blokerer i 8 × 100 µs; den kører kun ved AC-checket og i gentjekket på fejlskærmen (som D333).
+ *
+ * ONSTBY_LED skrives både af svc_power (ON/OFF) og her (blink på AC-fejlskærmen). De to skriver
+ * aldrig samtidig: på fejlskærmen står svc_power i STANDBY og rører ikke LED'en (som D333).
+ *
+ * Alle funktioner er main-loop only.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* §9.4 (D333 svc_system.c:58-59): ulige antal, så majoriteten altid afgør. Bænktestes (BNK-03). */
+#define SVCSYSTEM_AC_SAMPLE_COUNT       9u
+#define SVCSYSTEM_AC_SAMPLE_SPACING_US  100u
+
+/* AC_RESULT ved majoritet: CFG_PRODUCT_VOLTAGE_LOW eller _HIGH. Ingen sideeffekt på relæet. */
+uint8_t SvcSystem_MeasureAcVariant(void);
+
+/* AC_RESET ved majoritet: true = venstre forsyning er til stede (FR-108, §9.4). */
+bool SvcSystem_MeasureLeftSupplyPresent(void);
+
+/* Sæt SP_RELAY efter spændingsvarianten (CFG_PRODUCT_VOLTAGE_LOW giver relæ til). */
+void SvcSystem_ApplyVoltageRelay(uint8_t variant);
+
+/* ON/STBY-LED'en (blink på AC-fejlskærmen, FR-108). */
+void SvcSystem_SetStatusLed(bool on);
+
+/* Rå indgange (én læsning, uden debounce; debounce ejes af app-laget via svc_debounce). */
+bool SvcSystem_IsLink12VActive(void);
+bool SvcSystem_IsOnOffButtonPressed(void);
+bool SvcSystem_IsBootloaderRequested(void);   /* RA5 aktiv */
+
+/* Sidste reset var deep-sleep-opvågning fra INT0 (FR-120: vækkekilden er DSINT0). */
+bool SvcSystem_WokeFromDsInt0(void);
+
+/* Software-reset (FR-108: match på fejlskærmen). Returnerer ikke på target. */
+void SvcSystem_SoftwareReset(void);
+
+/* Skriv bootloader-triggeren og lav software-reset (FR-1100). Returnerer ikke på target. */
+void SvcSystem_ResetToBootloader(void);

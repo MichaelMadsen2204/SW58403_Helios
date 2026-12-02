@@ -100,6 +100,26 @@ add_unity_test(test_app_standby tests/test_app_standby.c ${SRC_DIR}/app/app_stan
 # SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering og navigation (#14, TST-50, FR-830).
 add_unity_test(test_app_health tests/test_app_health.c ${SRC_DIR}/app/app_health.c)
 
+# System-indgange, AC-majoritet og systemhandlinger (#13, TST-53).
+add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system.c
+               ${MOCK_DIR}/mock_drv_sysio.c)
+
+# AC-kontrol med begge fejlskærme og bootloader-pinnen (#13, TST-53, TST-57).
+add_unity_test(test_app_core tests/test_app_core.c ${SRC_DIR}/app/app_core.c
+               ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
+               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c ${MOCK_DIR}/mock_drv_eeprom.c)
+
+# 12V-linket: tænd, faldende flanke og blokering efter en manuel sluk (#13, TST-52).
+add_unity_test(test_app_link12v tests/test_app_link12v.c ${SRC_DIR}/app/app_link12v.c
+               ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
+               ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
+
+# Boot-beslutningen efter opvågning med noise-guarden på 500 ms (#13, TST-51).
+add_unity_test(test_app_boot tests/test_app_boot.c ${SRC_DIR}/app/app_boot.c
+               ${SRC_DIR}/app/app_link12v.c ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c
+               ${SRC_DIR}/svc/svc_debounce.c ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

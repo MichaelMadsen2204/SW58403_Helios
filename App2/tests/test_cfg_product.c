@@ -50,9 +50,18 @@ void test_CfgProduct_SnPrefixIs584(void)
     TEST_ASSERT_EQUAL_size_t(3u, strlen(CFG_PRODUCT_SN_PREFIX));
 }
 
+/* 1.0 voltageSetting.h:7-11 (VoltageLow = 0, VoltageHigh = 1), og en tom EEPROM-celle er 0xFF. */
+void test_CfgProduct_VoltageValuesAreLegacy(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(0u, CFG_PRODUCT_VOLTAGE_LOW);
+    TEST_ASSERT_EQUAL_UINT8(1u, CFG_PRODUCT_VOLTAGE_HIGH);
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_CfgProduct_VoltageValuesAreLegacy);
     RUN_TEST(test_CfgProduct_InputCountIsEleven);
     RUN_TEST(test_CfgProduct_PhonoInputIsSix);
     RUN_TEST(test_CfgProduct_FirstDigitalInputIsUsbSeven);

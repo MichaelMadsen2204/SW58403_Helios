@@ -1,0 +1,59 @@
+/*
+ * svc_system.c — system-indgange, AC-måling og systemhandlinger (se svc_system.h).
+ *
+ * Majoriteten er D333's SvcSystem_MeasureAcVariant (svc_system.c:68-113 @ fe1787d): spacing
+ * mellem samples, ikke efter det sidste, og ét fejl-sample kan aldrig vippe beslutningen.
+ * Mapping: AC_RESULT = true ⇒ LOW-net (1.0 ac_check.h:43-49).
+ */
+#include "svc_system.h"
+#include "drv/drv_sysio.h"
+#include "cfg/cfg_product.h"
+
+/* Antal sande samples ud af SVCSYSTEM_AC_SAMPLE_COUNT fra en AC-indgang. */
+static uint8_t CountTrueSamples(bool (*read)(void))
+{
+    uint8_t votes = 0u;
+
+    for (uint8_t i = 0u; i < SVCSYSTEM_AC_SAMPLE_COUNT; ++i)
+    {
+        if (read())
+        {
+            ++votes;
+        }
+        if ((i + 1u) < SVCSYSTEM_AC_SAMPLE_COUNT)
+        {
+            DrvSysio_AcSampleDelayUs(SVCSYSTEM_AC_SAMPLE_SPACING_US);
+        }
+    }
+    return votes;
+}
+
+static bool IsMajority(uint8_t votes)
+{
+    return ((uint32_t)votes * 2u) > SVCSYSTEM_AC_SAMPLE_COUNT;
+}
+
+uint8_t SvcSystem_MeasureAcVariant(void)
+{
+    return IsMajority(CountTrueSamples(DrvSysio_GetAcResult)) ? CFG_PRODUCT_VOLTAGE_LOW
+                                                               : CFG_PRODUCT_VOLTAGE_HIGH;
+}
+
+bool SvcSystem_MeasureLeftSupplyPresent(void)
+{
+    return IsMajority(CountTrueSamples(DrvSysio_GetAcReset));
+}
+
+void SvcSystem_ApplyVoltageRelay(uint8_t variant)
+{
+    DrvSysio_SetSpRelay(variant == CFG_PRODUCT_VOLTAGE_LOW);
+}
+
+void SvcSystem_SetStatusLed(bool on)        { DrvSysio_SetOnStbyLed(on); }
+
+bool SvcSystem_IsLink12VActive(void)        { return DrvSysio_GetLink12V(); }
+bool SvcSystem_IsOnOffButtonPressed(void)   { return DrvSysio_GetOnOffButton(); }
+bool SvcSystem_IsBootloaderRequested(void)  { return DrvSysio_GetActivateBootloader(); }
+bool SvcSystem_WokeFromDsInt0(void)         { return DrvSysio_WokeFromDsInt0(); }
+void SvcSystem_SoftwareReset(void)          { DrvSysio_SoftwareReset(); }
+void SvcSystem_ResetToBootloader(void)      { DrvSysio_ResetToBootloader(); }

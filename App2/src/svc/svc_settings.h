@@ -10,8 +10,8 @@
  * Auto Standby ligger på 0x0E i Page0 (FR-1000) og gemmes derfor med SvcSettings_SavePage0. Både
  * 0 (1.0's defaults) og 0xFF (aldrig skrevet) læses som fra.
  *
- * Boot-tæller (§9.40, #16) og spændingssetting (FR-111, #13) er ikke en del af modulet endnu.
- * Adresserne står i drv_eeprom.h.
+ * Spændingssettingen (FR-111, §9.5, #13) har sine egne Load/Save på 0x86. Boot-tælleren (§9.40,
+ * #16) er ikke en del af modulet endnu. Adresserne står i drv_eeprom.h.
  *
  * Alle funktioner er main-loop only og blokerer højst så længe som de underliggende
  * drv_eeprom-kald (NFR-011/012).
@@ -63,3 +63,10 @@ SvcSettings_Status_t SvcSettings_SaveInputName(uint8_t idx);
  * som endnu ikke er gemt (de gemmes ved exit fra menuskærmen og ved sluk, FR-1012), kommer derfor
  * i EEPROM ved en fejlet fabriksreset. */
 SvcSettings_Status_t SvcSettings_FactoryReset(void);
+
+/* Spændingssettingen på 0x86 (FR-111), som [D333] svc_settings.c:175-189. Load giver den rå byte
+ * (CFG_PRODUCT_VOLTAGE_LOW/_HIGH, 0xFF = uprogrammeret, eller en korrupt værdi, som kalderen
+ * afgør). Save skriver med update-semantik og har ingen persist-guard: feltet er en HW-målt værdi
+ * uden for RAM-modellen, og seedingen ved første boot (§9.5) sker bevidst før Load af resten. */
+SvcSettings_Status_t SvcSettings_LoadVoltageSetting(uint8_t* voltage);
+SvcSettings_Status_t SvcSettings_SaveVoltageSetting(uint8_t voltage);

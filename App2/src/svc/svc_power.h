@@ -16,7 +16,8 @@
  *   OFF1 mute + output-mute, gem (§9.8, ShouldSaveOnOff), backlight 0
  *   OFF3 "#0:00;", USB-kommandotilstand ryddes    OFF4 IR fra, INT0-flag ryddes
  *   STOPPING → STANDBY: sleep efter FR-120 (app_core).
- * AC-checket (FR-108, SP_RELAY) ligger i app_core og kalder SvcPower_RequestOn() ved match.
+ * AC-checket (FR-108, SP_RELAY) ligger i app_core (AppCore_AcCheck, #13). Ved match kalder
+ * kompositionsroden SvcPower_RequestOn(), efter boot-beslutningen i app_boot.
  *
  * Tilstand og trin (GetStep):
  *   STANDBY  0

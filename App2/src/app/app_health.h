@@ -107,3 +107,31 @@ AppHealth_Status_t AppHealth_FormatCodes(char *buf, size_t len);
    (dacEscalationCount har flyttet sig), E41/E42 vises ikke igen før Init. Blokerende koder
    påvirkes ikke. Kalder: gui_system_error's OK-knap. */
 void AppHealth_AcknowledgeNonBlocking(void);
+
+/* Navigationsbeslutning for SYSTEM ERROR-skærmen ([D333] #392). */
+typedef enum
+{
+    APPHEALTH_NAV_NONE = 0,   /* rør ikke skærmen */
+    APPHEALTH_NAV_SHOW,       /* skift til SYSTEM ERROR-skærmen */
+    APPHEALTH_NAV_LEAVE,      /* skift til hovedskærmen: skærmen står, men der er intet at vise */
+} AppHealth_Nav_t;
+
+/*
+ * Kaldes hvert tick af skærmens GUI-modul.
+ *   running       — normal drift: tændt, og tænd-skærmskiftet er overstået ([D333]). Sammensat
+ *                   i kompositionsroden, for GUI kender ikke svc_power (§1).
+ *                   Uden for normal drift ejer opstart, standby og AC-fejlskærmene (FR-108)
+ *                   skærmen (FR-830), og den røres aldrig herfra.
+ *   screenActive  — SYSTEM ERROR-skærmen er current screen.
+ *   overlayActive — Auto Standby-overlayet er current screen. Overlayet har forrang; efter en
+ *                   annullering går det selv videre, og næste tick tager fejlskærmen over.
+ * SHOW: running, noget at vise (= ShouldShow), skærmen ikke aktiv og overlayet ikke aktivt.
+ * LEAVE: running, skærmen aktiv og intet at vise. Ellers NONE.
+ * Kalder: gui_system_error's tick.
+ */
+AppHealth_Nav_t AppHealth_DecideNav(bool running, bool screenActive, bool overlayActive);
+
+/* Dirty-flag: sat når mængden af viste koder har ændret sig siden sidste Clear (Update og
+   kvittering). Kalder: gui_system_error opfrisker kodefeltet, mens skærmen er current. */
+bool AppHealth_GetDirtyFlag(void);
+void AppHealth_ClearDirtyFlag(void);

@@ -72,6 +72,8 @@ static uint32_t s_dacCount;      /* dacEscalationCount fra seneste Update */
 static bool     s_dacAcked;      /* E31 kvitteret — gælder kun eskaleringen i s_dacAckedCount */
 static uint32_t s_dacAckedCount;
 static bool     s_bootAcked;     /* E41/E42 kvitteret — hører til denne boot */
+static uint16_t s_lastShown;     /* viste mængde ved seneste ændring (dirty-flaget) */
+static bool     s_dirty;
 
 /* En bus' fejl som kodebit. Slagsen fastfryses ved første latch ([D333] svc_system). */
 static uint16_t LatchBus(AppHealth_BusFault_t fault, uint16_t sdaBit, uint16_t sclBit)
@@ -121,6 +123,17 @@ static uint16_t ShownBits(void)
     return shown;
 }
 
+/* Sæt dirty-flaget, hvis den viste mængde har ændret sig. Kaldes efter hver tilstandsændring. */
+static void RefreshDirty(void)
+{
+    uint16_t shown = ShownBits();
+    if (shown != s_lastShown)
+    {
+        s_lastShown = shown;
+        s_dirty     = true;
+    }
+}
+
 void AppHealth_Init(void)
 {
     s_latched       = 0u;
@@ -129,6 +142,8 @@ void AppHealth_Init(void)
     s_dacAcked      = false;
     s_dacAckedCount = 0u;
     s_bootAcked     = false;
+    s_lastShown     = 0u;
+    s_dirty         = false;
 }
 
 void AppHealth_Update(const AppHealth_Sources_t *src)
@@ -177,6 +192,7 @@ void AppHealth_Update(const AppHealth_Sources_t *src)
     {
         s_dacAcked = false;   /* ny eskalering: brugeren har ikke kvitteret for den */
     }
+    RefreshDirty();
 }
 
 bool AppHealth_ShouldShow(void)
@@ -234,4 +250,35 @@ void AppHealth_AcknowledgeNonBlocking(void)
     {
         s_bootAcked = true;
     }
+    RefreshDirty();   /* dirty-flaget skal se, at mængden skrumpede */
+}
+
+AppHealth_Nav_t AppHealth_DecideNav(bool running, bool screenActive, bool overlayActive)
+{
+    /* Uden for normal drift ejer opstart, standby og AC-fejlskærmene skærmen (FR-830, FR-108). */
+    if (!running)
+    {
+        return APPHEALTH_NAV_NONE;
+    }
+    bool show = (ShownBits() != 0u);
+    if (screenActive)
+    {
+        return show ? APPHEALTH_NAV_NONE : APPHEALTH_NAV_LEAVE;
+    }
+    /* Overlayet har forrang; det går selv videre, og så tager fejlskærmen over næste tick. */
+    if (show && !overlayActive)
+    {
+        return APPHEALTH_NAV_SHOW;
+    }
+    return APPHEALTH_NAV_NONE;
+}
+
+bool AppHealth_GetDirtyFlag(void)
+{
+    return s_dirty;
+}
+
+void AppHealth_ClearDirtyFlag(void)
+{
+    s_dirty = false;
 }

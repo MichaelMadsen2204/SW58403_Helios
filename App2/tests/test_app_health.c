@@ -438,6 +438,151 @@ void test_AppHealth_Format_NullBufferOrZeroLength_ErrParam(void)
     TEST_ASSERT_EQUAL(APPHEALTH_ERR_PARAM, AppHealth_FormatCodes(s_text, 0u));
 }
 
+/* ---------------------------------------------------------------- dirty-flag */
+
+void test_AppHealth_Dirty_SetOnNewCode_ClearedByClear_NotSetWithoutChange(void)
+{
+    Tick();
+    TEST_ASSERT_FALSE(AppHealth_GetDirtyFlag());
+
+    EscalateDac();
+    TEST_ASSERT_TRUE(AppHealth_GetDirtyFlag());
+    AppHealth_ClearDirtyFlag();
+    TEST_ASSERT_FALSE(AppHealth_GetDirtyFlag());
+
+    Tick();                                     /* samme mængde → ikke dirty igen */
+    TEST_ASSERT_FALSE(AppHealth_GetDirtyFlag());
+}
+
+void test_AppHealth_Dirty_SetWhenAcknowledgeHidesCode(void)
+{
+    EscalateDac();
+    AppHealth_ClearDirtyFlag();
+
+    AppHealth_AcknowledgeNonBlocking();
+    TEST_ASSERT_TRUE(AppHealth_GetDirtyFlag());
+}
+
+/* Undertrykkelse ændrer den viste mængde (E13 → E11), selvom antallet er det samme. */
+void test_AppHealth_Dirty_SetWhenSuppressionChangesShownSet(void)
+{
+    s_src.u26Unresponsive = true;
+    Tick();
+    AppHealth_ClearDirtyFlag();
+
+    s_src.i2c2 = APPHEALTH_BUS_STUCK_SDA;
+    Tick();
+    TEST_ASSERT_TRUE(AppHealth_GetDirtyFlag());
+}
+
+void test_AppHealth_Init_ClearsDirty(void)
+{
+    EscalateDac();
+    AppHealth_Init();
+
+    TEST_ASSERT_FALSE(AppHealth_GetDirtyFlag());
+}
+
+/* ---------------------------------------------------------------- navigation */
+
+#define RUNNING      true
+#define NOT_RUNNING  false
+#define ACTIVE       true
+#define INACTIVE     false
+
+void test_AppHealth_Nav_NoFaultRunning_None(void)
+{
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(RUNNING, INACTIVE, INACTIVE));
+}
+
+void test_AppHealth_Nav_BlockingFaultRunning_Show(void)
+{
+    s_src.expanderDeadR = true;
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_SHOW, AppHealth_DecideNav(RUNNING, INACTIVE, INACTIVE));
+}
+
+void test_AppHealth_Nav_NonBlockingFaultRunning_Show(void)
+{
+    EscalateDac();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_SHOW, AppHealth_DecideNav(RUNNING, INACTIVE, INACTIVE));
+}
+
+/* Uden for normal drift ejer opstart, standby og AC-fejlskærmene skærmen (FR-830, FR-108). */
+void test_AppHealth_Nav_FaultNotRunning_None(void)
+{
+    s_src.expanderDeadL = true;
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(NOT_RUNNING, INACTIVE, INACTIVE));
+}
+
+void test_AppHealth_Nav_FaultScreenAlreadyActive_None(void)
+{
+    s_src.expanderDeadL = true;
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(RUNNING, ACTIVE, INACTIVE));
+}
+
+/* Auto Standby-overlayet har forrang ([D333], beslutning 2026-11-02). */
+void test_AppHealth_Nav_FaultOverlayActive_None(void)
+{
+    s_src.expanderDeadL = true;
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(RUNNING, INACTIVE, ACTIVE));
+}
+
+void test_AppHealth_Nav_AcknowledgedNonBlocking_None(void)
+{
+    EscalateDac();
+    AppHealth_AcknowledgeNonBlocking();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(RUNNING, INACTIVE, INACTIVE));
+}
+
+void test_AppHealth_Nav_AcknowledgeLeavesBlocking_StillShow(void)
+{
+    s_src.expanderDeadL = true;
+    Tick();
+    EscalateDac();
+    AppHealth_AcknowledgeNonBlocking();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_SHOW, AppHealth_DecideNav(RUNNING, INACTIVE, INACTIVE));
+}
+
+/* En ikke-blokerende kode, der forsvinder, må ikke efterlade en tom skærm. */
+void test_AppHealth_Nav_FaultGoneScreenActive_Leave(void)
+{
+    EscalateDac();
+    s_src.dacSelectEscalated = false;
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_LEAVE, AppHealth_DecideNav(RUNNING, ACTIVE, INACTIVE));
+}
+
+/* OK-stien: GUI'en kvitterer og skifter selv; afvises skiftet, fanger LEAVE det næste tick. */
+void test_AppHealth_Nav_AcknowledgedWhileScreenActive_Leave(void)
+{
+    s_src.watchdogReboot = true;
+    Tick();
+    AppHealth_AcknowledgeNonBlocking();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_LEAVE, AppHealth_DecideNav(RUNNING, ACTIVE, INACTIVE));
+}
+
+void test_AppHealth_Nav_NothingToShowNotRunning_DoesNotLeave(void)
+{
+    Tick();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(NOT_RUNNING, ACTIVE, INACTIVE));
+}
+
 /* ---------------------------------------------------------------- tidskriterierne */
 
 /* FR-830's tal. app_health.c's _Static_assert bygger på rækkefølgen; denne test låser tallene,
@@ -493,6 +638,21 @@ int main(void)
     RUN_TEST(test_AppHealth_Format_BufferTooSmall_TruncatesAtCodeBoundary);
     RUN_TEST(test_AppHealth_Format_ExactRoom_IsOk);
     RUN_TEST(test_AppHealth_Format_NullBufferOrZeroLength_ErrParam);
+    RUN_TEST(test_AppHealth_Dirty_SetOnNewCode_ClearedByClear_NotSetWithoutChange);
+    RUN_TEST(test_AppHealth_Dirty_SetWhenAcknowledgeHidesCode);
+    RUN_TEST(test_AppHealth_Dirty_SetWhenSuppressionChangesShownSet);
+    RUN_TEST(test_AppHealth_Init_ClearsDirty);
+    RUN_TEST(test_AppHealth_Nav_NoFaultRunning_None);
+    RUN_TEST(test_AppHealth_Nav_BlockingFaultRunning_Show);
+    RUN_TEST(test_AppHealth_Nav_NonBlockingFaultRunning_Show);
+    RUN_TEST(test_AppHealth_Nav_FaultNotRunning_None);
+    RUN_TEST(test_AppHealth_Nav_FaultScreenAlreadyActive_None);
+    RUN_TEST(test_AppHealth_Nav_FaultOverlayActive_None);
+    RUN_TEST(test_AppHealth_Nav_AcknowledgedNonBlocking_None);
+    RUN_TEST(test_AppHealth_Nav_AcknowledgeLeavesBlocking_StillShow);
+    RUN_TEST(test_AppHealth_Nav_FaultGoneScreenActive_Leave);
+    RUN_TEST(test_AppHealth_Nav_AcknowledgedWhileScreenActive_Leave);
+    RUN_TEST(test_AppHealth_Nav_NothingToShowNotRunning_DoesNotLeave);
     RUN_TEST(test_AppHealth_Criteria_AreFr830Values);
     RUN_TEST(test_AppHealth_Criteria_TbusShorterThanSuppressedCriteria);
     return UNITY_END();

@@ -12,56 +12,62 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - PRD 2.0 er version 1.0 og merget til main (PR #4). Den er delt i 22 issues (#5–#26),
   mærket `AFK` (host) eller `HITL`. PRD-rettelserne efter review-beslutningerne er flettet til
   main (PR #28, `79a668a`).
-- **2.0 er på vej ind på main.** Host-infrastrukturen (#6) er flettet (PR #29, `e1fc1c1`), og det
-  samme er skelettet (#5) (PR #30, `b50aab0`), `cfg_product` (#27) (PR #31, `256bcc5`), `svc_power` (#7) (PR #32, `3f57b12`), IR (#8) (PR #33, `054baa3`) og volumen (#9) (PR #34, `ff3009d`). Resten ligger stadig på feature-branches. Alt er kun bevist på host
-  (CI på ubuntu). På arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` ("prevalence, age,
-  or trusted list") nybyggede test-`.exe` som `test_smoke.exe`, både i og uden for Claude Code.
-  Host-bygget (cmake og ninja) og Python-vagterne kører fint.
-  | Branch | Issue | Indhold | Tests |
+- **Alle AFK-issues er på main, undtagen resten af #14.** Flettet 2026-12-01: #6, #5, #7, #8 og #9
+  (PR #29–#34). Flettet 2026-12-02 (AFK-dag med agenter og et uafhængigt review af hver PR):
+  | Issue | Indhold | PR | Merge |
   |---|---|---|---|
-  | `feat/app2-host-infra` | #6 | CMake, Unity, vagter, CONVENTIONS, CI | **Flettet** 2026-12-01 (PR #29, `e1fc1c1`) |
-  | `feat/app2-skeleton` | #5 | MPLAB-projekt `App2/SW58403.X`, MCC 5.7.0 / core 5.9.0, `SN_SET` fjernet, GUI-stubs, `app_mz.ld`, touch-delay 300 ms | **Flettet** 2026-12-01 (PR #30, `b50aab0`). Target-byg bevist på `5bee8d0` |
-  | `feat/app2-cfg-product` | #27 | `cfg/cfg_product.h`: input (11, phono 6, digital/DSD 7), `"Helios"`, `"584"`, `_Static_assert` | **Flettet** 2026-12-01 (PR #31, `256bcc5`). 6 |
-  | `feat/app2-svc-power` | #7 | ON/OFF-tilstandsmaskine, `SvcPower_IsUserControlAllowed()` | **Flettet** 2026-12-01 (PR #32, `3f57b12`). 54 |
-  | `feat/app2-ir` | #8 | RC5, IR-kommandoer, debounce, `AppIr_PowerFromSvc()`, mock af `drv_ir_rc5` | **Flettet** 2026-12-01 (PR #33, `054baa3`). 105 |
-  | `feat/app2-volume` | #9 | Volumen, level match, make-before-break, `SvcVolume_TakeFault()` | **Flettet** 2026-12-01 (PR #34, `ff3009d`). 63 |
-  | `feat/app2-persist` | #10 | EEPROM-layout, svc_settings, Auto Standby på 0x0E, rollback | Rebaset 2026-12-01, review-skridt 1–4 af 7 grønne i CI (`48c83ee`). 50 |
-  | `feat/app2-uart` | #11 | UART-parser og orakel-kommandoer | 174 |
-- Review af #6–#11 er lagt som kommentarer på hvert issue (se log "AFK-kørsel"). De 7
-  review-beslutninger er taget 2026-12-01 og står også som kommentarer. `cfg_product` er nyt
-  issue #27.
+  | #10 | Persistens, EEPROM-layout, Auto Standby, rollback, navnevalidering | #36 | `c3bad05` |
+  | #14 (delvist) | `app_health` (fejlfiltrering, SYSTEM ERROR, `$C`-byte). `app_error` mangler | #37 | `31eb7f5` |
+  | #13 | Boot-beslutning, 12V-link, AC-check, seeding på 0x86, bootloader-pin | #38 | `287e296` |
+  | #11 + #27 | UART-parser og orakel, `CFG_PRODUCT_*` | #40 | `d99f0d4` |
+  | #12 | Mute, inputskift, `app_audio_ctrl`, −6 dB/AV i `cfg_product` | #39 | `abe5af5` |
+  | #16 | Servicestick (1.0-kompatibel kommandofil), boot-tæller i `app_core` | #41 | `18d505b` |
+  | #17 | GUI-modeller og `gui_bridge` uden Legato, `app_display` | #42 | `ef7cec4` |
+  | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
+  Alt er kun bevist på host (CI på ubuntu). App2 er ikke target-bygget siden skelettet. På
+  arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
+- Åbne issues: #14 (venter på svar), HITL #18–#26, samt #1–#3.
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
 
-1. **#10 (`feat/app2-persist`), review-skridt 5–7.** Skridt 1–4 er grønne i CI (se log).
-   - **Skridt 5, småfund:** `app_standby.h:27-29` bruger `APP_STANDBY_`, mens `.c` bruger
-     `APPSTANDBY_` (§2 c). Der mangler tests for øverste gyldige værdi af balance (12) og
-     pcmFilter (7). (Timeout-fundet er lukket, se log.)
-   - **Skridt 6:** Den navngivne undtagelse i CONVENTIONS §1 for `svc_settings`
-     (`CfgSettings_LoadModel`/`SetLoaded` kun ved load og defaults). Teksten står i
-     beslutningskommentaren på #10.
-   - **Skridt 7:** Squash rød ind i grøn (`cherry-pick -n` parvis, træet bit-identisk), og opret en
-     backup-branch før `update-ref`. Så åbnes PR'en, og der ventes på grøn CI.
-   - **PRD-branch til main (separat):** 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11) og
-     §9.41-rækken "startLvl, maxLvl" → FR-303 (max 20–84).
-   - **Mønster for host-tests på arbejds-pc'en:** En rød commit pushes, CI viser fejlen, og så
-     kommer den grønne commit. Begge squashes før merge.
-2. **Derefter #11 (`feat/app2-uart`)**, som er 65+ commits bag main. Rebase, og ret
-   review-fundene. `app_uartfmt.c:24, 33` skal bruge `CFG_PRODUCT_*`. Luk #27, når #11 er flettet.
-   - Kendt: Target-byg af App2 med `svc_power` er ikke lavet. `svc_power` er endnu ikke kaldt fra
-     app-laget.
-3. **Flet-rækkefølge:** ~~host-infra~~ → ~~skeleton~~ → ~~cfg-product~~ → ~~power~~ → ~~ir~~ → ~~volume~~ → persist → uart.
-   Alle branches tilføjer testmål samme sted i `App2/CMakeLists.txt` og `App2/tests/README.md`,
-   så hver fletning efter den første giver en triviel konflikt.
+1. **Besvar de åbne spørgsmål.** De er samlet i loggen for 2026-12-02 og står også som kommentarer
+   på hvert issue. Svarene giver små opfølgninger på host og eventuelt PRD-rettelser. #14 lukkes, når
+   `app_error` er afgjort.
+2. **PRD-branch til main:**
+   - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
+   - §9.41-rækken "startLvl, maxLvl" → FR-303 (max 20–84)
+   - §9.55 (1.0's kommentarlinjer, mellemrum og tom `FW:` accepteres nu)
+   - `uart health error` i UART-afsnittet
+   - svarene fra punkt 1
+3. **Target: #18 (power, IR og UART med orakel) er næste HITL.** Kompositionsroden i `app.c`
+   mangler helt. Kontrakterne står i headerne (`gæld: #18`/`#19`):
+   - `SetReady(true)` og straks derefter `SetInput`
+   - `GuiBridge_Init` før registreringerne
+   - `AppCore_IncrementBootCount` før `SvcPower_RequestOn`
+   - green bias i ON1/ON4
+
+   Target-byg med XC32 4.60, og tjek at `.reset` = `0xBD000200`.
 4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
-   UART-oraklet kan automatisere den. IR-tiderne skal bevises på Helios' modtager (§9.20).
-   UART-RX-overløb ved rammer i træk (§9.49) skal måles.
-5. **Forslag til D333:** §9.35 (baglys på overlayet), §9.36 (menu-exit ved annullering) og §9.62
-   (AI-bitten på DAC-modulets expander).
-6. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+   UART-oraklet kan automatisere den. Disse skal måles eller bevises:
+   - IR-tiderne på Helios' modtager (§9.20)
+   - UART-RX-overløb (§9.49)
+   - ventetiderne efter mute, 3 og 15 ms fra D333 (§9.11)
+   - 12V-blokering i IDLE (BNK-02)
+5. **Oprydning:**
+   - de lokale worktrees under `.claude/worktrees/`
+   - den lokale branch `tmp-17-final`, som skal slettes i hånden, fordi hooken blokerer sletning
+   - `backup/*`-branches på origin fra 2026-12-02
+6. **Forslag til D333:**
+   - §9.35, §9.36 og §9.62
+   - nyt i dag:
+     - fejlvejen for −6 dB (D333 #231)
+     - VOLTAGE uden read-back i servicesticken
+     - reg 58 ved USB efter afbrudt S/PDIF
+     - filterskift ved lukket gate
+7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -72,6 +78,56 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-02 (AFK-dag: 8 issues lukket, 0 åbnet)
+
+- Michael var AFK. Arbejdet blev orkestreret med agenter, op til 3 parallelt i hver sin worktree.
+  Hver PR fik et uafhængigt `firmware-review`, og fundene blev rettet før fletning.
+  - Michael gav lov til at flette, når CI var grøn, og der ikke var kritiske fund.
+  - Hver PR blev flettet med merge-commit og rød→grøn-par squashet.
+  - Backup-branches ligger på origin.
+- **Lukket:** #10, #11, #12, #13, #15, #16, #17 og #27. #14 er delvist flettet (`app_health`).
+- Reviewene fandt kritiske fund i #12, som er rettet:
+  - En fejlet −6 dB-skrivning unmutede alligevel.
+  - Produktparametre var hardkodet.
+- Reviewene fandt også flere stier, hvor enheden kunne spille, selvom den burde være mutet:
+  `LockMuted`, en fejlet unmute på digital og en slugt DAC-mute. De er alle rettet og testet.
+- Agenterne deler scratchpad-mappe. En agent fik en anden agents `msg.txt` med i et commit. Det blev
+  fanget før push, og siden brugte agenterne unikke filnavne.
+- **Åbne spørgsmål til Michael.** Alle er implementeret med et standardvalg. Hvert svar er enten et
+  "ja" eller en lille rettelse.
+  - **#10:** Navne valideres ved load mod fontintervallerne 0x20–0x7E og 0xC5–0xD8, og et ugyldigt
+    navn bliver til defaultnavnet. Reglen er udledt af PRD'ens fonttabel.
+  - **#11:**
+    1. Skal der være en UART-kommando til Auto Standby? Hvis ja: hvilket tegn, hvilke værdier og
+       hvilket fejlsvar?
+    2. Skal `uart health error` skrives ind i PRD'en?
+  - **#12:**
+    1. Hvilken fejlkode skal en fejlet audio-sekvens give?
+    2. Failsafe-mute slippes i dag automatisk efter næste vellykkede volumentrin. Skal brugeren i
+       stedet unmute selv?
+  - **#13:**
+    1. 12V-blokeringen ophæves efter 30 ms stabilitet. 1.0 brugte ét sample.
+    2. AC-målingen blokerer 800 µs. Skal det være en navngiven undtagelse fra NFR-011?
+    3. Uden DSINT0 går enheden i sleep efter FR-120. 1.0 søger efter knap/IR, og et fejl-reset
+       tænder ikke af sig selv (§9.53).
+    4. Ved læsefejl bliver resultatet DEGRADED som i D333. 1.0 brugte HIGH.
+  - **#14:**
+    1. Skal `app_error` findes i Helios? D333's version handler kun om effekttrinnet.
+    2. Hvad skal udløse E21/E22: et budget pr. expander (FR-830) eller `SvcVolume_TakeFault`?
+    3. Skal `$C:01;` sætte både E41 og E42?
+  - **#15:** Koden følger D333 på fire punkter, hvor D333 og 1.0 er uenige:
+    - reg 83 er `0xFF` i D333 og `0x01` i 1.0. Det er mute-rampen, og forskellen kan måske høres.
+    - edge-reg 0x60 skrives ikke.
+    - reg 89 skrives én gang.
+    - init sætter kun I2S.
+    Init skriver nu også reg 58 = 0x01. Det gør hverken D333 eller 1.0.
+  - **#16:** Hvor kommer firmwareversionen fra i 2.0? I dag gives den via `AppUsbcmd_Init(fwVersion)`.
+  - **#17:**
+    1. FR-881 siger fade "ved ON og OFF". 1.0 fader ind i ON3 og ud i ON6, og forslaget er at
+       følge 1.0.
+    2. Auto Standby-udløb med åben menu viser action som i D333. Skal det være sådan?
+    3. Auto Standby-labelens "h" findes ikke i avenir48 (GUI-002). Det skal løses i #21.
 
 ### 2026-12-01 (#10 rebaset, review-skridt 1–4)
 

@@ -7,7 +7,7 @@
  * rollback (FR-1011, §9.42). Mekanismen er [D333] svc_settings @ fe1787d; layout og værdier er
  * Helios'. Host-testet mod mock_drv_eeprom (TST-06).
  *
- * Auto Standby ligger på 0x0D i Page0 (FR-1000) og gemmes derfor med SvcSettings_SavePage0. Både
+ * Auto Standby ligger på 0x0E i Page0 (FR-1000) og gemmes derfor med SvcSettings_SavePage0. Både
  * 0 (1.0's defaults) og 0xFF (aldrig skrevet) læses som fra.
  *
  * Boot-tæller (§9.40, #16) og spændingssetting (FR-111, #13) er ikke en del af modulet endnu.
@@ -37,8 +37,8 @@ SvcSettings_Status_t SvcSettings_Init(void);
  * gemning. Ved læsefejl er cfg-RAM og loaded urørt. */
 SvcSettings_Status_t SvcSettings_Load(void);
 
-/* Gem Page0 (0x00–0x0F, inkl. Auto Standby på 0x0D) fra cfg_settings med update-semantik.
- * De reserverede bytes 0x08 (§9.17), 0x0E og 0x0F skrives tilbage med den værdi, der blev læst. */
+/* Gem Page0 (0x00–0x0F, inkl. Auto Standby på 0x0E) fra cfg_settings med update-semantik.
+ * De reserverede bytes 0x08 (§9.17), 0x0D og 0x0F skrives tilbage med den værdi, der blev læst. */
 SvcSettings_Status_t SvcSettings_SavePage0(void);
 
 /* Gem level match for input 1–6 (0x10–0x15) med update-semantik. 0x16–0x1F røres ikke. */

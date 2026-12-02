@@ -14,7 +14,7 @@
 static const uint8_t k_DefaultPage0[16] = { 1u, 0u, 84u, 6u, 0x85u, 1u, 0u, 4u,
                                             3u, 0u, 1u, 1u, 0u, 0u, 0u, 0u };
 
-/* En EEPROM, som 1.0 har skrevet efter brugerens ændringer. 0x0D er 0 fra 1.0's defaults. */
+/* En EEPROM, som 1.0 har skrevet efter brugerens ændringer. 0x0D og 0x0E er 0 fra 1.0's defaults. */
 static const uint8_t k_V10Page0[16] = { 3u, 10u, 70u, 5u, 0x82u, 0u, 0x02u, 6u,
                                         3u, 1u, 0u, 0u, 1u, 0u, 0u, 0u };
 static const uint8_t k_V10LvlMatch[16] = { 1u, 2u, 3u, 4u, 5u, 8u, 0u, 0u,
@@ -150,22 +150,39 @@ void test_SvcSettings_LoadAutoStandbyErasedByteGivesOff(void)
 {
     SeedV10();
     const uint8_t erased = 0xFFu;
-    MockDrvEeprom_Seed(0x0Du, &erased, 1u);   /* aldrig skrevet */
+    MockDrvEeprom_Seed(0x0Eu, &erased, 1u);   /* aldrig skrevet */
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
 
     TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_AUTOSTBY_OFF, CfgSettings_GetAll()->autoStandbyHours);
-    TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x0Du));   /* rettes først ved næste gemning */
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x0Eu));   /* rettes først ved næste gemning */
 }
 
 void test_SvcSettings_LoadAutoStandbyValidHoursKept(void)
 {
     SeedV10();
     const uint8_t ten = 10u;
-    MockDrvEeprom_Seed(0x0Du, &ten, 1u);
+    MockDrvEeprom_Seed(0x0Eu, &ten, 1u);
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
     TEST_ASSERT_EQUAL_UINT8(10u, CfgSettings_GetAll()->autoStandbyHours);
+}
+
+/* Beslutning på #10: Auto Standby ligger på 0x0E. En firmware fra før 1.0 kan have skrevet
+   spændingen (0/1) på 0x0D, og den må ikke give Auto Standby på 1 time. */
+void test_SvcSettings_LoadIgnoresOneOn0x0D(void)
+{
+    SeedV10();
+    const uint8_t one = 1u;
+    MockDrvEeprom_Seed(0x0Du, &one, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_AUTOSTBY_OFF, CfgSettings_GetAll()->autoStandbyHours);
+
+    CfgSettings_SetAutoStandbyHours(3u);   /* 0x0D er reserveret og skrives tilbage uændret */
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SavePage0());
+    TEST_ASSERT_EQUAL_HEX8(1u, PeekByte(0x0Du));
+    TEST_ASSERT_EQUAL_HEX8(3u, PeekByte(0x0Eu));
 }
 
 void test_SvcSettings_LoadCurInpAbove11WritesDefaults(void)
@@ -350,14 +367,14 @@ void test_SvcSettings_SavePage0UnchangedProgramsNothing(void)
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetBytesProgrammed());
 }
 
-void test_SvcSettings_SavePage0AutoStandbyProgramsOnly0x0D(void)
+void test_SvcSettings_SavePage0AutoStandbyProgramsOnly0x0E(void)
 {
     InitAndLoadV10();
     CfgSettings_SetAutoStandbyHours(7u);
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SavePage0());
 
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvEeprom_GetBytesProgrammed());
-    TEST_ASSERT_EQUAL_HEX8(7u, PeekByte(0x0Du));
+    TEST_ASSERT_EQUAL_HEX8(7u, PeekByte(0x0Eu));
 }
 
 void test_SvcSettings_SavePage0RoundTripsAllFields(void)
@@ -374,7 +391,7 @@ void test_SvcSettings_SavePage0RoundTripsAllFields(void)
     uint8_t page0[16];
     uint8_t expected[16];
     memcpy(expected, k_V10Page0, sizeof(expected));
-    expected[13] = 4u;
+    expected[14] = 4u;
     MockDrvEeprom_Peek(0x00u, page0, sizeof(page0));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, page0, 16);
 }
@@ -383,9 +400,11 @@ void test_SvcSettings_SavePage0KeepsReservedBytes(void)
 {
     SeedV10();
     const uint8_t rsv8 = 0x5Au;
-    const uint8_t rsvEF[2] = { 0x11u, 0x22u };
+    const uint8_t rsvD = 0x11u;
+    const uint8_t rsvF = 0x22u;
     MockDrvEeprom_Seed(0x08u, &rsv8, 1u);
-    MockDrvEeprom_Seed(0x0Eu, rsvEF, sizeof(rsvEF));
+    MockDrvEeprom_Seed(0x0Du, &rsvD, 1u);
+    MockDrvEeprom_Seed(0x0Fu, &rsvF, 1u);
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
 
@@ -393,7 +412,8 @@ void test_SvcSettings_SavePage0KeepsReservedBytes(void)
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SavePage0());
 
     TEST_ASSERT_EQUAL_HEX8(0x5Au, PeekByte(0x08u));
-    TEST_ASSERT_EQUAL_HEX8(0x11u, PeekByte(0x0Eu));
+    TEST_ASSERT_EQUAL_HEX8(0x11u, PeekByte(0x0Du));
+    TEST_ASSERT_EQUAL_HEX8(2u, PeekByte(0x0Eu));
     TEST_ASSERT_EQUAL_HEX8(0x22u, PeekByte(0x0Fu));
 }
 
@@ -437,7 +457,7 @@ void test_SvcSettings_SavePage0PropagatesNack(void)
     CfgSettings_SetAutoStandbyHours(1u);
     MockDrvEeprom_FailWriteAtAddrHit(0x00u, 1u);
     TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_SavePage0());
-    TEST_ASSERT_EQUAL_HEX8(0u, PeekByte(0x0Du));
+    TEST_ASSERT_EQUAL_HEX8(0u, PeekByte(0x0Eu));
 }
 
 /* ===== Fabriksreset (FR-1011, §9.42) ===== */
@@ -528,8 +548,9 @@ int main(void)
     RUN_TEST(test_SvcSettings_SavesBeforeLoadAreRejected);
     RUN_TEST(test_SvcSettings_SaveInputNameRejectsBadIndex);
     RUN_TEST(test_SvcSettings_SavePage0UnchangedProgramsNothing);
-    RUN_TEST(test_SvcSettings_SavePage0AutoStandbyProgramsOnly0x0D);
+    RUN_TEST(test_SvcSettings_SavePage0AutoStandbyProgramsOnly0x0E);
     RUN_TEST(test_SvcSettings_SavePage0RoundTripsAllFields);
+    RUN_TEST(test_SvcSettings_LoadIgnoresOneOn0x0D);
     RUN_TEST(test_SvcSettings_LoadClampsVolumeToCfgVolumeLimits);
     RUN_TEST(test_SvcSettings_SavePage0KeepsReservedBytes);
     RUN_TEST(test_SvcSettings_SaveLevelMatchWritesOnly0x10To0x15);

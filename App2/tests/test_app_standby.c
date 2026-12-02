@@ -59,13 +59,13 @@ void test_AppStandby_SetTimeoutHoursNormalizes(void)
     TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_AUTOSTBY_OFF, AppStandby_GetTimeoutHours());
 }
 
-void test_AppStandby_SavePersistsTo0x0D(void)
+void test_AppStandby_SavePersistsTo0x0E(void)
 {
     AppStandby_SetTimeoutHours(3u);
     TEST_ASSERT_TRUE(AppStandby_Save());
 
     uint8_t b = 0u;
-    MockDrvEeprom_Peek(0x0Du, &b, 1u);
+    MockDrvEeprom_Peek(0x0Eu, &b, 1u);
     TEST_ASSERT_EQUAL_HEX8(3u, b);
 }
 
@@ -234,7 +234,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_AppStandby_DefaultAfterBlankEepromIsOff);
     RUN_TEST(test_AppStandby_SetTimeoutHoursNormalizes);
-    RUN_TEST(test_AppStandby_SavePersistsTo0x0D);
+    RUN_TEST(test_AppStandby_SavePersistsTo0x0E);
     RUN_TEST(test_AppStandby_SaveBeforeLoadFails);
     RUN_TEST(test_AppStandby_FactoryResetGivesOff);
     RUN_TEST(test_AppStandby_OffNeverExpires);

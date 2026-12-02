@@ -14,7 +14,7 @@
  * CONVENTIONS §3 form 1). Kompositionsroden (app.c) wirer det, så modulet kan bygges uden de
  * andre moduler. Tiden kommer fra DrvTime_NowMs (NFR-014).
  *
- * Indstillingen (OFF eller 1–10 t) ligger i cfg_settings og på EEPROM 0x0D i Page0. Default og
+ * Indstillingen (OFF eller 1–10 t) ligger i cfg_settings og på EEPROM 0x0E i Page0. Default og
  * fabriksreset giver OFF, fordi svc_settings indlæser defaults i cfg_settings.
  *
  * Alle funktioner er main-loop only.

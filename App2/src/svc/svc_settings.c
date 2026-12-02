@@ -3,8 +3,9 @@
  *
  * Page0 er Helios 1.0's basisblok (eeProm_Functions.c:394-415), så 2.0 læser en EEPROM skrevet af
  * 1.0 (FR-1000). Afvigelser fra [D333] svc_settings @ fe1787d:
- *  - Auto Standby ligger i Page0 (0x0D), ikke på et eget felt, så den har persist-guard og
- *    nulstilles med Page0 ved fabriksreset.
+ *  - Auto Standby ligger i Page0 (0x0E), ikke på et eget felt, så den har persist-guard og
+ *    nulstilles med Page0 ved fabriksreset. 0x0D er reserveret, fordi en firmware fra før 1.0
+ *    kan have skrevet spændingen dér (beslutning på #10).
  *  - Hver byte valideres ved load (§9.41). [D333] validerer kun pickup.
  *  - Level match har sin egen side (0x10) og sin egen save, som i 1.0.
  *  - Fabriksreset bevarer pickup (§10.4), og første boot giver MM (§9.37).
@@ -30,8 +31,8 @@
 #define SVCSETTINGS_P0_DIGIGAIN      10u
 #define SVCSETTINGS_P0_PICKUPSEL     11u
 #define SVCSETTINGS_P0_GREENBIAS     12u
+#define SVCSETTINGS_P0_RSV_D         13u   /* reserveret, 1.0's defaults skriver 0 (#10) */
 #define SVCSETTINGS_P0_AUTOSTBY      (DRV_EEPROM_ADDR_AUTOSTBY - DRV_EEPROM_ADDR_PAGE0)
-#define SVCSETTINGS_P0_RSV_E         14u   /* reserveret, 1.0's defaults skriver 0 */
 #define SVCSETTINGS_P0_RSV_F         15u
 
 /* 1.0's defaults for de reserverede bytes (write_default_block0). Skrives kun med defaults, så en
@@ -41,7 +42,7 @@
 
 #define SVCSETTINGS_NAMES_LEN  (DRV_EEPROM_NAMES_COUNT * DRV_EEPROM_NAME_LEN)
 
-_Static_assert(SVCSETTINGS_P0_AUTOSTBY == 13u, "Auto Standby er byte 0x0D i Page0 (FR-1000)");
+_Static_assert(SVCSETTINGS_P0_AUTOSTBY == 14u, "Auto Standby er byte 0x0E i Page0 (FR-1000, #10)");
 _Static_assert(CFG_SETTINGS_INPUT_COUNT == DRV_EEPROM_NAMES_COUNT, "11 navne i model og EEPROM");
 _Static_assert(CFG_SETTINGS_NAME_LEN == DRV_EEPROM_NAME_LEN, "8 B pr. navn i model og EEPROM");
 _Static_assert(CFG_SETTINGS_LVLMATCH_COUNT == DRV_EEPROM_LVLMATCH_LEN,

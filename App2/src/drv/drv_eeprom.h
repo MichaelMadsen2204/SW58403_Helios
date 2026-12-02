@@ -31,7 +31,8 @@
  *
  *  Adresse      Indhold                                        Bredde
  *  0x00–0x0F    Page0 (basisblok, offsets i svc_settings.c)    16 B
- *    0x0D       Auto Standby (ny i 2.0, i Page0's reserverede bytes)
+ *    0x0E       Auto Standby (ny i 2.0, i Page0's reserverede bytes). Ikke 0x0D: 1.0's
+ *               kommentar eeProm_Functions.c:503 siger, at spændingen har ligget dér (#10)
  *  0x10–0x15    level match for input 1–6                       6 B (side 0x10–0x1F)
  *  0x20–0x77    11 inputnavne à 8 B, 0x20 + 8 × (n − 1)         88 B
  *  0x78–0x7F    ledig, aldrig skrevet af 1.0
@@ -42,7 +43,7 @@
  */
 #define DRV_EEPROM_ADDR_PAGE0          0x000u
 #define DRV_EEPROM_PAGE0_LEN           16u
-#define DRV_EEPROM_ADDR_AUTOSTBY       0x00Du  /* FR-815: 0 = fra, 1–10 = timer, 0xFF/over 10 = fra */
+#define DRV_EEPROM_ADDR_AUTOSTBY       0x00Eu  /* FR-815: 0 = fra, 1–10 = timer, 0xFF/over 10 = fra */
 #define DRV_EEPROM_ADDR_LVLMATCH       0x010u
 #define DRV_EEPROM_LVLMATCH_LEN        6u      /* input 1–6 */
 #define DRV_EEPROM_LVLMATCH_PAGE_LEN   16u     /* 0x16–0x1F reserveret, 1.0's defaults skriver 0 */

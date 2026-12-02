@@ -128,3 +128,6 @@ SvcVolume_Status_t SvcVolume_GetStatus(void);
    efter fejlen, §9.11). App sender den videre til app_health (FR-830), som låser den, ligesom
    D333 har latchen i app_health. Beslutning 2026-12-01 på #9. */
 bool SvcVolume_TakeFault(void);
+
+/* true, når kanalens expander (venstre = U16, højre = U20) har brugt sit budget (FR-830, #14). */
+bool SvcVolume_IsExpanderDead(SvcVolume_Channel_t ch);

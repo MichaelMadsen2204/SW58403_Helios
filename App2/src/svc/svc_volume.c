@@ -427,3 +427,9 @@ bool SvcVolume_TakeFault(void)
     s_faultEvent = false;
     return ev;
 }
+
+bool SvcVolume_IsExpanderDead(SvcVolume_Channel_t ch)
+{
+    (void)ch;
+    return false;   /* RØD: stub */
+}

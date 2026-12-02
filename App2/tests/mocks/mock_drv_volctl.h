@@ -25,6 +25,10 @@ void MockDrvVolctl_Reset(void);
 /* Vedvarende returværdi for alle skrivninger. */
 void MockDrvVolctl_SetReturnValue(DrvVolctl_Status_t value);
 
+/* Vedvarende returværdi for én kanal (budgettet pr. expander, #14). DRVVOLCTL_OK slår det fra,
+   så kanalen bruger SetReturnValue igen. FailOnNthWrite har forrang. */
+void MockDrvVolctl_SetChannelReturnValue(DrvVolctl_Channel_t ch, DrvVolctl_Status_t value);
+
 /* Fejl på ét bestemt kald (1-baseret, samme tæller som GetWriteCount). n = 0 slår det fra. */
 void MockDrvVolctl_FailOnNthWrite(uint32_t n, DrvVolctl_Status_t status);
 

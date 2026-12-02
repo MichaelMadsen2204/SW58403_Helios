@@ -9,9 +9,14 @@ static uint32_t              s_writeCount = 0u;
 static DrvVolctl_Status_t    s_returnValue = DRVVOLCTL_OK;
 static uint32_t              s_failOnWrite = 0u;
 static DrvVolctl_Status_t    s_failStatus = DRVVOLCTL_OK;
+static DrvVolctl_Status_t    s_channelReturn[DRVVOLCTL_CH_COUNT];
 
 void MockDrvVolctl_Reset(void)
 {
+    for (uint32_t c = 0u; c < (uint32_t)DRVVOLCTL_CH_COUNT; c++)
+    {
+        s_channelReturn[c] = DRVVOLCTL_OK;
+    }
     for (uint32_t i = 0u; i < MOCK_DRV_VOLCTL_LOG_SIZE; i++)
     {
         s_log[i].ch = DRVVOLCTL_CH_LEFT;
@@ -27,6 +32,14 @@ void MockDrvVolctl_Reset(void)
 }
 
 void MockDrvVolctl_SetReturnValue(DrvVolctl_Status_t value) { s_returnValue = value; }
+
+void MockDrvVolctl_SetChannelReturnValue(DrvVolctl_Channel_t ch, DrvVolctl_Status_t value)
+{
+    if (ch < DRVVOLCTL_CH_COUNT)
+    {
+        s_channelReturn[ch] = value;
+    }
+}
 
 void MockDrvVolctl_FailOnNthWrite(uint32_t n, DrvVolctl_Status_t status)
 {
@@ -58,6 +71,10 @@ DrvVolctl_Status_t DrvVolctl_WriteRaw(DrvVolctl_Channel_t ch, uint8_t b1, uint8_
     if ((s_failOnWrite != 0u) && (s_writeCount == s_failOnWrite))
     {
         return s_failStatus;
+    }
+    if ((ch < DRVVOLCTL_CH_COUNT) && (s_channelReturn[ch] != DRVVOLCTL_OK))
+    {
+        return s_channelReturn[ch];
     }
     return s_returnValue;
 }

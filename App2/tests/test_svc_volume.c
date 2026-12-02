@@ -10,6 +10,7 @@
 #include "unity.h"
 #include "svc/svc_volume.h"
 #include "cfg/cfg_volume.h"
+#include "cfg/cfg_health.h"
 #include "mock_drv_volctl.h"
 #include "mock_drv_time.h"
 
@@ -579,7 +580,8 @@ void test_SvcVolume_I2cErrorSetsStatusAndRunsFailsafeToIndex0(void)
     TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_GetStatus());   /* låst efter failsafe */
 }
 
-void test_SvcVolume_FailsafeIsTriedOnlyOnce(void)
+/* Inden for CFG_HEALTH_EXPANDER_RETRY_MS prøves failsafe kun én gang pr. fejl. */
+void test_SvcVolume_FailsafeIsNotRepeatedWithinRetryMs(void)
 {
     SettleAtLevel(30u);
     MockDrvVolctl_SetReturnValue(DRVVOLCTL_ERR_I2C);
@@ -708,6 +710,164 @@ void test_SvcVolume_InitClearsFaultEvent(void)
     TEST_ASSERT_FALSE(SvcVolume_TakeFault());
 }
 
+/* ============================================ budget pr. expander (FR-830, #14, D333 #235) */
+
+/* Kør tilstandsmaskinen ms millisekunder frem, 1 ms ad gangen. */
+static void TickFor(uint32_t ms)
+{
+    for (uint32_t i = 0u; i < ms; i++)
+    {
+        MockDrvTime_AdvanceMs(1u);
+        SvcVolume_Tick();
+    }
+}
+
+/* Fejler failsafe, prøves den igen hvert CFG_HEALTH_EXPANDER_RETRY_MS (ikke kun én gang). */
+void test_SvcVolume_FailedFailsafeIsRetriedEveryRetryMs(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetReturnValue(DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* t0: fejler */
+    TickFor(CFG_HEALTH_EXPANDER_RETRY_MS - 1u);
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetWriteCount());   /* forsøget + failsafe */
+    TickFor(1u);
+    TEST_ASSERT_EQUAL_UINT32(3u, MockDrvVolctl_GetWriteCount());   /* genforsøg ved t0 + 500 */
+    MockDrvVolctl_Write_t w = MockDrvVolctl_GetWrite(2u);
+    TEST_ASSERT_EQUAL_INT(DRVVOLCTL_CH_LEFT, w.ch);        /* failsafe-sekvensens første skrivning */
+}
+
+/* U16 fejler hver gang: død præcis ved CFG_HEALTH_EXPANDER_BUDGET_MS efter første fejl. */
+void test_SvcVolume_LeftExpanderDeadExactlyAtBudget(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* t0: forsøg 1 */
+    TickFor(CFG_HEALTH_EXPANDER_BUDGET_MS - 1u);
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    TickFor(1u);                                           /* forsøg nr. ATTEMPTS */
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_RIGHT));
+}
+
+/* U20 fejler: fejlen henføres til højre kanal, og ikke før budgettet. */
+void test_SvcVolume_RightFailureIsAttributedToRight(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_RIGHT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* L lykkes */
+    MockDrvTime_AdvanceMs(SVCVOLUME_T_MBB_WRITE_MS);
+    SvcVolume_Tick();                                      /* t0: R fejler */
+    TickFor(CFG_HEALTH_EXPANDER_BUDGET_MS - 1u);
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_RIGHT));
+    TickFor(CFG_HEALTH_EXPANDER_ATTEMPTS * 2u * SVCVOLUME_T_MBB_WRITE_MS);   /* L's skrivninger først */
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_RIGHT));
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+/* En OK-skrivning til kanalen nulstiller budgettet: en ny fejl skal bruge hele budgettet igen. */
+void test_SvcVolume_SuccessfulWriteResetsBudget(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* forsøg 1 */
+    TickFor(4u * CFG_HEALTH_EXPANDER_RETRY_MS);            /* forsøg 5 */
+
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_OK);
+    TickFor(CFG_HEALTH_EXPANDER_RETRY_MS + 20u);           /* genforsøget lykkes */
+    const uint32_t afterOk = MockDrvVolctl_GetWriteCount();
+    TickFor(2u * CFG_HEALTH_EXPANDER_RETRY_MS);
+    TEST_ASSERT_EQUAL_UINT32(afterOk, MockDrvVolctl_GetWriteCount());   /* ingen flere genforsøg */
+
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(20u));
+    SvcVolume_Tick();                                      /* t1: ny fejl, forsøg 1 igen */
+    TickFor(CFG_HEALTH_EXPANDER_BUDGET_MS - 1u);
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    TickFor(1u);
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+/* Hurtige brugertrin på en død U16 brænder ikke budgettet af før tid: en fejl tæller højst
+   én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS, så E23/E24 når at latche før E21 (app_health). */
+void test_SvcVolume_UserStepsCountAtMostOncePerRetryMs(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();                                      /* t0: forsøg 1 */
+    uint32_t elapsed = 0u;
+    for (uint32_t i = 0u; i < 3u * CFG_HEALTH_EXPANDER_ATTEMPTS; i++)
+    {
+        (void)SvcVolume_RequestStep(true);
+        TickFor(10u);
+        elapsed += 10u;
+    }
+    TEST_ASSERT_LESS_THAN_UINT32(CFG_HEALTH_EXPANDER_BUDGET_MS, elapsed);
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    TickFor(CFG_HEALTH_EXPANDER_BUDGET_MS - elapsed);
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+/* En død expander prøves ikke igen: bussen er stille, og E21/E22 er blokerende. */
+void test_SvcVolume_NoRetriesAfterExpanderDead(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();
+    TickFor(CFG_HEALTH_EXPANDER_BUDGET_MS);
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    const uint32_t atDeath = MockDrvVolctl_GetWriteCount();
+    TickFor(5u * CFG_HEALTH_EXPANDER_RETRY_MS);
+    TEST_ASSERT_EQUAL_UINT32(atDeath, MockDrvVolctl_GetWriteCount());
+}
+
+/* Et ventende genforsøg er ikke "busy": svc_mute venter på IsBusy og må ikke hænge i 4,5 s. */
+void test_SvcVolume_WaitingRetryIsNotBusy(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetReturnValue(DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();
+    TickFor(10u);                                          /* failsafe er fejlet, genforsøg venter */
+    TEST_ASSERT_FALSE(SvcVolume_IsBusy());
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_GetStatus());
+}
+
+void test_SvcVolume_InitClearsDeadAndRetries(void)
+{
+    SettleAtLevel(30u);
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();
+    TickFor(CFG_HEALTH_EXPANDER_RETRY_MS - 10u);           /* genforsøg venter */
+    SvcVolume_Init();
+    const uint32_t atInit = MockDrvVolctl_GetWriteCount();
+    TickFor(2u * CFG_HEALTH_EXPANDER_RETRY_MS);
+    TEST_ASSERT_EQUAL_UINT32(atInit, MockDrvVolctl_GetWriteCount());
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+void test_SvcVolume_InitClearsExpanderDead(void)
+{
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(40u));
+    SvcVolume_Tick();
+    TickFor(CFG_HEALTH_EXPANDER_BUDGET_MS);
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    SvcVolume_Init();
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+void test_SvcVolume_InvalidChannelIsNeverDead(void)
+{
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_COUNT));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -761,7 +921,7 @@ int main(void)
     RUN_TEST(test_SvcVolume_ZeroReplacesPendingLevel);
     /* fejlvej */
     RUN_TEST(test_SvcVolume_I2cErrorSetsStatusAndRunsFailsafeToIndex0);
-    RUN_TEST(test_SvcVolume_FailsafeIsTriedOnlyOnce);
+    RUN_TEST(test_SvcVolume_FailsafeIsNotRepeatedWithinRetryMs);
     RUN_TEST(test_SvcVolume_FailsafeWaitsExactlyTim09AfterFault);
     RUN_TEST(test_SvcVolume_FaultDropsPendingRequest);
     RUN_TEST(test_SvcVolume_RequestAfterFaultRunsAfterFailsafe);
@@ -771,5 +931,16 @@ int main(void)
     RUN_TEST(test_SvcVolume_FaultEventSurvivesSuccessfulZero);
     RUN_TEST(test_SvcVolume_NoFaultEventWithoutFault);
     RUN_TEST(test_SvcVolume_InitClearsFaultEvent);
+    /* budget pr. expander */
+    RUN_TEST(test_SvcVolume_FailedFailsafeIsRetriedEveryRetryMs);
+    RUN_TEST(test_SvcVolume_LeftExpanderDeadExactlyAtBudget);
+    RUN_TEST(test_SvcVolume_RightFailureIsAttributedToRight);
+    RUN_TEST(test_SvcVolume_SuccessfulWriteResetsBudget);
+    RUN_TEST(test_SvcVolume_UserStepsCountAtMostOncePerRetryMs);
+    RUN_TEST(test_SvcVolume_NoRetriesAfterExpanderDead);
+    RUN_TEST(test_SvcVolume_WaitingRetryIsNotBusy);
+    RUN_TEST(test_SvcVolume_InitClearsDeadAndRetries);
+    RUN_TEST(test_SvcVolume_InitClearsExpanderDead);
+    RUN_TEST(test_SvcVolume_InvalidChannelIsNeverDead);
     return UNITY_END();
 }

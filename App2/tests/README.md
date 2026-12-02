@@ -70,6 +70,7 @@ afhænger derfor ikke af MCC.
 | `test_app_audio_ctrl` | Audio-politikken mod de rigtige services: inputskift med relæbits, −6 dB, hold og maxInp, volumen- og mute-regler, menu, USB-lock-gaten, failsafe og mute-låsen. `svc_dac` er en seam (`mock_svc_dac`) til #15 | TST-01, TST-03, TST-04, FR-200–207, FR-305, FR-310, FR-314, FR-404 |
 | `test_svc_usb` | Servicestickens transport: én behandling pr. mount, gate, ekko, gammel kvittering fjernes først, behandlingstid | TST-56, FR-1300, FR-1302, #16 |
 | `test_app_usbcmd` | Kommandofilen (parse alt først, afviste linjer), kvitteringen byte for byte med 1.0's tekster, gaten med AC-fault fra app_core | TST-56, FR-1301–1303, §9.40, §9.53–9.58, #16 |
+| `test_gui_bridge` | GUI-broen uden Legato: kun current screen, aldrig under skift, dirty-kilder, `ShowScreenThen` | TST-58, NFR-020, #17 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

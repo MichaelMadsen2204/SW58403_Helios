@@ -159,6 +159,9 @@ add_unity_test(test_app_audio_ctrl tests/test_app_audio_ctrl.c ${SRC_DIR}/app/ap
                ${SRC_DIR}/cfg/cfg_volume.c ${MOCK_DIR}/mock_drv_volctl.c ${MOCK_DIR}/mock_drv_mbexp.c
                ${MOCK_DIR}/mock_svc_dac.c ${MOCK_DIR}/mock_drv_time.c)
 
+# GUI-modeller uden Legato (#17, TST-58): broen bag UNIT_TEST-seamen.
+add_unity_test(test_gui_bridge tests/test_gui_bridge.c ${SRC_DIR}/gui/gui_bridge.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

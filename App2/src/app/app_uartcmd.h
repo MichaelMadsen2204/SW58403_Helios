@@ -11,7 +11,7 @@
  *   $N NACK          $W watchdog     andet -> "uart unknown command '<c>'" (§10.5)
  *
  * Afhængigheder: Handlingerne ligger i moduler, som app_uartcmd ikke inkluderer (svc_volume,
- * svc_power, svc_settings, svc_system, app_health ...). Kompositionsroden giver dem som en
+ * svc_power, svc_settings, svc_system ...). Kompositionsroden giver dem som en
  * afhængighedstabel (AppUartcmd_Deps_t) ved Init. Tabellen er smal: én funktion pr. handling eller
  * aflæsning, ingen registersemantik. Fritekst-kontakten (`$D`) er en tværgående primitiv og kaldes
  * direkte (CONVENTIONS §1).
@@ -31,23 +31,7 @@
 
 #include "app_uartfmt.h"        /* APPUARTFMT_SN_DIGITS */
 #include "cfg/cfg_settings.h"   /* CFG_SETTINGS_IR_FRONT, CFG_SETTINGS_IR_REAR */
-
-/* FR-830's fejlkoder, som `$C` viser som bitmaske (PRD §6). Rækkefølgen er IKKE bitplaceringen;
- * den står i app_uartcmd.c's sidetabel. */
-typedef enum
-{
-    APPUARTCMD_ERR_E11 = 0,   /* I2C2 låst, SDA */
-    APPUARTCMD_ERR_E12,       /* I2C2 låst, SCL */
-    APPUARTCMD_ERR_E13,       /* U26 svarer ikke */
-    APPUARTCMD_ERR_E21,       /* U16 død */
-    APPUARTCMD_ERR_E22,       /* U20 død */
-    APPUARTCMD_ERR_E23,       /* I2C3 låst, SDA */
-    APPUARTCMD_ERR_E24,       /* I2C3 låst, SCL */
-    APPUARTCMD_ERR_E31,       /* DAC-indgangsvalget eskaleret */
-    APPUARTCMD_ERR_E41,       /* reboot-loftet nået */
-    APPUARTCMD_ERR_E42,       /* boot efter watchdog-reset */
-    APPUARTCMD_ERR_COUNT
-} AppUartcmd_Error_t;
+#include "app_health.h"         /* AppHealth_Status_t, APPHEALTH_FAULT_PAGE_* ($C, FR-830) */
 
 typedef enum
 {
@@ -94,8 +78,9 @@ typedef struct
     /* $B: AC-resultatets pin. */
     bool    (*GetAcResult)(void);
 
-    /* $C: kildens eget latch-flag for koden, før undertrykkelse og kvittering (PRD §6). */
-    bool    (*IsErrorLatched)(AppUartcmd_Error_t code);
+    /* $C: fejlbyten for side APPHEALTH_FAULT_PAGE_CODES eller _BOOT (PRD §6). app_health ejer
+     * koderne og bitplaceringen (#14), og kompositionsroden giver AppHealth_GetFaultByte. */
+    AppHealth_Status_t (*GetFaultByte)(uint8_t page, uint8_t* out);
 
     /* $E:00;: slet hele EEPROM'en til 0xFF. true = lykkedes. */
     bool    (*EraseEeprom)(void);

@@ -43,7 +43,8 @@ static uint32_t f_snLoadCalls;
 static uint32_t f_snSaveCalls;
 static uint8_t  f_snSaved[APPUARTFMT_SN_DIGITS];
 static bool     f_ac;
-static bool     f_latched[APPUARTCMD_ERR_COUNT];
+static uint8_t  f_faultByte[APPHEALTH_FAULT_PAGE_BOOT + 1u];   /* app_health's side 0 og 1 */
+static uint32_t f_faultCalls;
 static bool     f_eraseOk;
 static uint32_t f_eraseCalls;
 static uint32_t f_busClearCalls;
@@ -110,7 +111,16 @@ static bool FakeSaveSerialDigits(const uint8_t digits[APPUARTFMT_SN_DIGITS])
 }
 
 static bool FakeGetAcResult(void)                         { return f_ac; }
-static bool FakeIsErrorLatched(AppUartcmd_Error_t code)   { return f_latched[code]; }
+static AppHealth_Status_t FakeGetFaultByte(uint8_t page, uint8_t* out)
+{
+    ++f_faultCalls;
+    if ((page > APPHEALTH_FAULT_PAGE_BOOT) || (out == NULL))
+    {
+        return APPHEALTH_ERR_PARAM;
+    }
+    *out = f_faultByte[page];
+    return APPHEALTH_OK;
+}
 static bool FakeEraseEeprom(void)                         { ++f_eraseCalls; return f_eraseOk; }
 static void FakeI2c2BusClear(void) { ++f_busClearCalls; f_i2cTxAtCall = MockDrvUartTest_GetTxCount(); }
 static void FakeI2c2Diag(void)     { ++f_i2cDiagCalls;  f_i2cTxAtCall = MockDrvUartTest_GetTxCount(); }
@@ -151,7 +161,7 @@ static const AppUartcmd_Deps_t k_Deps =
     .LoadSerialDigits = FakeLoadSerialDigits,
     .SaveSerialDigits = FakeSaveSerialDigits,
     .GetAcResult      = FakeGetAcResult,
-    .IsErrorLatched   = FakeIsErrorLatched,
+    .GetFaultByte     = FakeGetFaultByte,
     .EraseEeprom      = FakeEraseEeprom,
     .I2c2BusClear     = FakeI2c2BusClear,
     .I2c2Diag         = FakeI2c2Diag,
@@ -179,7 +189,7 @@ static void ResetFakes(void)
     f_snLoadCalls = 0u;     f_snSaveCalls = 0u;
     memset(f_snSaved, 0xEE, sizeof(f_snSaved));
     f_ac = false;
-    memset(f_latched, 0, sizeof(f_latched));
+    memset(f_faultByte, 0, sizeof(f_faultByte)); f_faultCalls = 0u;
     f_eraseOk = true;       f_eraseCalls = 0u;
     f_busClearCalls = 0u;   f_i2cDiagCalls = 0u;     f_i2cTxAtCall = 0u;
     f_ddrCalls = 0u;        f_ddrLast = 0u;          f_ddrTxAtCall = 0u;
@@ -665,88 +675,41 @@ void test_AppUartcmd_Fejl_Side0_IngenFejl_Kvitterer00(void)
     TEST_ASSERT_EQUAL_STRING("#C:00;\r\n", Tx());
 }
 
-void test_AppUartcmd_Fejl_Side0_HverKodePaaSinBit(void)
+/* app_health ejer koderne og bitplaceringen (test_app_health). Her testes kun, at `$C` viser
+ * app_health's byte for den rigtige side som hex, og at andre værdier kun kvitteres. */
+
+void test_AppUartcmd_Fejl_Side0_ViserAppHealthsByteSomHex(void)
 {
-    /* PRD §6: bit 0..7 = E11, E12, E13, E21, E22, E23, E24, E31. */
-    static const AppUartcmd_Error_t k_Page0[8] =
-    {
-        APPUARTCMD_ERR_E11, APPUARTCMD_ERR_E12, APPUARTCMD_ERR_E13, APPUARTCMD_ERR_E21,
-        APPUARTCMD_ERR_E22, APPUARTCMD_ERR_E23, APPUARTCMD_ERR_E24, APPUARTCMD_ERR_E31,
-    };
-    static const char* const k_Want[8] =
-    {
-        "#C:01;\r\n", "#C:02;\r\n", "#C:04;\r\n", "#C:08;\r\n",
-        "#C:10;\r\n", "#C:20;\r\n", "#C:40;\r\n", "#C:80;\r\n",
-    };
-    for (uint32_t bit = 0u; bit < 8u; ++bit)
-    {
-        memset(f_latched, 0, sizeof(f_latched));
-        f_latched[k_Page0[bit]] = true;
-        MockDrvUartTest_ClearTx();
+    f_faultByte[APPHEALTH_FAULT_PAGE_CODES] = 0x05u;   /* E11 og E13 */
 
-        Send("$C:00;");
+    Send("$C:00;");
 
-        TEST_ASSERT_EQUAL_STRING_MESSAGE(k_Want[bit], Tx(), "side 0");
-    }
+    TEST_ASSERT_EQUAL_UINT32(1u, f_faultCalls);
+    TEST_ASSERT_EQUAL_STRING("#C:05;\r\n", Tx());
 }
 
 void test_AppUartcmd_Fejl_Side0_AlleSat_FF(void)
 {
-    for (uint32_t i = 0u; i < (uint32_t)APPUARTCMD_ERR_COUNT; ++i)
-    {
-        f_latched[i] = true;
-    }
+    f_faultByte[APPHEALTH_FAULT_PAGE_CODES] = 0xFFu;
 
     Send("$C:00;");
 
     TEST_ASSERT_EQUAL_STRING("#C:FF;\r\n", Tx());
 }
 
-void test_AppUartcmd_Fejl_Side0_E13SammenMedE11(void)
+void test_AppUartcmd_Fejl_Side1_ViserBootSiden(void)
 {
-    /* PRD §6: bitmasken kan vise E13 sammen med E11, som skærmen ikke viser. */
-    f_latched[APPUARTCMD_ERR_E11] = true;
-    f_latched[APPUARTCMD_ERR_E13] = true;
-
-    Send("$C:00;");
-
-    TEST_ASSERT_EQUAL_STRING("#C:05;\r\n", Tx());
-}
-
-void test_AppUartcmd_Fejl_Side1_E41Bit0(void)
-{
-    f_latched[APPUARTCMD_ERR_E41] = true;
-
-    Send("$C:01;");
-
-    TEST_ASSERT_EQUAL_STRING("#C:01;\r\n", Tx());
-}
-
-void test_AppUartcmd_Fejl_Side1_E42Bit1(void)
-{
-    f_latched[APPUARTCMD_ERR_E42] = true;
+    f_faultByte[APPHEALTH_FAULT_PAGE_CODES] = 0xFFu;
+    f_faultByte[APPHEALTH_FAULT_PAGE_BOOT]  = 0x02u;   /* E42 */
 
     Send("$C:01;");
 
     TEST_ASSERT_EQUAL_STRING("#C:02;\r\n", Tx());
 }
 
-void test_AppUartcmd_Fejl_Side1_KoderFraSide0IkkeMed(void)
+void test_AppUartcmd_Fejl_Side0_BrugerIkkeBootSiden(void)
 {
-    for (uint32_t i = 0u; i <= (uint32_t)APPUARTCMD_ERR_E31; ++i)
-    {
-        f_latched[i] = true;
-    }
-
-    Send("$C:01;");
-
-    TEST_ASSERT_EQUAL_STRING("#C:00;\r\n", Tx());
-}
-
-void test_AppUartcmd_Fejl_Side0_KoderFraSide1IkkeMed(void)
-{
-    f_latched[APPUARTCMD_ERR_E41] = true;
-    f_latched[APPUARTCMD_ERR_E42] = true;
+    f_faultByte[APPHEALTH_FAULT_PAGE_BOOT] = 0x03u;
 
     Send("$C:00;");
 
@@ -755,13 +718,13 @@ void test_AppUartcmd_Fejl_Side0_KoderFraSide1IkkeMed(void)
 
 void test_AppUartcmd_Fejl_AndenVaerdi_KunKvitteringDecimal(void)
 {
-    f_latched[APPUARTCMD_ERR_E11] = true;
+    f_faultByte[APPHEALTH_FAULT_PAGE_CODES] = 0x01u;
 
     Send("$C:02;$C:99;");
 
+    TEST_ASSERT_EQUAL_UINT32(0u, f_faultCalls);
     TEST_ASSERT_EQUAL_STRING("#C:02;\r\n#C:99;\r\n", Tx());
 }
-
 /* ============================ $D fritekst-kontakten (§9.44) ============================ */
 
 void test_AppUartcmd_Dbg_00_SlukkerOgKvittererFaktisk(void)
@@ -1027,13 +990,10 @@ int main(void)
     RUN_TEST(test_AppUartcmd_Ac_Lav_Kvitterer00);
     RUN_TEST(test_AppUartcmd_Ac_OverNi_Tavs);
     RUN_TEST(test_AppUartcmd_Fejl_Side0_IngenFejl_Kvitterer00);
-    RUN_TEST(test_AppUartcmd_Fejl_Side0_HverKodePaaSinBit);
+    RUN_TEST(test_AppUartcmd_Fejl_Side0_ViserAppHealthsByteSomHex);
     RUN_TEST(test_AppUartcmd_Fejl_Side0_AlleSat_FF);
-    RUN_TEST(test_AppUartcmd_Fejl_Side0_E13SammenMedE11);
-    RUN_TEST(test_AppUartcmd_Fejl_Side1_E41Bit0);
-    RUN_TEST(test_AppUartcmd_Fejl_Side1_E42Bit1);
-    RUN_TEST(test_AppUartcmd_Fejl_Side1_KoderFraSide0IkkeMed);
-    RUN_TEST(test_AppUartcmd_Fejl_Side0_KoderFraSide1IkkeMed);
+    RUN_TEST(test_AppUartcmd_Fejl_Side1_ViserBootSiden);
+    RUN_TEST(test_AppUartcmd_Fejl_Side0_BrugerIkkeBootSiden);
     RUN_TEST(test_AppUartcmd_Fejl_AndenVaerdi_KunKvitteringDecimal);
     RUN_TEST(test_AppUartcmd_Dbg_00_SlukkerOgKvittererFaktisk);
     RUN_TEST(test_AppUartcmd_Dbg_01_TaenderOgKvittererFaktisk);

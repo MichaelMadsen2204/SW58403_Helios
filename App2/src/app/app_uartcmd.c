@@ -51,9 +51,6 @@
 #define APPUARTCMD_IR_MAX_VAL       APPUARTCMD_IR_LINE_REAR
 #define APPUARTCMD_DIGIT_MAX_VAL    9u   /* $T $H $t $S $B: over 9 er tavs (§10.5) */
 #define APPUARTCMD_DBGLOG_MAX_VAL   1u   /* $D: 00 eller 01 */
-#define APPUARTCMD_ERR_PAGE_0       0u   /* $C:00; */
-#define APPUARTCMD_ERR_PAGE_1       1u   /* $C:01; */
-#define APPUARTCMD_ERR_PAGE_BITS    8u
 #define APPUARTCMD_I2C2_CLEAR_VAL   1u
 #define APPUARTCMD_I2C2_DIAG_VAL    2u
 #define APPUARTCMD_WDT_LOG_VAL      0u
@@ -75,20 +72,6 @@
 /* $9 og $S, når EEPROM'en ikke kan læses eller skrives. 1.0 havde ingen fejlvej her; teksten er
  * ny i 2.0 og følger 1.0's "uart ..."-form (PRD §4.12 og §9.64). */
 #define APPUARTCMD_TEXT_SN_ERROR    "uart eeprom error\r\n"
-
-/* $C: fejlkoden på hver bit, side 0 og 1 (PRD §6). APPUARTCMD_ERR_COUNT markerer en tom bit. */
-#define APPUARTCMD_ERR_PAGE_COUNT   2u
-static const AppUartcmd_Error_t k_ErrorPage[APPUARTCMD_ERR_PAGE_COUNT][APPUARTCMD_ERR_PAGE_BITS] =
-{
-    {
-        APPUARTCMD_ERR_E11, APPUARTCMD_ERR_E12, APPUARTCMD_ERR_E13, APPUARTCMD_ERR_E21,
-        APPUARTCMD_ERR_E22, APPUARTCMD_ERR_E23, APPUARTCMD_ERR_E24, APPUARTCMD_ERR_E31,
-    },
-    {
-        APPUARTCMD_ERR_E41, APPUARTCMD_ERR_E42, APPUARTCMD_ERR_COUNT, APPUARTCMD_ERR_COUNT,
-        APPUARTCMD_ERR_COUNT, APPUARTCMD_ERR_COUNT, APPUARTCMD_ERR_COUNT, APPUARTCMD_ERR_COUNT,
-    },
-};
 
 static const AppUartcmd_Deps_t* s_deps;
 static uint8_t s_snPending[APPUARTFMT_SN_DIGITS];   /* cifre fra $T/$H/$t/$S, der venter på $S */
@@ -272,20 +255,19 @@ static void CmdAcResult(uint8_t value)
 
 static void CmdErrorStatus(uint8_t value)
 {
-    if ((value != APPUARTCMD_ERR_PAGE_0) && (value != APPUARTCMD_ERR_PAGE_1))
+    if ((value != APPHEALTH_FAULT_PAGE_CODES) && (value != APPHEALTH_FAULT_PAGE_BOOT))
     {
         Ack(APPUARTCMD_CMD_ERROR, value);   /* $C:02; .. $C:99; kvitteres kun (§6) */
         return;
     }
 
+    /* app_health ejer koderne og bitplaceringen (#14). Siden er 0 eller 1, og out er aldrig NULL,
+     * så ERR_PARAM kan kun komme af en programmeringsfejl. Så sendes kun kvitteringen. */
     uint8_t mask = 0u;
-    for (uint32_t bit = 0u; bit < APPUARTCMD_ERR_PAGE_BITS; ++bit)
+    if (s_deps->GetFaultByte(value, &mask) != APPHEALTH_OK)
     {
-        AppUartcmd_Error_t code = k_ErrorPage[value][bit];
-        if ((code != APPUARTCMD_ERR_COUNT) && s_deps->IsErrorLatched(code))
-        {
-            mask = (uint8_t)(mask | (1u << bit));
-        }
+        Ack(APPUARTCMD_CMD_ERROR, value);
+        return;
     }
 
     char line[APPUARTFMT_LINE_CAP];
@@ -428,7 +410,7 @@ static bool DepsComplete(const AppUartcmd_Deps_t* d)
         && (d->GetFwVersion != NULL) && (d->IsVoltageHigh != NULL)
         && (d->LoadSerialDigits != NULL) && (d->SaveSerialDigits != NULL)
         && (d->GetAcResult != NULL)
-        && (d->IsErrorLatched != NULL)
+        && (d->GetFaultByte != NULL)
         && (d->EraseEeprom != NULL)
         && (d->I2c2BusClear != NULL) && (d->I2c2Diag != NULL)
         && (d->DdrMemtest != NULL) && (d->ddrWindowMin <= d->ddrWindowMax)

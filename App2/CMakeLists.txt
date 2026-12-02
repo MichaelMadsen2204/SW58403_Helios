@@ -168,6 +168,11 @@ add_unity_test(test_app_display tests/test_app_display.c ${SRC_DIR}/app/app_disp
 add_unity_test(test_gui_action_timeout tests/test_gui_action_timeout.c ${SRC_DIR}/gui/gui_action_timeout.c)
 add_unity_test(test_gui_autostby_overlay tests/test_gui_autostby_overlay.c
                ${SRC_DIR}/gui/gui_autostby_overlay.c)
+# Tekster, vælgerknapper og navneredigering (§9.28, §9.39, NFR-021, GUI-001, GUI-002).
+add_unity_test(test_gui_text tests/test_gui_text.c ${SRC_DIR}/gui/gui_text.c)
+add_unity_test(test_gui_selector tests/test_gui_selector.c ${SRC_DIR}/gui/gui_selector.c)
+add_unity_test(test_gui_name_edit tests/test_gui_name_edit.c ${SRC_DIR}/gui/gui_name_edit.c
+               ${SRC_DIR}/gui/gui_text.c)
 
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c

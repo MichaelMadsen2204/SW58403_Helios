@@ -74,6 +74,9 @@ afhænger derfor ikke af MCC.
 | `test_app_display` | Baglys: display-modes og PWM, `T_DIM` = 8 s, menu- og overlay-hold, `T_SCREENSWAP` og fade fra tick | TST-58, FR-811, FR-812, FR-816, FR-880–882 |
 | `test_gui_action_timeout` | `T_ACTIONVIEW`: action → simple view efter 6 s, gentagelse efter BUSY | TST-58, FR-810 |
 | `test_gui_autostby_overlay` | Auto Standby-advarslen: vis, annullér, menu-exit ved annullering i menuen, ingen ved udløb | TST-58, FR-816, §9.36 |
+| `test_gui_text` | `%` i et inputnavn er data, kapacitet afledt af bufferen, mode- og Auto Standby-tekster, fontdækning | TST-58, §9.28, NFR-021, GUI-002 |
+| `test_gui_selector` | Vælgerknapper tegnes ud fra modellen, AV 3/4 som bits og None | TST-58, GUI-001, §9.39, FR-855 |
+| `test_gui_name_edit` | Navneredigering i 1.0's tastaturlayout, `%`, 8 tegn, 11 input, tomt navn gemmes ikke | TST-58, §9.28, GUI-002 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

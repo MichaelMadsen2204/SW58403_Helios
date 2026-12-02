@@ -38,7 +38,7 @@
 #define DRVES9039_REG1_SYS_MODE      0xBFu   /* alle formater dekodes */
 #define DRVES9039_REG37_GPIO12_CFG   0x7Du   /* GPIO1 = shutdown, GPIO2 = lock */
 #define DRVES9039_REG82_VOL_UP_RATE  0x01u
-#define DRVES9039_REG83_VOL_DN_RATE  0xFFu   /* D333; 1.0 skriver 0x01 (spørgsmål på #15) */
+#define DRVES9039_REG83_VOL_DN_RATE  0x01u   /* 1.0 `Dac_Control.c:212`, ikke D333's 0xFF: rampen kan høres (svar på #15) */
 #define DRVES9039_REG125_AUTOMUTE_TIME 0x00u
 
 /* PCM-filter 1–7 → register 88. 0xBB springes over (1.0 `Dac_Control.c:339-382`). */

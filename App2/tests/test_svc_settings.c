@@ -698,9 +698,77 @@ void test_SvcSettings_FactoryResetCleanRollbackGivesErrEeprom(void)
     TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_FactoryReset());
 }
 
+/* ===================== Spændingssettingen på 0x86 (FR-111, §9.5, #13) ===================== */
+
+void test_SvcSettings_LoadVoltageReadsRawByteAt0x86(void)
+{
+    const uint8_t v = 1u;
+    MockDrvEeprom_Seed(0x86u, &v, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    uint8_t out = 0xEEu;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_LoadVoltageSetting(&out));
+    TEST_ASSERT_EQUAL_UINT8(1u, out);
+}
+
+void test_SvcSettings_LoadVoltageBlankGivesErasedByte(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    uint8_t out = 0u;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_LoadVoltageSetting(&out));
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, out);
+}
+
+void test_SvcSettings_LoadVoltageNullIsParamError(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_PARAM, SvcSettings_LoadVoltageSetting(NULL));
+}
+
+void test_SvcSettings_LoadVoltageReadFailIsEepromError(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    MockDrvEeprom_FailReadsAtAddr(0x86u);
+    uint8_t out = 0x5Au;
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_LoadVoltageSetting(&out));
+}
+
+/* Ingen persist-guard: seedingen ved første boot sker før Load af resten (§9.5). */
+void test_SvcSettings_SaveVoltageWithoutLoadWritesByte(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SaveVoltageSetting(0u));
+    TEST_ASSERT_EQUAL_UINT8(0u, PeekByte(0x86u));
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, PeekByte(0x85u));
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, PeekByte(0x87u));
+}
+
+void test_SvcSettings_SaveVoltageSameValueProgramsNothing(void)
+{
+    const uint8_t v = 1u;
+    MockDrvEeprom_Seed(0x86u, &v, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SaveVoltageSetting(1u));
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetBytesProgrammed());
+}
+
+void test_SvcSettings_SaveVoltageWriteFailIsEepromError(void)
+{
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    MockDrvEeprom_FailWriteAtAddrHit(0x86u, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_SaveVoltageSetting(1u));
+    TEST_ASSERT_EQUAL_UINT8(0xFFu, PeekByte(0x86u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_SvcSettings_LoadVoltageReadsRawByteAt0x86);
+    RUN_TEST(test_SvcSettings_LoadVoltageBlankGivesErasedByte);
+    RUN_TEST(test_SvcSettings_LoadVoltageNullIsParamError);
+    RUN_TEST(test_SvcSettings_LoadVoltageReadFailIsEepromError);
+    RUN_TEST(test_SvcSettings_SaveVoltageWithoutLoadWritesByte);
+    RUN_TEST(test_SvcSettings_SaveVoltageSameValueProgramsNothing);
+    RUN_TEST(test_SvcSettings_SaveVoltageWriteFailIsEepromError);
     RUN_TEST(test_SvcSettings_InitPropagatesEepromError);
     RUN_TEST(test_SvcSettings_LoadBlankEepromWritesDefaultsLike10);
     RUN_TEST(test_SvcSettings_LoadBlankEepromLoadsDefaultsIntoCfg);

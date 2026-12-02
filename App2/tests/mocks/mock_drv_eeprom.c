@@ -84,6 +84,7 @@ static void Arm(uint16_t addr, uint32_t hit, bool writeData)
 
 void MockDrvEeprom_FailWriteAtAddrHit(uint16_t addr, uint32_t hit)         { Arm(addr, hit, false); }
 void MockDrvEeprom_FailWriteAfterDataAtAddrHit(uint16_t addr, uint32_t hit) { Arm(addr, hit, true); }
+void MockDrvEeprom_ClearWriteFails(void)                                     { memset(s_fails, 0, sizeof(s_fails)); }
 
 uint32_t MockDrvEeprom_GetWriteCallCount(void)  { return s_writeCalls; }
 uint32_t MockDrvEeprom_GetUpdateCallCount(void) { return s_updateCalls; }

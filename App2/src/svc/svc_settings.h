@@ -26,6 +26,8 @@ typedef enum
     SVCSETTINGS_ERR_EEPROM,      /* underliggende drv_eeprom-fejl */
     SVCSETTINGS_ERR_NOT_LOADED,  /* persist-guard: skrivning før vellykket load (FR-1002) */
     SVCSETTINGS_ERR_PARAM,
+    SVCSETTINGS_ERR_ROLLBACK,    /* defaults fejlede, og rollback også: EEPROM kan delvis stå på
+                                    fabriksværdier */
 } SvcSettings_Status_t;
 
 /* Init: aktivér EEPROM-driveren. Sætter ikke loaded; det gør Load. */
@@ -34,7 +36,10 @@ SvcSettings_Status_t SvcSettings_Init(void);
 /* Læs Page0, level match og navne ind i cfg_settings, og sæt loaded ved succes.
  * curInp over 11 (en tom EEPROM giver 0xFF) skriver og indlæser defaults (FR-1010) med pickup MM
  * (§9.37). Ugyldige bytes erstattes af deres default i RAM (§9.41); EEPROM rettes først ved næste
- * gemning. Ved læsefejl er cfg-RAM og loaded urørt. */
+ * gemning. Det gælder også et inputnavn med et tegn, som fontene ikke kan vise (uden for 0x20–0x7E
+ * og 0xC5–0xD8, PRD GUI-002): det bliver til default-navnet. Ved læsefejl er cfg-RAM og loaded
+ * urørt. Fejler defaults-skrivningen, returneres ERR_EEPROM, eller ERR_ROLLBACK hvis rollbacken
+ * også fejlede (se SvcSettings_FactoryReset). */
 SvcSettings_Status_t SvcSettings_Load(void);
 
 /* Gem Page0 (0x00–0x0F, inkl. Auto Standby på 0x0E) fra cfg_settings med update-semantik.
@@ -49,7 +54,12 @@ SvcSettings_Status_t SvcSettings_SaveInputName(uint8_t idx);
 
 /* Fabriksreset (FR-1011, §9.42): skriv fabriksdefaults (Page0 med Auto Standby fra, level match og
  * alle navne) og indlæs dem FØRST derefter i cfg_settings. Pickup bevares (§10.4). Kræver loaded
- * (FR-1002). Fejler en skrivning, returneres fejlen, cfg-RAM er urørt, og det, der nåede at blive
- * skrevet, rulles best-effort tilbage fra cfg-RAM ([D333] #232, #403). Restrisiko ved dobbeltfejl
- * eller strømtab midt i sekvensen: en del af EEPROM'en kan stå på fabriksværdier. */
+ * (FR-1002). Level match og navne skrives før Page0. Fejler en skrivning, er cfg-RAM urørt, og det,
+ * der nåede at blive skrevet, rulles tilbage fra cfg-RAM ([D333] #232, #403):
+ *  - SVCSETTINGS_ERR_EEPROM: rullet rent tilbage.
+ *  - SVCSETTINGS_ERR_ROLLBACK: rollbacken fejlede også, og en del af EEPROM'en kan stå på
+ *    fabriksværdier. Det samme kan ske ved strømtab midt i sekvensen.
+ * Rollbacken skriver cfg-RAM, ikke det, der sidst blev gemt. Ændringer, som brugeren har lavet, men
+ * som endnu ikke er gemt (de gemmes ved exit fra menuskærmen og ved sluk, FR-1012), kommer derfor
+ * i EEPROM ved en fejlet fabriksreset. */
 SvcSettings_Status_t SvcSettings_FactoryReset(void);

@@ -35,6 +35,9 @@ void MockDrvEeprom_FailWriteAtAddrHit(uint16_t addr, uint32_t hit);
    efter datafasen). Deler armeringspladserne med FailWriteAtAddrHit. */
 void MockDrvEeprom_FailWriteAfterDataAtAddrHit(uint16_t addr, uint32_t hit);
 
+/* Fjern alle skrive-armeringer, men behold indholdet (simulerer næste boot). */
+void MockDrvEeprom_ClearWriteFails(void);
+
 uint32_t MockDrvEeprom_GetWriteCallCount(void);   /* DrvEeprom_Write-kald (også fejlede) */
 uint32_t MockDrvEeprom_GetUpdateCallCount(void);  /* DrvEeprom_Update-kald (også fejlede) */
 uint32_t MockDrvEeprom_GetBytesProgrammed(void);  /* bytes ændret i store via Write/Update */

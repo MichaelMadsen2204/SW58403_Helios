@@ -284,6 +284,33 @@ void test_SvcSettings_LoadPcmFilterAtMaxIsKept(void)
     TEST_ASSERT_EQUAL_UINT8(7u, CfgSettings_GetAll()->pcmFilter);
 }
 
+/* Review af PR #36: Et navn med et tegn uden for inputnavnenes fonte (0x20–0x7E, 0xC5–0xD8,
+   PRD GUI-002), fx en slettet byte 0xFF, bliver til default-navnet. Kun tegnene før første NUL
+   tæller, for Legato stopper dér. ÆØÅ fra 1.0's tastatur er gyldige. */
+void test_SvcSettings_LoadInvalidNameGivesDefaultName(void)
+{
+    SeedV10();
+    const char erased[8] = { 'N', (char)0xFF, (char)0xFF, (char)0xFF,
+                             (char)0xFF, (char)0xFF, (char)0xFF, (char)0xFF };
+    const char control[8] = { 'A', 0x01, 'B', 0, 0, 0, 0, 0 };
+    const char danish[8] = { (char)0xC6, (char)0xD8, (char)0xC5, ' ', '~', 0, (char)0xFF, 0 };
+    MockDrvEeprom_Seed(0x20u + (2u * 8u), erased, sizeof(erased));
+    MockDrvEeprom_Seed(0x20u + (6u * 8u), control, sizeof(control));
+    MockDrvEeprom_Seed(0x20u + (9u * 8u), danish, sizeof(danish));
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+
+    const CfgSettings_t* s = CfgSettings_GetAll();
+    const char input3[8] = { 'I', 'N', 'P', 'U', 'T', '3', 0, 0 };
+    const char usb[8] = { 'U', 'S', 'B', 0, 0, 0, 0, 0 };
+    TEST_ASSERT_EQUAL_MEMORY(input3, s->inputNames[2], 8);
+    TEST_ASSERT_EQUAL_MEMORY(usb, s->inputNames[6], 8);
+    TEST_ASSERT_EQUAL_MEMORY(danish, s->inputNames[9], 8);
+    TEST_ASSERT_EQUAL_CHAR('N', s->inputNames[0][0]);
+    TEST_ASSERT_EQUAL_CHAR('B', s->inputNames[1][1]);
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x31u));   /* EEPROM rettes først ved næste gemning */
+}
+
 void test_SvcSettings_LoadClampsVolumeLikeLegacy(void)
 {
     SeedV10();
@@ -553,9 +580,9 @@ void test_SvcSettings_FactoryResetRollbackPage0FailureKeepsOldReserved(void)
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
 
-    MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);   /* navnene fejler → rollback */
-    MockDrvEeprom_FailWriteAtAddrHit(0x00u, 2u);   /* rollbackens Page0 fejler også */
-    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_FactoryReset());
+    MockDrvEeprom_FailWriteAfterDataAtAddrHit(0x00u, 1u);   /* defaults' Page0 fejler → rollback */
+    MockDrvEeprom_FailWriteAtAddrHit(0x00u, 2u);            /* rollbackens Page0 fejler også */
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_ROLLBACK, SvcSettings_FactoryReset());
 
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_SavePage0());
     TEST_ASSERT_EQUAL_HEX8(0x5Au, PeekByte(0x08u));
@@ -608,6 +635,48 @@ void test_SvcSettings_BlankChipDefaultsFailureLeavesBlankForRetry(void)
     TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x00u));   /* næste opstart rammer defaults igen */
 }
 
+/* Review af PR #36: På en tom chip må en fejlet defaults-sekvens aldrig efterlade en gyldig curInp
+   foran slettede navne, heller ikke når rollbacken fejler eller strømmen går. Page0 skrives derfor
+   sidst, og næste boot ender på default-navnene. */
+void test_SvcSettings_BlankChipRollbackFailureNeverLoadsErasedNames(void)
+{
+    MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);   /* navnene fejler */
+    MockDrvEeprom_FailWriteAtAddrHit(0x00u, 2u);   /* og den anden skrivning til 0x00 fejler */
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_NOT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    TEST_ASSERT_FALSE(CfgSettings_IsLoaded());
+
+    /* Næste boot. */
+    MockDrvEeprom_ClearWriteFails();
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    const char input1[8] = { 'I', 'N', 'P', 'U', 'T', '1', 0, 0 };
+    TEST_ASSERT_EQUAL_MEMORY(input1, CfgSettings_GetAll()->inputNames[0], 8);
+}
+
+/* Review af PR #36: Navne og level match skrives før Page0, så en tom chip står med curInp =
+   0xFF, indtil alt andet er skrevet. */
+void test_SvcSettings_BlankChipWritesPage0Last(void)
+{
+    MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);   /* navnene fejler */
+    MockDrvEeprom_FailWriteAtAddrHit(0x00u, 1u);   /* første skrivning til 0x00 fejler */
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_NOT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+    uint8_t page0[16];
+    uint8_t blank[16];
+    memset(blank, 0xFF, sizeof(blank));
+    MockDrvEeprom_Peek(0x00u, page0, sizeof(page0));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(blank, page0, 16);
+}
+
+/* Review af PR #36: En fabriksreset, der rulles rent tilbage, giver ERR_EEPROM. */
+void test_SvcSettings_FactoryResetCleanRollbackGivesErrEeprom(void)
+{
+    InitAndLoadV10();
+    MockDrvEeprom_FailWriteAtAddrHit(0x20u, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, SvcSettings_FactoryReset());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -625,6 +694,7 @@ int main(void)
     RUN_TEST(test_SvcSettings_LoadPcmFilterAboveRangeGivesDefault);
     RUN_TEST(test_SvcSettings_LoadBalanceAtMaxIsKept);
     RUN_TEST(test_SvcSettings_LoadPcmFilterAtMaxIsKept);
+    RUN_TEST(test_SvcSettings_LoadInvalidNameGivesDefaultName);
     RUN_TEST(test_SvcSettings_LoadClampsVolumeLikeLegacy);
     RUN_TEST(test_SvcSettings_LoadReadErrorLeavesNotLoaded);
     RUN_TEST(test_SvcSettings_LoadNamesReadErrorLeavesCfgUntouched);
@@ -646,5 +716,8 @@ int main(void)
     RUN_TEST(test_SvcSettings_FactoryResetRollbackRestoresWholeLevelMatchPage);
     RUN_TEST(test_SvcSettings_FactoryResetLevelMatchReadFailureWritesNothing);
     RUN_TEST(test_SvcSettings_BlankChipDefaultsFailureLeavesBlankForRetry);
+    RUN_TEST(test_SvcSettings_BlankChipRollbackFailureNeverLoadsErasedNames);
+    RUN_TEST(test_SvcSettings_BlankChipWritesPage0Last);
+    RUN_TEST(test_SvcSettings_FactoryResetCleanRollbackGivesErrEeprom);
     return UNITY_END();
 }

@@ -62,7 +62,7 @@ void test_AppStandby_SetTimeoutHoursNormalizes(void)
 void test_AppStandby_SavePersistsTo0x0E(void)
 {
     AppStandby_SetTimeoutHours(3u);
-    TEST_ASSERT_TRUE(AppStandby_Save());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, AppStandby_Save());
 
     uint8_t b = 0u;
     MockDrvEeprom_Peek(0x0Eu, &b, 1u);
@@ -73,13 +73,21 @@ void test_AppStandby_SaveBeforeLoadFails(void)
 {
     CfgSettings_Init();   /* loaded = false */
     AppStandby_SetTimeoutHours(3u);
-    TEST_ASSERT_FALSE(AppStandby_Save());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_NOT_LOADED, AppStandby_Save());
+}
+
+/* Review af PR #36: kalderen skal kunne skelne NOT_LOADED fra en EEPROM-fejl (CONVENTIONS §6). */
+void test_AppStandby_SavePropagatesEepromError(void)
+{
+    AppStandby_SetTimeoutHours(3u);
+    MockDrvEeprom_FailWriteAtAddrHit(0x00u, 1u);
+    TEST_ASSERT_EQUAL(SVCSETTINGS_ERR_EEPROM, AppStandby_Save());
 }
 
 void test_AppStandby_FactoryResetGivesOff(void)
 {
     AppStandby_SetTimeoutHours(5u);
-    TEST_ASSERT_TRUE(AppStandby_Save());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, AppStandby_Save());
     TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_FactoryReset());
     TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_AUTOSTBY_OFF, AppStandby_GetTimeoutHours());
 }
@@ -251,6 +259,7 @@ int main(void)
     RUN_TEST(test_AppStandby_SetTimeoutHoursNormalizes);
     RUN_TEST(test_AppStandby_SavePersistsTo0x0E);
     RUN_TEST(test_AppStandby_SaveBeforeLoadFails);
+    RUN_TEST(test_AppStandby_SavePropagatesEepromError);
     RUN_TEST(test_AppStandby_FactoryResetGivesOff);
     RUN_TEST(test_AppStandby_OffNeverExpires);
     RUN_TEST(test_AppStandby_ExpiresAfterTimeoutInRunning);

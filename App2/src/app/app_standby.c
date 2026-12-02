@@ -54,9 +54,9 @@ uint8_t AppStandby_GetTimeoutHours(void)
     return Normalize(CfgSettings_GetAll()->autoStandbyHours);
 }
 
-bool AppStandby_Save(void)
+SvcSettings_Status_t AppStandby_Save(void)
 {
-    return SvcSettings_SavePage0() == SVCSETTINGS_OK;
+    return SvcSettings_SavePage0();
 }
 
 void AppStandby_NoteActivity(void)

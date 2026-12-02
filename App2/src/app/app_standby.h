@@ -24,6 +24,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "svc/svc_settings.h"
+
 #define APPSTANDBY_WARN_MS      30000u    /* TIM-25: advarsel de sidste 30 s */
 #define APPSTANDBY_MS_PER_HOUR  3600000u  /* TIM-24: indstillingen er i hele timer */
 #define APPSTANDBY_MS_PER_SEC   1000u
@@ -39,9 +41,10 @@ void AppStandby_SetTimeoutHours(uint8_t hours);
 /* Aktuel indstilling: 0 = OFF, ellers 1–10. */
 uint8_t AppStandby_GetTimeoutHours(void);
 
-/* Gem indstillingen i EEPROM (med Page0). true ved succes. Fejlhåndteringen ligger hos kalderen
+/* Gem indstillingen i EEPROM (med Page0). Returnerer svc_settings' status, så kalderen kan skelne
+ * SVCSETTINGS_ERR_NOT_LOADED fra SVCSETTINGS_ERR_EEPROM. Fejlhåndteringen ligger hos kalderen
  * (CONVENTIONS §6, persist-fejl er best-effort). */
-bool AppStandby_Save(void);
+SvcSettings_Status_t AppStandby_Save(void);
 
 /* Brugerbetjening (touch eller gyldig IR-frame). Nulstiller nedtællingen og annullerer advarslen
  * i næste Tick. Ignoreres uden for RUNNING. */

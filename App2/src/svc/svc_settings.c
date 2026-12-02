@@ -42,6 +42,13 @@
 
 #define SVCSETTINGS_NAMES_LEN  (DRV_EEPROM_NAMES_COUNT * DRV_EEPROM_NAME_LEN)
 
+/* Tegn, som inputnavnenes fonte (Avenir18, Avenir64) kan vise (PRD GUI-002): ASCII og 1.0's
+   tastatur (Windows-1252, Å = 0xC5, Æ = 0xC6, Ø = 0xD8). Alt andet, fx en slettet byte, er korrupt. */
+#define SVCSETTINGS_NAME_ASCII_MIN   0x20u
+#define SVCSETTINGS_NAME_ASCII_MAX   0x7Eu
+#define SVCSETTINGS_NAME_LATIN_MIN   0xC5u
+#define SVCSETTINGS_NAME_LATIN_MAX   0xD8u
+
 _Static_assert(SVCSETTINGS_P0_AUTOSTBY == 14u, "Auto Standby er byte 0x0E i Page0 (FR-1000, #10)");
 _Static_assert(CFG_SETTINGS_INPUT_COUNT == DRV_EEPROM_NAMES_COUNT, "11 navne i model og EEPROM");
 _Static_assert(CFG_SETTINGS_NAME_LEN == DRV_EEPROM_NAME_LEN, "8 B pr. navn i model og EEPROM");
@@ -139,6 +146,27 @@ static void UnpackPage0(const uint8_t buf[DRV_EEPROM_PAGE0_LEN], CfgSettings_t* 
                                   CFG_SETTINGS_AUTOSTBY_MAX_H, CFG_SETTINGS_DEFAULT_AUTOSTBY);
 }
 
+/* Et navn er gyldigt, når hvert tegn før første NUL kan vises (§9.41 for navne). Legato stopper
+   ved første NUL, så resten af de 8 B er ligegyldige. */
+static bool IsNameValid(const char name[CFG_SETTINGS_NAME_LEN])
+{
+    for (uint8_t i = 0u; i < CFG_SETTINGS_NAME_LEN; ++i)
+    {
+        const uint8_t c = (uint8_t)name[i];
+        if (c == 0u)
+        {
+            break;
+        }
+        const bool ascii = (c >= SVCSETTINGS_NAME_ASCII_MIN) && (c <= SVCSETTINGS_NAME_ASCII_MAX);
+        const bool latin = (c >= SVCSETTINGS_NAME_LATIN_MIN) && (c <= SVCSETTINGS_NAME_LATIN_MAX);
+        if (!ascii && !latin)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 static SvcSettings_Status_t WritePage0(const CfgSettings_t* s, const uint8_t reserved[DRV_EEPROM_PAGE0_LEN])
 {
     uint8_t page0[DRV_EEPROM_PAGE0_LEN];
@@ -172,29 +200,38 @@ static SvcSettings_Status_t WriteAllNames(const CfgSettings_t* s)
      skrev hele siden: de reserverede 0x16–0x1F tages fra den side, der blev læst før defaults.
    - cfg ikke indlæst (tom-EEPROM-vejen fra Load): der er ingen gammel model. curInp sættes tilbage
      til slettet byte, så næste opstart igen rammer defaults-vejen (FR-1010).
-   best-effort: hver skrivning forsøges uanset forrige udfald, og udfaldet kasseres; kalderen
-   returnerer den oprindelige fejl, som kaldstedet viser eller melder. */
-static void RollbackFailedDefaults(const uint8_t oldReserved[DRV_EEPROM_PAGE0_LEN],
-                                   const uint8_t oldLvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN])
+   Hver skrivning forsøges uanset forrige udfald (genskab mest muligt), og ingen kasseres:
+   SVCSETTINGS_OK betyder rullet rent tilbage, SVCSETTINGS_ERR_ROLLBACK at mindst én skrivning
+   fejlede, så EEPROM'en delvis kan stå på fabriksværdier. Kalderen melder det sidste i stedet for
+   den oprindelige fejl. Page0 skrives sidst, som i WriteDefaults. */
+static SvcSettings_Status_t RollbackFailedDefaults(const uint8_t oldReserved[DRV_EEPROM_PAGE0_LEN],
+                                                   const uint8_t oldLvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN])
 {
     if (!CfgSettings_IsLoaded())
     {
         const uint8_t erased = DRV_EEPROM_ERASED_BYTE;
-        (void)DrvEeprom_Update(DRV_EEPROM_ADDR_PAGE0 + SVCSETTINGS_P0_CURINP, &erased, 1u);
-        return;
+        const DrvEeprom_Status_t st =
+            DrvEeprom_Update(DRV_EEPROM_ADDR_PAGE0 + SVCSETTINGS_P0_CURINP, &erased, 1u);
+        return (st == DRVEEPROM_OK) ? SVCSETTINGS_OK : SVCSETTINGS_ERR_ROLLBACK;
     }
     const CfgSettings_t* s = CfgSettings_GetAll();
     uint8_t lvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN];
     memcpy(lvlPage, oldLvlPage, sizeof(lvlPage));
     memcpy(lvlPage, s->inpLvlMatch, DRV_EEPROM_LVLMATCH_LEN);
 
-    (void)WritePage0(s, oldReserved);
-    (void)DrvEeprom_Update(DRV_EEPROM_ADDR_LVLMATCH, lvlPage, sizeof(lvlPage));
-    (void)WriteAllNames(s);
+    const bool lvlOk   = DrvEeprom_Update(DRV_EEPROM_ADDR_LVLMATCH, lvlPage, sizeof(lvlPage))
+                         == DRVEEPROM_OK;
+    const bool namesOk = WriteAllNames(s) == SVCSETTINGS_OK;
+    const bool page0Ok = WritePage0(s, oldReserved) == SVCSETTINGS_OK;
+    return (lvlOk && namesOk && page0Ok) ? SVCSETTINGS_OK : SVCSETTINGS_ERR_ROLLBACK;
 }
 
 /* Fælles defaults-vej for første boot (FR-1010) og fabriksreset (FR-1011): byg lokalt, skriv
-   EEPROM, og indlæs i cfg-RAM først, når alt er skrevet ([D333] #232). */
+   EEPROM, og indlæs i cfg-RAM først, når alt er skrevet ([D333] #232).
+   Forskel fra [D333]: Page0 skrives sidst. curInp på 0x00 er markøren for "initialiseret", så en
+   tom chip står med curInp = 0xFF, indtil level match og navne er skrevet. Går strømmen, eller
+   fejler både en skrivning og rollbacken, rammer næste boot igen defaults-vejen i stedet for at
+   indlæse slettede navne (review af PR #36). */
 static SvcSettings_Status_t WriteDefaults(uint8_t pickupSel)
 {
     CfgSettings_t defaults;
@@ -220,22 +257,23 @@ static SvcSettings_Status_t WriteDefaults(uint8_t pickupSel)
     uint8_t lvlPage[DRV_EEPROM_LVLMATCH_PAGE_LEN];
     memset(lvlPage, CFG_SETTINGS_DEFAULT_LVLMATCH, sizeof(lvlPage));
 
-    SvcSettings_Status_t st = WritePage0(&defaults, reserved);
-    if (st == SVCSETTINGS_OK)
-    {
-        st = MapEepromStatus(DrvEeprom_Update(DRV_EEPROM_ADDR_LVLMATCH, lvlPage, sizeof(lvlPage)));
-    }
+    SvcSettings_Status_t st =
+        MapEepromStatus(DrvEeprom_Update(DRV_EEPROM_ADDR_LVLMATCH, lvlPage, sizeof(lvlPage)));
     if (st == SVCSETTINGS_OK)
     {
         st = WriteAllNames(&defaults);
     }
+    if (st == SVCSETTINGS_OK)
+    {
+        st = WritePage0(&defaults, reserved);
+    }
     if (st != SVCSETTINGS_OK)
     {
-        RollbackFailedDefaults(oldReserved, oldLvlPage);
+        const SvcSettings_Status_t rb = RollbackFailedDefaults(oldReserved, oldLvlPage);
         /* WritePage0 opdaterer kun cachen ved succes. Fejlede rollbackens Page0, ville defaults'
            reserverede bytes ellers blive hængende og blive skrevet ved næste gemning (§9.17). */
         memcpy(s_page0Raw, oldReserved, sizeof(s_page0Raw));
-        return st;
+        return (rb == SVCSETTINGS_OK) ? st : rb;
     }
 
     CfgSettings_LoadModel(&defaults);
@@ -283,6 +321,17 @@ SvcSettings_Status_t SvcSettings_Load(void)
         != DRVEEPROM_OK)
     {
         return SVCSETTINGS_ERR_EEPROM;
+    }
+    /* Et navn, der ikke kan vises, bliver til default-navnet i RAM. EEPROM rettes først, når navnet
+       gemmes igen, som de øvrige bytes (§9.41). */
+    CfgSettings_t defaults;
+    CfgSettings_BuildDefaults(&defaults);
+    for (uint8_t i = 0u; i < CFG_SETTINGS_INPUT_COUNT; ++i)
+    {
+        if (!IsNameValid(model.inputNames[i]))
+        {
+            memcpy(model.inputNames[i], defaults.inputNames[i], CFG_SETTINGS_NAME_LEN);
+        }
     }
 
     CfgSettings_LoadModel(&model);

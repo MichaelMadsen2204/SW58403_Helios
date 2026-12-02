@@ -4,7 +4,8 @@
  * Dækker relæ-indekset pr. kanal (grænserne 0 og 84, balance i 13 trin, level match, digital
  * gain, AV-indekset 66), start- og maxniveau, trin og grænser for niveauet, make-before-break
  * (fasernes rækkefølge, relæmønstre og TIM-09 som tidsstempler), latest wins (NFR-004) og
- * fejlvejen med failsafe (NFR-005). Køres på host mod mock_drv_volctl og mock_drv_time.
+ * fejlvejen med failsafe (NFR-005) og budgettet pr. expander med failsafe-genforsøg (FR-830,
+ * #14). Køres på host mod mock_drv_volctl og mock_drv_time.
  * Repeat (FR-304) testes i test_app_volrepeat.c.
  */
 #include "unity.h"

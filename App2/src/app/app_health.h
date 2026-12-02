@@ -12,10 +12,11 @@
  *   - ikke-blokerende (E31, E41, E42): kan kvitteres med OK. En kvitteret E31 vises først igen ved
  *     en ny eskalering, E41/E42 hører til denne boot.
  *
- * Helios-forskel fra [D333]: kilderne findes endnu ikke i App2, og volumenfejlen kommer som en
- * hændelse (SvcVolume_TakeFault, beslutning 2026-12-01 på #9). Derfor læser modulet ikke
- * Service-gettere selv. Kompositionsroden sender kildernes tilstand ind med AppHealth_Update()
- * hvert tick (CONVENTIONS §1, App kender Service), og app_health latcher de blokerende koder.
+ * Helios-forskel fra [D333]: kilderne findes endnu ikke i App2. Derfor læser modulet ikke
+ * Service-gettere selv. E21/E22 kommer fra budgettet pr. expander i svc_volume
+ * (SvcVolume_IsExpanderDead, beslutning 2026-12-02 på #14). Kun volumenskrivningerne tæller;
+ * audio-sekvensernes fejl på U26 hører til E13. Kompositionsroden sender kildernes tilstand ind
+ * med AppHealth_Update() hvert tick (CONVENTIONS §1, App kender Service), og app_health latcher de blokerende koder.
  * Alle funktioner er main-loop only. Host-testbar uden mocks.
  */
 #pragma once

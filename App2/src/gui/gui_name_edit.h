@@ -14,6 +14,11 @@
  * Forskel fra [D333]: Helios har 11 input. OK med et tomt navn beholder det gamle navn, som i 1.0
  * (Screen_Qwerty_Keypad.c:118-129) og [D333] gui_qwerty: GuiNameEdit_CanCommit.
  *
+ * Kontrakt til #21: Legatos setFromCStr rydder ikke strengen, når teksten er tom
+ * (_leFixedString_SetFromCStr, legato_fixedstring.c:190). Når GuiNameEdit_GetCount() er 0 (sidste
+ * tegn slettet), skal tekstfeltet derfor ryddes eksplicit, som 1.0 gør med editClear
+ * (Screen_Qwerty_Keypad.c, updateQwerty, QWERTY_STATE_KEYPAD_CLICK).
+ *
  * Alle funktioner er main-loop only.
  */
 #pragma once
@@ -21,8 +26,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-/* Et navn er 8 tegn (EEPROM-blokken, cfg_settings). */
-#define GUINAMEEDIT_MAX_LEN   8u
+#include "cfg/cfg_settings.h"   /* kun compile-time konstanter (CONVENTIONS §1, undtagelsen) */
+
+/* Et navn er EEPROM-blokkens længde (cfg_settings). */
+#define GUINAMEEDIT_MAX_LEN   CFG_SETTINGS_NAME_LEN
 
 typedef enum
 {

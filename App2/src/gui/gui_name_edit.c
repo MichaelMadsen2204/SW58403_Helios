@@ -11,10 +11,6 @@
 
 #include <stddef.h>
 
-#include "cfg/cfg_settings.h"   /* kun compile-time konstanter (CONVENTIONS §1, undtagelsen) */
-
-_Static_assert(GUINAMEEDIT_MAX_LEN == CFG_SETTINGS_NAME_LEN,
-               "navnegrænsen i editoren skal være EEPROM-blokkens 8 bytes");
 
 #define GUINAMEEDIT_ROWS       7u     /* 6 brugte rækker + 1 tom (1.0: [7][12]) */
 #define GUINAMEEDIT_COLS       12u

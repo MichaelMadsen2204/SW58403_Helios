@@ -239,16 +239,18 @@ void test_AppDisplay_ModeChangeDuringHoldWaitsForRelease(void)
     AppDisplay_NoteModeChanged();
     AppDisplay_Tick(1000u);
     TEST_ASSERT_EQUAL_UINT8(100u, AppDisplay_GetPercent());
-    AppDisplay_EndMenuHold(2000u);
+    AppDisplay_ApplyMode(2000u);                /* driftsskærmen vises igen */
     TEST_ASSERT_EQUAL_UINT8(40u, AppDisplay_GetPercent());
 }
 
-void test_AppDisplay_EndMenuHoldRearmsTimer(void)
+/* Menu-exit: action's OnShow (FR-880) udløser holdet efter T_SCREENSWAP og genarmerer T_DIM. */
+void test_AppDisplay_MenuExitViaSwapRearmsTimer(void)
 {
     SetMode(CFG_PRODUCT_DISPMODE_AUTO_DIM);
     AppDisplay_ApplyMode(0u);
     AppDisplay_BeginMenuHold();
-    AppDisplay_EndMenuHold(5000u);
+    AppDisplay_BeginScreenSwap(5000u - SWAP);
+    AppDisplay_Tick(5000u);
     TEST_ASSERT_FALSE(AppDisplay_IsMenuHeld());
     AppDisplay_Tick(5000u + DIM - 1u);
     TEST_ASSERT_FALSE(AppDisplay_IsDimmed());
@@ -320,7 +322,7 @@ void test_AppDisplay_SimpleViewTouchBlanksBeforeSwap(void)
     AppDisplay_ApplyMode(0u);
     (void)AppDisplay_TakeDirty();
 
-    AppDisplay_BlankForSwap();                  /* touch på simple view */
+    AppDisplay_BlankForSwap(1900u);             /* touch på simple view */
     TEST_ASSERT_EQUAL_UINT8(0u, AppDisplay_GetPercent());
     TEST_ASSERT_TRUE(AppDisplay_TakeDirty());
 
@@ -336,8 +338,39 @@ void test_AppDisplay_BlankIsNotUndoneByDimTimer(void)
 {
     SetMode(CFG_PRODUCT_DISPMODE_AUTO_DIM);
     AppDisplay_ApplyMode(0u);
-    AppDisplay_BlankForSwap();
-    AppDisplay_Tick(DIM * 2u);
+    AppDisplay_BlankForSwap(DIM - 100u);
+    AppDisplay_Tick(DIM);
+    TEST_ASSERT_EQUAL_UINT8(0u, AppDisplay_GetPercent());
+    TEST_ASSERT_FALSE(AppDisplay_IsDimmed());
+}
+
+/* Review af PR #42: afvises skiftet til action (BUSY), kommer der ingen OnShow. Baglyset må ikke
+   blive sort: modens intensitet kommer igen T_SCREENSWAP efter blank. */
+void test_AppDisplay_BlankWithoutOnShowRestoresAfterSwapTime(void)
+{
+    SetMode(CFG_PRODUCT_DISPMODE_50);
+    AppDisplay_ApplyMode(0u);
+    AppDisplay_BlankForSwap(1000u);
+    TEST_ASSERT_EQUAL_UINT8(0u, AppDisplay_GetPercent());
+    AppDisplay_Tick(1000u + SWAP - 1u);
+    TEST_ASSERT_EQUAL_UINT8(0u, AppDisplay_GetPercent());
+    AppDisplay_Tick(1000u + SWAP);
+    TEST_ASSERT_EQUAL_UINT8(40u, AppDisplay_GetPercent());
+}
+
+/* Review af PR #42: tager en anden skærm over efter blank (fx SYSTEM ERROR), genoprettes moden
+   også, og T_DIM og IsOff virker igen bagefter. */
+void test_AppDisplay_BlankThenOtherScreenRestoresAndRearms(void)
+{
+    SetMode(CFG_PRODUCT_DISPMODE_AUTO_OFF);
+    AppDisplay_ApplyMode(0u);
+    AppDisplay_BlankForSwap(2000u);
+    AppDisplay_NoteActivity(2100u);             /* touch på fejlskærmen */
+    AppDisplay_Tick(2000u + SWAP);
+    TEST_ASSERT_EQUAL_UINT8(100u, AppDisplay_GetPercent());
+    TEST_ASSERT_FALSE(AppDisplay_IsOff());
+    AppDisplay_Tick(2000u + SWAP + DIM);
+    TEST_ASSERT_TRUE(AppDisplay_IsOff());
     TEST_ASSERT_EQUAL_UINT8(0u, AppDisplay_GetPercent());
 }
 
@@ -472,13 +505,15 @@ int main(void)
     RUN_TEST(test_AppDisplay_MenuHoldWakesDimmedDisplay);
     RUN_TEST(test_AppDisplay_MenuHoldOverridesConstantMode);
     RUN_TEST(test_AppDisplay_ModeChangeDuringHoldWaitsForRelease);
-    RUN_TEST(test_AppDisplay_EndMenuHoldRearmsTimer);
+    RUN_TEST(test_AppDisplay_MenuExitViaSwapRearmsTimer);
     RUN_TEST(test_AppDisplay_OverlayHoldShowsWarningAtFullOnAutoOff);
     RUN_TEST(test_AppDisplay_OverlayHoldShowsWarningAtFullOnAutoDim);
     RUN_TEST(test_AppDisplay_OverlayLeftViaSwapReturnsToMode);
     RUN_TEST(test_AppDisplay_SwapHoldsPercentFor300ms);
     RUN_TEST(test_AppDisplay_SimpleViewTouchBlanksBeforeSwap);
     RUN_TEST(test_AppDisplay_BlankIsNotUndoneByDimTimer);
+    RUN_TEST(test_AppDisplay_BlankWithoutOnShowRestoresAfterSwapTime);
+    RUN_TEST(test_AppDisplay_BlankThenOtherScreenRestoresAndRearms);
     RUN_TEST(test_AppDisplay_DimTimerStartsAfterSwap);
     RUN_TEST(test_AppDisplay_MenuHoldCancelsPendingSwap);
     RUN_TEST(test_AppDisplay_SwapIsWrapSafe);

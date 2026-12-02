@@ -11,6 +11,9 @@
  *    og skrives aldrig som et tal.
  *  - GUI-002: Teksterne her holder sig inden for de fonte, der viser dem. Testen har kildens
  *    tegnsæt og fontens intervaller side om side.
+ *  - Tom tekst: Legatos setFromCStr rydder ikke strengen ved længde 0 (_leFixedString_SetFromCStr,
+ *    legato_fixedstring.c:190). Kontrakt til #21: Et tomt navn (GuiText_CopyName giver 0) skal
+ *    ryddes eksplicit på widgetet, som 1.0's editClear (Screen_Qwerty_Keypad.c, updateQwerty).
  *
  * Alle funktioner er rene og main-loop only.
  */
@@ -18,6 +21,17 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+/* GUI-002 ([D333] #115): tegnsættet for hver dynamisk tekst. Testen låser, at teksterne holder sig
+ * inden for det. Krav til #21: Fonten, der viser teksten, skal have glyffer til alle tegn i sættet,
+ * enten via et interval i Composer eller via en designtidsstreng.
+ *  - Display-mode: avenir48 (0x20, 0x23–0x5A) dækker sættet.
+ *  - Auto Standby: 'h' (0x68) ligger uden for avenir48. Labelens font skal have 'h', ellers
+ *    forsvinder det tavst, som i [D333] #115.
+ *  - Nedtællingen: kun cifre. */
+#define GUITEXT_DISPMODE_CHARSET   "0123456789% AUTOFDIM"
+#define GUITEXT_AUTOSTBY_CHARSET   "0123456789OF h"
+#define GUITEXT_SECONDS_CHARSET    "0123456789"
 
 /* NFR-021: elementantallet i en buffer (fx leChar buf[9] giver 9). Kun til arrays, ikke pegere. */
 #define GUITEXT_CAPACITY(buf)   (sizeof(buf) / sizeof((buf)[0]))

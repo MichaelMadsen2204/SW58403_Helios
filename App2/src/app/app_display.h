@@ -45,15 +45,13 @@ void AppDisplay_NoteActivity(uint32_t nowMs);
 /* Modens cfg-værdi er ændret uden for en driftsskærm (fx IR DISP). Næste Tick anvender den. */
 void AppDisplay_NoteModeChanged(void);
 
-/* Menu-hold (FR-882): 100 %, og T_DIM står stille, til holdet udløses af ApplyMode eller
- * EndMenuHold. Idempotent. */
+/* Menu-hold (FR-882): 100 %, og T_DIM står stille, til holdet udløses. Det sker, når en
+ * driftsskærm vises igen: OnShow kalder BeginScreenSwap, og efter T_SCREENSWAP anvender Tick moden
+ * (FR-880, §9.35). Der er derfor ingen EndMenuHold. Idempotent. */
 void AppDisplay_BeginMenuHold(void);
 
 /* Overlay-hold (FR-816, §9.35): samme hold som menuens, mens Auto Standby-advarslen vises. */
 void AppDisplay_BeginOverlayHold(void);
-
-/* Udløs holdet: som AppDisplay_ApplyMode(nowMs). */
-void AppDisplay_EndMenuHold(uint32_t nowMs);
 
 /* true, mens et menu- eller overlay-hold er aktivt. */
 bool AppDisplay_IsMenuHeld(void);
@@ -62,8 +60,11 @@ bool AppDisplay_IsMenuHeld(void);
  * APPDISPLAY_T_SCREENSWAP_MS, og så anvender Tick modens intensitet (ApplyMode). */
 void AppDisplay_BeginScreenSwap(uint32_t nowMs);
 
-/* FR-880: Touch på simple view slukker baglyset (0 %) før skiftet til action. T_DIM afbrydes. */
-void AppDisplay_BlankForSwap(void);
+/* FR-880: Touch på simple view slukker baglyset (0 %) før skiftet til action. T_DIM afbrydes.
+ * Blank starter selv T_SCREENSWAP fra nowMs, så modens intensitet altid kommer igen: action's
+ * OnShow (BeginScreenSwap) starter ventetiden forfra, og uden OnShow (BUSY, eller en anden skærm
+ * som SYSTEM ERROR tager over) anvender Tick moden, når T_SCREENSWAP er gået. */
+void AppDisplay_BlankForSwap(uint32_t nowMs);
 
 /* true, mens et skift venter på T_SCREENSWAP. */
 bool AppDisplay_IsSwapPending(void);

@@ -17,8 +17,14 @@
  *    ejer så skærmen, og en menu-exit ville genskrive niveauet og hæve mute midt i sluk.
  *
  * Modellen spørges kun i normal drift (RUNNING). Uden for normal drift ejer opstart, standby og
- * AC-fejlskærmene skærmen (FR-830), og skærmmodulet nulstiller modellen med Init, når RUNNING
- * ophører, så en sluk midt i advarslen aldrig giver en menu-exit.
+ * AC-fejlskærmene skærmen (FR-830). Rækkefølge i skærmmodulets tick (#21):
+ *   1. Er svc_power ikke i RUNNING, kaldes GuiAutostbyOverlay_Init, og GetAction spørges ikke.
+ *      Så kan en sluk midt i advarslen aldrig give en menu-exit, og ved næste RUNNING starter
+ *      modellen uden et gammelt "vist".
+ *   2. Ellers GetAction(AppStandby_IsWarningActive(), AppStandby_IsExpired()), udfør via
+ *      gui_bridge, og Confirm ved GUIBRIDGE_OK.
+ * Ved SHOW kaldes AppDisplay_BeginOverlayHold, og ved EXIT_VIA_MENU AppAudioCtrl_MenuExit før
+ * skiftet til action (ShowScreenThen).
  *
  * Nedtællingen skrives kun til widgetet, når sekundtallet ændres (NFR-020):
  * GuiAutostbyOverlay_TakeSecondsChanged.

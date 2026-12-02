@@ -10,19 +10,14 @@
 #include "cfg/cfg_settings.h"
 #include "cfg/cfg_product.h"
 
-_Static_assert(CFG_SETTINGS_DISPMODE_DIM == CFG_PRODUCT_DISPMODE_AUTO_DIM,
-               "cfg_settings' default-mode og cfg_product's AUTO DIM er samme 1.0-kode (5)");
-_Static_assert(CFG_SETTINGS_DISPMODE_MAX == (CFG_PRODUCT_DISPMODE_COUNT - 1u),
-               "load-grænsen for dispMode skal dække netop tabellens modes");
-
 static const uint8_t k_BacklightPct[CFG_PRODUCT_DISPMODE_COUNT] =
 {
-    CFG_PRODUCT_BACKLIGHT_PCT_100,
-    CFG_PRODUCT_BACKLIGHT_PCT_75,
-    CFG_PRODUCT_BACKLIGHT_PCT_50,
-    CFG_PRODUCT_BACKLIGHT_PCT_25,
-    CFG_PRODUCT_BACKLIGHT_PCT_AUTO_OFF,
-    CFG_PRODUCT_BACKLIGHT_PCT_AUTO_DIM,
+    [CFG_PRODUCT_DISPMODE_100]      = CFG_PRODUCT_BACKLIGHT_PCT_100,
+    [CFG_PRODUCT_DISPMODE_75]       = CFG_PRODUCT_BACKLIGHT_PCT_75,
+    [CFG_PRODUCT_DISPMODE_50]       = CFG_PRODUCT_BACKLIGHT_PCT_50,
+    [CFG_PRODUCT_DISPMODE_25]       = CFG_PRODUCT_BACKLIGHT_PCT_25,
+    [CFG_PRODUCT_DISPMODE_AUTO_OFF] = CFG_PRODUCT_BACKLIGHT_PCT_AUTO_OFF,
+    [CFG_PRODUCT_DISPMODE_AUTO_DIM] = CFG_PRODUCT_BACKLIGHT_PCT_AUTO_DIM,
 };
 
 typedef enum
@@ -149,11 +144,6 @@ void AppDisplay_BeginOverlayHold(void)
     AppDisplay_BeginMenuHold();   /* FR-816: "som i menuen" */
 }
 
-void AppDisplay_EndMenuHold(uint32_t nowMs)
-{
-    AppDisplay_ApplyMode(nowMs);
-}
-
 bool AppDisplay_IsMenuHeld(void)
 {
     return s_held;
@@ -166,9 +156,12 @@ void AppDisplay_BeginScreenSwap(uint32_t nowMs)
     s_armed       = false;   /* T_DIM armeres først, når modens intensitet er sat */
 }
 
-void AppDisplay_BlankForSwap(void)
+void AppDisplay_BlankForSwap(uint32_t nowMs)
 {
-    s_swapPending = false;   /* det nye skifts OnShow starter T_SCREENSWAP forfra */
+    /* Blank starter selv T_SCREENSWAP, så baglyset altid kommer igen, også hvis action's OnShow
+       aldrig kommer (BUSY, eller SYSTEM ERROR tager over). OnShow starter ventetiden forfra. */
+    s_swapPending = true;
+    s_swapStartMs = nowMs;
     s_armed       = false;
     SetPct(0u);
 }

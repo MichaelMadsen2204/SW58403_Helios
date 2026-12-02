@@ -8,6 +8,7 @@
 #include "cfg/cfg_product.h"
 #include "cfg/cfg_settings.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 void setUp(void)    {}
@@ -167,6 +168,51 @@ void test_GuiText_SecondsCountdown(void)
     TEST_ASSERT_EQUAL_size_t(0u, GuiText_Seconds(buf, 0u, 1u));
 }
 
+/* GUI-002 ([D333] #115): hver dynamisk tekst låses til sit tegnsæt, så fonten i #21 kan få et
+   interval, der dækker det. Auto Standby: "OFF", "1 h" … "10 h". */
+static bool InSet(const char* text, const char* allowed)
+{
+    for (size_t i = 0u; text[i] != '\0'; ++i)
+    {
+        if (strchr(allowed, text[i]) == NULL)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void test_GuiText_AutoStandbyCharsetIsLocked(void)
+{
+    char buf[8];
+    for (uint16_t h = 0u; h <= 0xFFu; ++h)
+    {
+        (void)GuiText_AutoStandby(buf, sizeof buf, (uint8_t)h);
+        TEST_ASSERT_TRUE_MESSAGE(InSet(buf, GUITEXT_AUTOSTBY_CHARSET), buf);
+    }
+}
+
+/* Nedtællingen: kun cifre. */
+void test_GuiText_SecondsCharsetIsLocked(void)
+{
+    char buf[12];
+    const uint32_t samples[] = { 0u, 1u, 9u, 10u, 29u, 30u, 0xFFFFFFFFu };
+    for (size_t i = 0u; i < (sizeof samples / sizeof samples[0]); ++i)
+    {
+        (void)GuiText_Seconds(buf, sizeof buf, samples[i]);
+        TEST_ASSERT_TRUE_MESSAGE(InSet(buf, GUITEXT_SECONDS_CHARSET), buf);
+    }
+}
+
+/* Display-modens tegnsæt er det, avenir48 dækker (se testen ovenfor). */
+void test_GuiText_DispModeCharsetIsLocked(void)
+{
+    for (uint8_t m = 0u; m < CFG_PRODUCT_DISPMODE_COUNT; ++m)
+    {
+        TEST_ASSERT_TRUE(InSet(GuiText_DispMode(m), GUITEXT_DISPMODE_CHARSET));
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -185,5 +231,8 @@ int main(void)
     RUN_TEST(test_GuiText_AutoStandbyAboveMaxIsOff);
     RUN_TEST(test_GuiText_AutoStandbyIsClippedToBuffer);
     RUN_TEST(test_GuiText_SecondsCountdown);
+    RUN_TEST(test_GuiText_AutoStandbyCharsetIsLocked);
+    RUN_TEST(test_GuiText_SecondsCharsetIsLocked);
+    RUN_TEST(test_GuiText_DispModeCharsetIsLocked);
     return UNITY_END();
 }

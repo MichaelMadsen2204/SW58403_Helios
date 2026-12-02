@@ -52,7 +52,10 @@ typedef void (*GuiBridge_DirtyClearFn_t)(void);
 #define GUIBRIDGE_MAX_SCREENS        26u
 #define GUIBRIDGE_MAX_DIRTY_SOURCES  8u
 
-/* Nulstil registreringer og intern tilstand. Kaldes én gang fra APP_Initialize(). */
+/* Nulstil registreringer og intern tilstand. Kaldes én gang fra APP_Initialize() FØR alle
+ * gui-modulernes Init, for Init sletter de registreringer, der allerede er lavet. Dirty-kilder, som
+ * #21 skal registrere: AppAudioCtrl_GetDirtyFlag/ClearDirtyFlag (volumen, input og mute på
+ * action og simple view) og AppHealth_GetDirtyFlag/ClearDirtyFlag (SYSTEM ERROR). */
 void GuiBridge_Init(void);
 
 /* Poll dirty-kilderne og opdatér den aktive skærm. Kaldes hvert APP_Tasks-gennemløb (main-loop,

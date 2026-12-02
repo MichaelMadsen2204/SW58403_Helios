@@ -71,6 +71,7 @@ afhænger derfor ikke af MCC.
 | `test_svc_usb` | Servicestickens transport: én behandling pr. mount, gate, ekko, gammel kvittering fjernes først, behandlingstid | TST-56, FR-1300, FR-1302, #16 |
 | `test_app_usbcmd` | Kommandofilen (parse alt først, afviste linjer), kvitteringen byte for byte med 1.0's tekster, gaten med AC-fault fra app_core | TST-56, FR-1301–1303, §9.40, §9.53–9.58, #16 |
 | `test_gui_bridge` | GUI-broen uden Legato: kun current screen, aldrig under skift, dirty-kilder, `ShowScreenThen` | TST-58, NFR-020, #17 |
+| `test_app_display` | Baglys: display-modes og PWM, `T_DIM` = 8 s, menu- og overlay-hold, `T_SCREENSWAP` og fade fra tick | TST-58, FR-811, FR-812, FR-816, FR-880–882 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

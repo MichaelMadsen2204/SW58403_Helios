@@ -110,6 +110,37 @@ trin er bevist i CI før rettelsen. Kun host.
 - **#13.3:** Trin 2 i `app_boot` er fjernet. Der søges efter knap, IR og 12V i 500 ms, også uden
   DSINT0. `SvcSystem_WokeFromDsInt0` bruges ikke længere af beslutningen. De midlertidige tests er
   vendt.
+- **Uafhængigt review af PR #47: ingen kritiske fund. Disse rettelser venter (næste session):**
+  1. **Beslutning (Michael):** Venstre forsyning mangler, og settingen er ulæselig. Når
+     forsyningen kommer, men EEPROM stadig fejler, skifter verdict til `SETTING_UNREADABLE`
+     (`wrongAcVoltageScreen`). Testen `test_AcFault_LeftMissingUnreadable_RecheckNeedsReadableSetting`
+     skal også tjekke verdict.
+  2. **Følge af 1:** Kan settingen læses igen, men matcher den ikke nettet, skifter verdict til
+     `WRONG_VOLTAGE`. Derefter holder gentjekket op med at læse EEPROM og opfører sig som den
+     almindelige mismatch-skærm.
+  3. **Beslutning (Michael):** En stick-VOLTAGE på fejlskærmen for ulæselig setting må give
+     selv-reset. Det accepteres og dokumenteres i §9.53 og i `app_usbcmd.c:396`, med en test.
+     Efter punkt 2 kan det kun ske, før EEPROM første gang kan læses igen.
+  4. **Testhuller:**
+     - `test_AcFault_Unreadable_ResetWhenReadableAndUnprogrammed` skal bruge `AC_LOW`. På et
+       HIGH-net overlever en mutation, der fjerner 0xFF-grenen.
+     - Der mangler en test for "ulæselig → læsbar korrupt byte" på et HIGH-net (reset).
+  5. **Getter uden kalder:** Fjern `SvcSystem_WokeFromDsInt0`, `DrvSysio_WokeFromDsInt0` og
+     mock-API'et (CONVENTIONS:913-916). Boot-testene mister `SetWokeFromDsInt0(false)`.
+  6. **Formuleringer:**
+     - "som 1.0" → "efter beslutningen på #13.3" i `app_core.c` og `app_boot.h`/`.c`. 1.0 tager
+       kun et øjebliksbillede uden DSINT0.
+     - `svc_system.c`-markøren skal nævne, at PRD's NFR-011/område 2 endnu ikke er rettet.
+     - Ret "Vagten accepterer begge" ovenfor: `check_layering` ignorerer NFR-markører, den
+       validerer dem ikke.
+     - `tests/README.md` (boot-rækken, "vækkekilde").
+     - Testnavnet `InitSequenceIsD333sWithVolRateSettles`.
+  7. **PRD-listen:** tilføj §9.53 (selv-reset, se 3) og §4.1 (:315, legacy-beskrivelsen af
+     initAmp).
+  8. **Senere (#19):** Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler.
+     Loftet skal dokumenteres, når `drv_eeprom` får timeouts.
+  9. **Konventionshuller til CONVENTIONS:** NFR-011-tidsundtagelser i cooperative ticks (format og
+     vagt) og periodiske blokerende transaktioner i en fejltilstand.
 - **#13.4:** `APPCORE_AC_DEGRADED` er erstattet af fejl-verdicten `APPCORE_AC_SETTING_UNREADABLE`
   (`wrongAcVoltageScreen`, intet relæ, ingen tænding). Gentjekket læser settingen igen og laver
   reset, når den kan læses og matcher eller er uprogrammeret. Med ulæselig setting er venstre

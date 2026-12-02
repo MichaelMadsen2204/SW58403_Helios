@@ -32,7 +32,8 @@
 void AppStandby_Init(void);
 
 /* Sæt indstillingen i RAM (cfg_settings). 0 og alt over 10 giver OFF. Gemmes først med
- * AppStandby_Save (FR-1012: ved exit fra menuskærmen). */
+ * AppStandby_Save (FR-1012: ved exit fra menuskærmen). Tæller selv som betjening
+ * (AppStandby_NoteActivity), så nedtællingen starter forfra uanset kilde. */
 void AppStandby_SetTimeoutHours(uint8_t hours);
 
 /* Aktuel indstilling: 0 = OFF, ellers 1–10. */

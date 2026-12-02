@@ -44,6 +44,9 @@ static uint8_t Normalize(uint8_t hours)
 void AppStandby_SetTimeoutHours(uint8_t hours)
 {
     CfgSettings_SetAutoStandbyHours(Normalize(hours));
+    /* En ændring er selv en betjening og giver et fuldt nyt vindue, uanset kilde (GUI, IR, UART).
+       Ellers kunne en kortere timeout end den allerede forløbne tid slukke straks (#10). */
+    AppStandby_NoteActivity();
 }
 
 uint8_t AppStandby_GetTimeoutHours(void)

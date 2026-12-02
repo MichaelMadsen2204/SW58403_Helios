@@ -39,9 +39,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 1. **#10 (`feat/app2-persist`), review-skridt 5–7.** Skridt 1–4 er grønne i CI (se log).
    - **Skridt 5, småfund:** `app_standby.h:27-29` bruger `APP_STANDBY_`, mens `.c` bruger
      `APPSTANDBY_` (§2 c). Der mangler tests for øverste gyldige værdi af balance (12) og
-     pcmFilter (7). **Beslutning først:** Skrues timeouten ned under den tid, der allerede er gået,
-     slukker apparatet straks (`app_standby.c:90-97`). Skal det være sådan, eller skal
-     nedtællingen genstarte? Se, hvad 1.0 og D333 gør.
+     pcmFilter (7). (Timeout-fundet er lukket, se log.)
    - **Skridt 6:** Den navngivne undtagelse i CONVENTIONS §1 for `svc_settings`
      (`CfgSettings_LoadModel`/`SetLoaded` kun ved load og defaults). Teksten står i
      beslutningskommentaren på #10.
@@ -98,6 +96,11 @@ Noter:
   - Fejler læsningen, skrives intet. Det er testet i den grønne commit.
 - CI er grøn på `48c83ee`: 19/19 og rød-beviset holder. Lokalt er bygget og vagterne grønne, mens
   test-`.exe`'erne blokeres af Defender (HOST-001).
+- **Timeout-fundet** (OBS fra skridt 5) er lukket. Michael pegede på, at en ændring af timeouten
+  selv er en betjening, der nulstiller nedtællingen, så "slukker straks" kan ikke ske fra GUI
+  eller IR. Den resterende vej var UART (#11), hvis set-kommandoen ikke regnes som betjening.
+  **Beslutning:** `AppStandby_SetTimeoutHours()` kalder selv `NoteActivity()`, så det gælder
+  uanset kilde (rød `f8689b9`: præcis den nye test fejlede).
 - ⚠️ Ikke rettet endnu: review-skridt 5–7 (se Næste skridt 1). Intet er target-bygget.
 - Udskudt: firmware-review og ordbog (let afslutning). Nye begreber: ingen.
 

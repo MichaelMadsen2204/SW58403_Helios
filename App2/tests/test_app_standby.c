@@ -220,6 +220,21 @@ void test_AppStandby_TurningOffInMenuStopsCountdown(void)
     TEST_ASSERT_FALSE(AdvanceAndTick(ONE_HOUR_MS));
 }
 
+/* Review-fund på #10, besluttet 2026-12-01: En ændring af timeouten er selv en betjening og giver
+   et fuldt nyt vindue, uanset kilde (GUI, IR eller UART). Ellers ville en kortere timeout end den
+   tid, der allerede er gået, slukke apparatet straks. */
+void test_AppStandby_SetTimeoutRestartsCountdown(void)
+{
+    AppStandby_SetTimeoutHours(3u);
+    TEST_ASSERT_FALSE(AppStandby_Tick(true));
+    TEST_ASSERT_FALSE(AdvanceAndTick(2u * ONE_HOUR_MS));
+
+    AppStandby_SetTimeoutHours(1u);          /* ingen NoteActivity fra kalderen */
+    TEST_ASSERT_FALSE(AppStandby_Tick(true));
+    TEST_ASSERT_FALSE(AdvanceAndTick(ONE_HOUR_MS - 1u));
+    TEST_ASSERT_TRUE(AdvanceAndTick(1u));
+}
+
 void test_AppStandby_CountdownSurvivesTimeWrap(void)
 {
     MockDrvTime_SetMs(0xFFFFFFFFu - 1000u);
@@ -248,6 +263,7 @@ int main(void)
     RUN_TEST(test_AppStandby_ActivityCancelsWarning);
     RUN_TEST(test_AppStandby_LeavingRunningClearsWarning);
     RUN_TEST(test_AppStandby_TurningOffInMenuStopsCountdown);
+    RUN_TEST(test_AppStandby_SetTimeoutRestartsCountdown);
     RUN_TEST(test_AppStandby_CountdownSurvivesTimeWrap);
     return UNITY_END();
 }

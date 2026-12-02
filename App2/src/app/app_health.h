@@ -135,3 +135,16 @@ AppHealth_Nav_t AppHealth_DecideNav(bool running, bool screenActive, bool overla
    kvittering). Kalder: gui_system_error opfrisker kodefeltet, mens skærmen er current. */
 bool AppHealth_GetDirtyFlag(void);
 void AppHealth_ClearDirtyFlag(void);
+
+/* `$C`'s sider (PRD §6). */
+#define APPHEALTH_FAULT_PAGE_CODES  0u   /* bit 0–7: E11 E12 E13 E21 E22 E23 E24 E31 */
+#define APPHEALTH_FAULT_PAGE_BOOT   1u   /* bit 0–1: E41 E42, resten 0 */
+
+/*
+ * Fejlstatus som én byte pr. side til `$C:vv;` (PRD §6). Hver bit er kildens eget flag, før
+ * undertrykkelse, udelukkelse og kvittering: siden kan vise E13 sammen med E11, E41 sammen med
+ * E42 og en kvitteret E31, som skærmen ikke viser. De blokerende bits står til Init.
+ * page > 1 eller out == NULL → ERR_PARAM, og *out røres ikke.
+ * Kalder: app_uartcmd's `$C` (#11).
+ */
+AppHealth_Status_t AppHealth_GetFaultByte(uint8_t page, uint8_t *out);

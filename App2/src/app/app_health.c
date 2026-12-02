@@ -25,6 +25,7 @@
 #define APPHEALTH_BIT_E31  (1u << 7)
 #define APPHEALTH_BIT_E41  (1u << 8)
 #define APPHEALTH_BIT_E42  (1u << 9)
+#define APPHEALTH_FAULT_PAGE_BITS  8u   /* bits pr. `$C`-side */
 
 #define APPHEALTH_I2C2_BITS      (APPHEALTH_BIT_E11 | APPHEALTH_BIT_E12)
 #define APPHEALTH_I2C3_BITS      (APPHEALTH_BIT_E23 | APPHEALTH_BIT_E24)
@@ -67,7 +68,8 @@ static const struct
 };
 
 static uint16_t s_latched;       /* blokerende koder, latchet til Init (før undertrykkelse) */
-static uint16_t s_live;          /* ikke-blokerende koder fra seneste Update */
+static uint16_t s_rawLive;       /* ikke-blokerende kildeflag fra seneste Update ($C, §6) */
+static uint16_t s_live;          /* s_rawLive efter E41's udelukkelse af E42 (visning) */
 static uint32_t s_dacCount;      /* dacEscalationCount fra seneste Update */
 static bool     s_dacAcked;      /* E31 kvitteret — gælder kun eskaleringen i s_dacAckedCount */
 static uint32_t s_dacAckedCount;
@@ -137,6 +139,7 @@ static void RefreshDirty(void)
 void AppHealth_Init(void)
 {
     s_latched       = 0u;
+    s_rawLive       = 0u;
     s_live          = 0u;
     s_dacCount      = 0u;
     s_dacAcked      = false;
@@ -175,15 +178,20 @@ void AppHealth_Update(const AppHealth_Sources_t *src)
     {
         live |= APPHEALTH_BIT_E31;
     }
-    /* E41 og E42 udelukker hinanden: en løkke ved loftet er også en watchdog-reset, men det er
-       løkken, teknikeren skal se ([D333]). */
     if (src->rebootLoop)
     {
         live |= APPHEALTH_BIT_E41;
     }
-    else if (src->watchdogReboot)
+    if (src->watchdogReboot)
     {
         live |= APPHEALTH_BIT_E42;
+    }
+    s_rawLive = live;
+    /* E41 og E42 udelukker hinanden på skærmen: en løkke ved loftet er også en watchdog-reset,
+       men det er løkken, teknikeren skal se ([D333]). */
+    if ((live & APPHEALTH_BIT_E41) != 0u)
+    {
+        live &= (uint16_t)~APPHEALTH_BIT_E42;
     }
     s_live     = live;
     s_dacCount = src->dacEscalationCount;
@@ -281,4 +289,16 @@ bool AppHealth_GetDirtyFlag(void)
 void AppHealth_ClearDirtyFlag(void)
 {
     s_dirty = false;
+}
+
+AppHealth_Status_t AppHealth_GetFaultByte(uint8_t page, uint8_t *out)
+{
+    if ((out == NULL) || (page > APPHEALTH_FAULT_PAGE_BOOT))
+    {
+        return APPHEALTH_ERR_PARAM;
+    }
+    /* Bitrækkefølgen er §6's, så siden er bare den rå mængde forskudt. */
+    uint16_t raw = (uint16_t)(s_latched | s_rawLive);
+    *out = (uint8_t)(raw >> (page * APPHEALTH_FAULT_PAGE_BITS));
+    return APPHEALTH_OK;
 }

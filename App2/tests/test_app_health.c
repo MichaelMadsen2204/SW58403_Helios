@@ -583,6 +583,110 @@ void test_AppHealth_Nav_NothingToShowNotRunning_DoesNotLeave(void)
     TEST_ASSERT_EQUAL(APPHEALTH_NAV_NONE, AppHealth_DecideNav(NOT_RUNNING, ACTIVE, INACTIVE));
 }
 
+/* ---------------------------------------------------------------- $C's bitmaske (PRD §6) */
+
+static uint8_t FaultByte(uint8_t page)
+{
+    uint8_t out = 0xA5u;
+    TEST_ASSERT_EQUAL(APPHEALTH_OK, AppHealth_GetFaultByte(page, &out));
+    return out;
+}
+
+void test_AppHealth_FaultByte_NoFault_BothPagesZero(void)
+{
+    Tick();
+
+    TEST_ASSERT_EQUAL_HEX8(0x00u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+    TEST_ASSERT_EQUAL_HEX8(0x00u, FaultByte(APPHEALTH_FAULT_PAGE_BOOT));
+}
+
+/* Side 0: E11 E12 E13 E21 E22 E23 E24 E31 = bit 0–7. Én kilde ad gangen. */
+void test_AppHealth_FaultByte_Page0_BitPerCode(void)
+{
+    s_src.i2c2 = APPHEALTH_BUS_STUCK_SDA;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x01u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+
+    AppHealth_Init();
+    memset(&s_src, 0, sizeof s_src);
+    s_src.i2c2 = APPHEALTH_BUS_STUCK_SCL;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x02u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+
+    AppHealth_Init();
+    memset(&s_src, 0, sizeof s_src);
+    s_src.u26Unresponsive = true;
+    s_src.expanderDeadL   = true;
+    s_src.expanderDeadR   = true;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x1Cu, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+
+    AppHealth_Init();
+    memset(&s_src, 0, sizeof s_src);
+    s_src.i2c3 = APPHEALTH_BUS_STUCK_SDA;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x20u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+
+    AppHealth_Init();
+    memset(&s_src, 0, sizeof s_src);
+    s_src.i2c3 = APPHEALTH_BUS_STUCK_SCL;
+    EscalateDac();
+    TEST_ASSERT_EQUAL_HEX8(0xC0u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+    TEST_ASSERT_EQUAL_HEX8(0x00u, FaultByte(APPHEALTH_FAULT_PAGE_BOOT));
+}
+
+/* Side 1: E41 = bit 0, E42 = bit 1. Kildens flag, før E41 udelukker E42. */
+void test_AppHealth_FaultByte_Page1_BootBitsBeforeExclusion(void)
+{
+    s_src.watchdogReboot = true;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x02u, FaultByte(APPHEALTH_FAULT_PAGE_BOOT));
+
+    s_src.rebootLoop = true;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x03u, FaultByte(APPHEALTH_FAULT_PAGE_BOOT));
+    TEST_ASSERT_EQUAL_HEX8(0x00u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+}
+
+/* PRD §6: bitmasken viser E13 sammen med E11 og en kvitteret E31, som skærmen ikke viser. */
+void test_AppHealth_FaultByte_BeforeSuppressionAndAcknowledge(void)
+{
+    s_src.u26Unresponsive = true;
+    s_src.i2c2            = APPHEALTH_BUS_STUCK_SDA;
+    s_src.expanderDeadL   = true;
+    s_src.i2c3            = APPHEALTH_BUS_STUCK_SDA;
+    s_src.watchdogReboot  = true;
+    EscalateDac();
+    AppHealth_AcknowledgeNonBlocking();
+
+    TEST_ASSERT_EQUAL(APPHEALTH_OK, Format());
+    TEST_ASSERT_EQUAL_STRING("E11 E23", s_text);
+    TEST_ASSERT_EQUAL_HEX8(0xADu, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+    TEST_ASSERT_EQUAL_HEX8(0x02u, FaultByte(APPHEALTH_FAULT_PAGE_BOOT));
+}
+
+/* De blokerende bits er latchen: de står, når kilden slipper, og ryddes af Init. */
+void test_AppHealth_FaultByte_BlockingBitsLatchUntilInit(void)
+{
+    s_src.expanderDeadR = true;
+    Tick();
+    s_src.expanderDeadR = false;
+    Tick();
+    TEST_ASSERT_EQUAL_HEX8(0x10u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+
+    AppHealth_Init();
+    TEST_ASSERT_EQUAL_HEX8(0x00u, FaultByte(APPHEALTH_FAULT_PAGE_CODES));
+}
+
+void test_AppHealth_FaultByte_BadPageOrNullOut_ErrParamAndOutUntouched(void)
+{
+    uint8_t out = 0xA5u;
+
+    TEST_ASSERT_EQUAL(APPHEALTH_ERR_PARAM, AppHealth_GetFaultByte(2u, &out));
+    TEST_ASSERT_EQUAL_HEX8(0xA5u, out);
+    TEST_ASSERT_EQUAL(APPHEALTH_ERR_PARAM, AppHealth_GetFaultByte(APPHEALTH_FAULT_PAGE_CODES, NULL));
+}
+
 /* ---------------------------------------------------------------- tidskriterierne */
 
 /* FR-830's tal. app_health.c's _Static_assert bygger på rækkefølgen; denne test låser tallene,
@@ -653,6 +757,12 @@ int main(void)
     RUN_TEST(test_AppHealth_Nav_FaultGoneScreenActive_Leave);
     RUN_TEST(test_AppHealth_Nav_AcknowledgedWhileScreenActive_Leave);
     RUN_TEST(test_AppHealth_Nav_NothingToShowNotRunning_DoesNotLeave);
+    RUN_TEST(test_AppHealth_FaultByte_NoFault_BothPagesZero);
+    RUN_TEST(test_AppHealth_FaultByte_Page0_BitPerCode);
+    RUN_TEST(test_AppHealth_FaultByte_Page1_BootBitsBeforeExclusion);
+    RUN_TEST(test_AppHealth_FaultByte_BeforeSuppressionAndAcknowledge);
+    RUN_TEST(test_AppHealth_FaultByte_BlockingBitsLatchUntilInit);
+    RUN_TEST(test_AppHealth_FaultByte_BadPageOrNullOut_ErrParamAndOutUntouched);
     RUN_TEST(test_AppHealth_Criteria_AreFr830Values);
     RUN_TEST(test_AppHealth_Criteria_TbusShorterThanSuppressedCriteria);
     return UNITY_END();

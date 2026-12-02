@@ -116,6 +116,8 @@ void test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0(void)
  * (første nettilslutning eller app_core's software-reset ved match på AC-fejlskærmen), giver SLEEP,
  * også med en holdt knap og en IR-kode. 1.0 kalder wakeUp() ubetinget sidst i initAmp
  * (On_Off_Control.c:630) og kan derfor tænde her. Afvigelsen og §9.53 står som spørgsmål på #13.
+ * MIDLERTIDIG: testen låser kun den nuværende adfærd, til spørgsmål 3 på #13 (PRD §9.53) er
+ * besvaret. Ændres beslutningen, skal testen vendes, ikke slettes.
  */
 void test_Boot_AfterSoftwareReset_NotDsInt0_Sleeps(void)
 {

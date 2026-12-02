@@ -9,6 +9,10 @@
  *     og der er to fejlskærme: leftPowerMissingScreen og wrongAcVoltageScreen.
  *   - En korrupt setting-byte (hverken LOW, HIGH eller 0xFF) læses som HIGH, som 1.0
  *     (voltageSetting.h:26-28). Det er fail-safe: et LOW-net giver mismatch-skærmen.
+ *   - En læsefejl giver DEGRADED (målt værdi, intet gemmes), som D333 app_core.c:105-113. 1.0 brugte
+ *     HIGH ved læsefejl. Valget står som spørgsmål 4 på #13.
+ *   - Seeding (§9.5, FR-111) kræver to ens læsninger af 0xFF. Afviger anden læsning, behandles
+ *     settingen som ulæselig (DEGRADED), så en enkelt fejllæsning aldrig overskriver feltet.
  *   - På fejlskærmen er ON/STBY-LED'en slukket ved indgangen og skifter derefter hvert 1000 ms, og
  *     der gentjekkes hvert 200 ms. Ved match laves et software-reset (1.0 ac_check.c:126-174).
  *   - Bootloader-pinnen polles i alle vågne tilstande: fra AC-checket til ON7 (svc_power STARTING),
@@ -34,8 +38,9 @@
 typedef enum
 {
     APPCORE_AC_MATCH = 0,          /* settingen matcher: SP_RELAY er sat, tænd */
-    APPCORE_AC_SEED,               /* uprogrammeret setting: den målte værdi er gemt (best-effort)
-                                      og SP_RELAY sat efter den (§9.5), tænd */
+    APPCORE_AC_SEED,               /* uprogrammeret setting: den målte værdi gemmes (seedSaved
+                                      siger, om det lykkedes) og SP_RELAY sættes efter den (§9.5),
+                                      tænd */
     APPCORE_AC_DEGRADED,           /* settingen kunne ikke læses (EEPROM-fejl): SP_RELAY efter målt,
                                       intet gemmes, tænd (D333 app_core.c:105-113). Synlig via
                                       AppCore_GetAcVerdict til UART (#11) og [BOOT]-linjen */
@@ -47,6 +52,8 @@ typedef struct
 {
     AppCore_AcVerdict_t verdict;
     uint8_t             measured;  /* målt variant (CFG_PRODUCT_VOLTAGE_LOW/_HIGH) */
+    bool                seedSaved; /* kun ved SEED: true = gemt på 0x86. false = skrivningen
+                                      fejlede; feltet er stadig tomt, og næste boot seeder igen */
 } AppCore_AcResult_t;
 
 /* Nulstil: ingen AC-fejl, bootloader-pinnen ikke udløst. */

@@ -23,9 +23,33 @@ static MockDrvEeprom_Fail_t s_fails[MOCK_DRV_EEPROM_MAX_FAILS];
 static uint32_t             s_writeCalls;
 static uint32_t             s_updateCalls;
 static uint32_t             s_bytesProgrammed;
+static uint32_t             s_readCalls;
+/* Ændr én byte efter det n'te læsekald mod en adresse (en celle, der skifter mellem to læsninger). */
+static bool                 s_changeArmed;
+static uint16_t             s_changeAddr;
+static uint32_t             s_changeHit;
+static uint32_t             s_changeSeen;
+static uint8_t              s_changeValue;
+
+void MockDrvEeprom_SetByteAfterReadHit(uint16_t addr, uint32_t hit, uint8_t value)
+{
+    s_changeArmed = true;
+    s_changeAddr  = addr;
+    s_changeHit   = hit;
+    s_changeSeen  = 0u;
+    s_changeValue = value;
+}
+
+uint32_t MockDrvEeprom_GetReadCallCount(void) { return s_readCalls; }
 
 void MockDrvEeprom_Reset(void)
 {
+    s_readCalls       = 0u;
+    s_changeArmed     = false;
+    s_changeAddr      = 0u;
+    s_changeHit       = 0u;
+    s_changeSeen      = 0u;
+    s_changeValue     = 0u;
     memset(s_store, DRV_EEPROM_ERASED_BYTE, sizeof(s_store));
     s_ready           = false;
     s_returnValue     = DRVEEPROM_OK;
@@ -134,6 +158,7 @@ DrvEeprom_Status_t DrvEeprom_Init(void)
 
 DrvEeprom_Status_t DrvEeprom_Read(uint16_t addr, void* dst, size_t len)
 {
+    s_readCalls++;
     if (s_returnValue != DRVEEPROM_OK)
     {
         return s_returnValue;
@@ -147,6 +172,14 @@ DrvEeprom_Status_t DrvEeprom_Read(uint16_t addr, void* dst, size_t len)
         return DRVEEPROM_ERR_NACK;
     }
     memcpy(dst, &s_store[addr], len);
+    if (s_changeArmed && (addr == s_changeAddr))
+    {
+        s_changeSeen++;
+        if (s_changeSeen == s_changeHit)
+        {
+            s_store[addr] = s_changeValue;
+        }
+    }
     return DRVEEPROM_OK;
 }
 

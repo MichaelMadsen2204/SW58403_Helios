@@ -66,10 +66,23 @@ static void EnterFault(AppCore_AcVerdict_t verdict)
 
 AppCore_AcResult_t AppCore_AcCheck(void)
 {
-    AppCore_AcResult_t r;
+    AppCore_AcResult_t r = { APPCORE_AC_MATCH, CFG_PRODUCT_VOLTAGE_HIGH, false };
     uint8_t stored     = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
     bool storedReadOk  = (SvcSettings_LoadVoltageSetting(&stored) == SVCSETTINGS_OK);
     bool unprogrammed  = storedReadOk && (stored == CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
+
+    if (unprogrammed)
+    {
+        /* Seeding kræver to ens læsninger af 0xFF: en enkelt fejllæsning må aldrig overskrive et
+           programmeret felt. Afviger anden læsning, er settingen ulæselig (DEGRADED). */
+        uint8_t again = 0u;
+        if ((SvcSettings_LoadVoltageSetting(&again) != SVCSETTINGS_OK)
+            || (again != CFG_PRODUCT_VOLTAGE_UNPROGRAMMED))
+        {
+            storedReadOk = false;
+            unprogrammed = false;
+        }
+    }
 
     if (storedReadOk && !unprogrammed && (stored != CFG_PRODUCT_VOLTAGE_LOW))
     {
@@ -104,10 +117,10 @@ AppCore_AcResult_t AppCore_AcCheck(void)
     }
     else if (unprogrammed)
     {
-        /* best-effort: §9.5-seedingen. Fejler skrivningen, står feltet stadig som uprogrammeret,
-           og næste boot seeder igen; denne boot er allerede afgjort på den målte værdi (D333). */
-        (void)SvcSettings_SaveVoltageSetting(r.measured);
-        r.verdict = APPCORE_AC_SEED;
+        /* §9.5-seedingen. Fejler skrivningen, står feltet stadig som uprogrammeret, og næste boot
+           seeder igen; denne boot er afgjort på den målte værdi (D333). Fejlen meldes i seedSaved. */
+        r.seedSaved = (SvcSettings_SaveVoltageSetting(r.measured) == SVCSETTINGS_OK);
+        r.verdict   = APPCORE_AC_SEED;
     }
     else
     {

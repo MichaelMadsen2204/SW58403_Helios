@@ -117,17 +117,108 @@ void test_AcCheck_Unprogrammed_SeedsMeasuredHigh(void)
     TEST_ASSERT_FALSE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
 }
 
-/* Seedingen er best-effort: en fejlet skrivning ændrer ikke denne boots beslutning (D333). */
-void test_AcCheck_SeedWriteFails_StillSeedAndRelay(void)
+void test_AcCheck_Seed_ReportsSaved(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    AppCore_AcResult_t r = CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
+    TEST_ASSERT_TRUE(r.seedSaved);
+}
+
+/* En fejlet seeding ændrer ikke denne boots beslutning (D333), men meldes til kalderen. */
+void test_AcCheck_SeedWriteFails_SeedNotSavedButRelay(void)
 {
     MockDrvSysio_SetAcResult(AC_LOW);
     MockDrvEeprom_FailWriteAtAddrHit(DRV_EEPROM_ADDR_VOLTAGE, 1u);
     AppCore_AcResult_t r = CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
 
     TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
+    TEST_ASSERT_FALSE(r.seedSaved);
     TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_UNPROGRAMMED, PeekVoltage());
     TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
     TEST_ASSERT_FALSE(AppCore_IsAcFault());
+}
+
+/* Seeding kræver to ens læsninger af 0xFF. */
+void test_AcCheck_Unprogrammed_ReadsTwiceBeforeSeeding(void)
+{
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    uint32_t before = MockDrvEeprom_GetReadCallCount();
+    AppCore_AcResult_t r = CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
+    TEST_ASSERT_EQUAL_UINT32(before + 2u, MockDrvEeprom_GetReadCallCount());
+}
+
+void test_AcCheck_Programmed_ReadsOnce(void)
+{
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    uint32_t before = MockDrvEeprom_GetReadCallCount();
+    (void)CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_HIGH);
+    TEST_ASSERT_EQUAL_UINT32(before + 1u, MockDrvEeprom_GetReadCallCount());
+}
+
+/* Første læsning 0xFF, anden LOW: ulæselig (DEGRADED), intet seedes, feltet røres ikke. */
+void test_AcCheck_SecondReadDiffers_DegradedWithoutSeed(void)
+{
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    MockDrvEeprom_SetByteAfterReadHit(DRV_EEPROM_ADDR_VOLTAGE, 1u, CFG_PRODUCT_VOLTAGE_LOW);
+    AppCore_AcResult_t r = CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
+
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, r.verdict);
+    TEST_ASSERT_FALSE(r.seedSaved);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, PeekVoltage());
+    TEST_ASSERT_FALSE(AppCore_IsAcFault());
+}
+
+/* Første boot seeder, og næste tænding (nyt AC-check på samme net) giver MATCH uden skrivning. */
+void test_AcCheck_SeedThenNextCheck_Match(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    MockDrvTime_SetMs(0u);
+    AppCore_AcResult_t r = AppCore_AcCheck();
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
+    uint32_t updates = MockDrvEeprom_GetUpdateCallCount();
+
+    MockDrvTime_SetMs(100u);
+    r = AppCore_AcCheck();
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_MATCH, r.verdict);
+    TEST_ASSERT_EQUAL_UINT32(updates, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_FALSE(AppCore_IsAcFault());
+}
+
+/* Korrupt byte uden venstre forsyning: venstre-skærmen, intet gemmes; gentjekket forventer HIGH. */
+void test_AcCheck_StoredCorruptLeftMissing_LeftScreenRecheckExpectsHigh(void)
+{
+    MockDrvSysio_SetAcReset(false);
+    MockDrvSysio_SetAcResult(AC_LOW);
+    AppCore_AcResult_t r = CheckAt(0u, true, 0x42u);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_LEFT_MISSING, r.verdict);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_EQUAL_UINT8(0x42u, PeekVoltage());
+
+    MockDrvSysio_SetAcReset(true);          /* forsyningen kommer, men nettet er LOW */
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    TickAt(2u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+}
+
+/* Uden SvcSettings_Init kan læsningen lykkes (tom chip), men skrivningen afvises (NOT_READY):
+   SEED uden gemning, og tændingen afgøres stadig på den målte værdi. */
+void test_AcCheck_WithoutSettingsInit_SeedNotSaved(void)
+{
+    MockDrvEeprom_Reset();   /* nulstil også Init fra setUp */
+    MockDrvSysio_SetAcResult(AC_LOW);
+    MockDrvTime_SetMs(0u);
+    AppCore_AcResult_t r = AppCore_AcCheck();
+
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
+    TEST_ASSERT_FALSE(r.seedSaved);
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_UNPROGRAMMED, PeekVoltage());
+    TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
 }
 
 /* D333 app_core.c:105-113: en læsefejl bricker ikke; målt variant, intet gemmes, og udfaldet er
@@ -519,7 +610,14 @@ int main(void)
     RUN_TEST(test_AcCheck_StoredHighMeasuredHigh_MatchAndRelayOff);
     RUN_TEST(test_AcCheck_Unprogrammed_SeedsMeasuredLow);
     RUN_TEST(test_AcCheck_Unprogrammed_SeedsMeasuredHigh);
-    RUN_TEST(test_AcCheck_SeedWriteFails_StillSeedAndRelay);
+    RUN_TEST(test_AcCheck_Seed_ReportsSaved);
+    RUN_TEST(test_AcCheck_SeedWriteFails_SeedNotSavedButRelay);
+    RUN_TEST(test_AcCheck_Unprogrammed_ReadsTwiceBeforeSeeding);
+    RUN_TEST(test_AcCheck_Programmed_ReadsOnce);
+    RUN_TEST(test_AcCheck_SecondReadDiffers_DegradedWithoutSeed);
+    RUN_TEST(test_AcCheck_SeedThenNextCheck_Match);
+    RUN_TEST(test_AcCheck_StoredCorruptLeftMissing_LeftScreenRecheckExpectsHigh);
+    RUN_TEST(test_AcCheck_WithoutSettingsInit_SeedNotSaved);
     RUN_TEST(test_AcCheck_ReadError_DegradesToMeasuredAndIsVisible);
     RUN_TEST(test_AcCheck_StoredCorrupt_HighNet_MatchAsHigh);
     RUN_TEST(test_AcCheck_StoredCorrupt_LowNet_WrongVoltage);

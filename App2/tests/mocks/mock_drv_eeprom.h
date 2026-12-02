@@ -38,6 +38,11 @@ void MockDrvEeprom_FailWriteAfterDataAtAddrHit(uint16_t addr, uint32_t hit);
 /* Fjern alle skrive-armeringer, men behold indholdet (simulerer næste boot). */
 void MockDrvEeprom_ClearWriteFails(void);
 
+/* Efter det n'te (1-baserede) vellykkede Read mod præcis addr sættes store[addr] = value, så næste
+   læsning ser en anden værdi (#13: AC-checket læser en tom setting to gange før seeding). */
+void MockDrvEeprom_SetByteAfterReadHit(uint16_t addr, uint32_t hit, uint8_t value);
+uint32_t MockDrvEeprom_GetReadCallCount(void);    /* DrvEeprom_Read-kald (også fejlede) */
+
 uint32_t MockDrvEeprom_GetWriteCallCount(void);   /* DrvEeprom_Write-kald (også fejlede) */
 uint32_t MockDrvEeprom_GetUpdateCallCount(void);  /* DrvEeprom_Update-kald (også fejlede) */
 uint32_t MockDrvEeprom_GetBytesProgrammed(void);  /* bytes ændret i store via Write/Update */

@@ -45,8 +45,9 @@
 #define APPUARTCMD_VAL_OFF          0u
 #define APPUARTCMD_INFO_VAL         0u   /* $6, $8, $9, $E: handling kun ved 00 */
 #define APPUARTCMD_INP_MIN          1u   /* $2: 0 behandles som over maxInp (§9.47) */
-#define APPUARTCMD_IR_REAR_VAL      1u   /* $5: 0 = front, 1 = bag (§9.48) */
-#define APPUARTCMD_IR_MAX_VAL       1u
+#define APPUARTCMD_IR_LINE_FRONT    0u   /* $5 på linjen: 00 = front, 01 = bag (1.0, §9.48) */
+#define APPUARTCMD_IR_LINE_REAR     1u
+#define APPUARTCMD_IR_MAX_VAL       APPUARTCMD_IR_LINE_REAR
 #define APPUARTCMD_DIGIT_MAX_VAL    9u   /* $T $H $t $S $B: over 9 er tavs (§10.5) */
 #define APPUARTCMD_DBGLOG_MAX_VAL   1u   /* $D: 00 eller 01 */
 #define APPUARTCMD_ERR_PAGE_0       0u   /* $C:00; */
@@ -143,11 +144,16 @@ static void CmdMute(uint8_t value)
 
 static void CmdIrSource(uint8_t value)
 {
+    /* Linjens kodning er 1.0's og modellens er EEPROM'ens; kun her oversættes (beslutning
+     * 2026-12-01 på #11). */
     if (value <= APPUARTCMD_IR_MAX_VAL)
     {
-        s_deps->SetIrSourceRear(value == APPUARTCMD_IR_REAR_VAL);
+        s_deps->SetIrSource((value == APPUARTCMD_IR_LINE_REAR) ? CFG_SETTINGS_IR_REAR
+                                                                : CFG_SETTINGS_IR_FRONT);
     }
-    AckBool(APPUARTCMD_CMD_IR_SOURCE, s_deps->IsIrSourceRear());   /* §9.48: den faktiske */
+    /* §9.48: kvitteringen viser den faktiske kilde. */
+    bool rear = (s_deps->GetIrSource() == CFG_SETTINGS_IR_REAR);
+    Ack(APPUARTCMD_CMD_IR_SOURCE, rear ? APPUARTCMD_IR_LINE_REAR : APPUARTCMD_IR_LINE_FRONT);
 }
 
 static void CmdFactoryReset(uint8_t value)
@@ -415,7 +421,7 @@ static bool DepsComplete(const AppUartcmd_Deps_t* d)
     return (d->GetVolume != NULL) && (d->GetMaxVolume != NULL) && (d->SetVolume != NULL)
         && (d->GetInput != NULL) && (d->GetMaxInput != NULL) && (d->SelectInput != NULL)
         && (d->SetMute != NULL)
-        && (d->IsIrSourceRear != NULL) && (d->SetIrSourceRear != NULL)
+        && (d->GetIrSource != NULL) && (d->SetIrSource != NULL)
         && (d->FactoryReset != NULL)
         && (d->GetFwVersion != NULL) && (d->IsVoltageHigh != NULL)
         && (d->LoadSerialDigits != NULL) && (d->SaveSerialDigits != NULL)

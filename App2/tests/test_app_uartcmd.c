@@ -31,7 +31,7 @@ static uint8_t  f_inp;
 static uint32_t f_selectCalls;
 static uint32_t f_muteCalls;
 static bool     f_muteLast;
-static bool     f_irRear;
+static uint8_t  f_irSource;         /* intern model: CFG_SETTINGS_IR_* */
 static uint32_t f_irCalls;
 static uint32_t f_factoryCalls;
 static size_t   f_factoryTxAtCall;
@@ -80,8 +80,8 @@ static uint8_t FakeGetInput(void)             { return f_inp; }
 static uint8_t FakeGetMaxInput(void)          { return f_maxInp; }
 static void    FakeSelectInput(uint8_t input) { ++f_selectCalls; f_inp = input; }
 static void    FakeSetMute(bool on)           { ++f_muteCalls; f_muteLast = on; }
-static bool    FakeIsIrSourceRear(void)       { return f_irRear; }
-static void    FakeSetIrSourceRear(bool rear) { ++f_irCalls; f_irRear = rear; }
+static uint8_t FakeGetIrSource(void)           { return f_irSource; }
+static void    FakeSetIrSource(uint8_t source) { ++f_irCalls; f_irSource = source; }
 static void    FakeFactoryReset(void)         { ++f_factoryCalls; f_factoryTxAtCall = MockDrvUartTest_GetTxCount(); }
 static const char* FakeGetFwVersion(void)     { return FAKE_FW; }
 static bool    FakeIsVoltageHigh(void)        { return f_voltHigh; }
@@ -143,8 +143,8 @@ static const AppUartcmd_Deps_t k_Deps =
     .GetMaxInput      = FakeGetMaxInput,
     .SelectInput      = FakeSelectInput,
     .SetMute          = FakeSetMute,
-    .IsIrSourceRear   = FakeIsIrSourceRear,
-    .SetIrSourceRear  = FakeSetIrSourceRear,
+    .GetIrSource      = FakeGetIrSource,
+    .SetIrSource      = FakeSetIrSource,
     .FactoryReset     = FakeFactoryReset,
     .GetFwVersion     = FakeGetFwVersion,
     .IsVoltageHigh    = FakeIsVoltageHigh,
@@ -171,7 +171,7 @@ static void ResetFakes(void)
     f_vol = 20u;            f_volStuck = false;      f_setVolCalls = 0u;
     f_maxInp = FAKE_MAX_INPUT; f_inp = 1u;           f_selectCalls = 0u;
     f_muteCalls = 0u;       f_muteLast = false;
-    f_irRear = false;       f_irCalls = 0u;
+    f_irSource = CFG_SETTINGS_IR_FRONT; f_irCalls = 0u;
     f_factoryCalls = 0u;    f_factoryTxAtCall = 0u;
     f_voltHigh = true;
     memset(f_sn, 0, sizeof(f_sn));
@@ -398,33 +398,56 @@ void test_AppUartcmd_Mute_AndenVaerdi_Fra(void)
     TEST_ASSERT_EQUAL_STRING("#3:00;\r\n", Tx());
 }
 
-/* ============================ $5 IR-kilde (§9.48) ============================ */
+/* ============================ $5 IR-kilde (§9.48) ============================
+ * Linjen: 00 = front, 01 = bag (1.0). Modellen: CFG_SETTINGS_IR_FRONT (1) og CFG_SETTINGS_IR_REAR
+ * (0), som EEPROM 0x05 og pinnen. app_uartcmd oversætter begge veje (beslutning 2026-12-01, #11). */
 
-void test_AppUartcmd_Ir_00_Front(void)
+void test_AppUartcmd_Ir_00_SaetterFront(void)
 {
-    f_irRear = true;
+    f_irSource = CFG_SETTINGS_IR_REAR;
 
     Send("$5:00;");
 
-    TEST_ASSERT_FALSE(f_irRear);
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_IR_FRONT, f_irSource);
     TEST_ASSERT_EQUAL_STRING("#5:00;\r\n", Tx());
 }
 
-void test_AppUartcmd_Ir_01_Bag(void)
+void test_AppUartcmd_Ir_01_SaetterBag(void)
 {
+    f_irSource = CFG_SETTINGS_IR_FRONT;
+
     Send("$5:01;");
 
-    TEST_ASSERT_TRUE(f_irRear);
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_IR_REAR, f_irSource);
+    TEST_ASSERT_EQUAL_STRING("#5:01;\r\n", Tx());
+}
+
+void test_AppUartcmd_Ir_ModelFront_KvittererMedLinjensKodning(void)
+{
+    f_irSource = CFG_SETTINGS_IR_FRONT;
+
+    Send("$5:09;");   /* over 1: ingen ændring, kun kvittering af den faktiske */
+
+    TEST_ASSERT_EQUAL_STRING("#5:00;\r\n", Tx());
+}
+
+void test_AppUartcmd_Ir_ModelBag_KvittererMedLinjensKodning(void)
+{
+    f_irSource = CFG_SETTINGS_IR_REAR;
+
+    Send("$5:09;");
+
     TEST_ASSERT_EQUAL_STRING("#5:01;\r\n", Tx());
 }
 
 void test_AppUartcmd_Ir_OverEt_IgnoreresOgKvittererFaktisk(void)
 {
-    f_irRear = true;
+    f_irSource = CFG_SETTINGS_IR_REAR;
 
     Send("$5:07;");
 
     TEST_ASSERT_EQUAL_UINT32(0u, f_irCalls);
+    TEST_ASSERT_EQUAL_UINT8(CFG_SETTINGS_IR_REAR, f_irSource);
     TEST_ASSERT_EQUAL_STRING("#5:01;\r\n", Tx());
 }
 
@@ -977,8 +1000,10 @@ int main(void)
     RUN_TEST(test_AppUartcmd_Mute_01_Til);
     RUN_TEST(test_AppUartcmd_Mute_00_Fra);
     RUN_TEST(test_AppUartcmd_Mute_AndenVaerdi_Fra);
-    RUN_TEST(test_AppUartcmd_Ir_00_Front);
-    RUN_TEST(test_AppUartcmd_Ir_01_Bag);
+    RUN_TEST(test_AppUartcmd_Ir_00_SaetterFront);
+    RUN_TEST(test_AppUartcmd_Ir_01_SaetterBag);
+    RUN_TEST(test_AppUartcmd_Ir_ModelFront_KvittererMedLinjensKodning);
+    RUN_TEST(test_AppUartcmd_Ir_ModelBag_KvittererMedLinjensKodning);
     RUN_TEST(test_AppUartcmd_Ir_OverEt_IgnoreresOgKvittererFaktisk);
     RUN_TEST(test_AppUartcmd_Factory_00_KvittererFoerHandlingen);
     RUN_TEST(test_AppUartcmd_Factory_AndenVaerdi_KunKvittering);

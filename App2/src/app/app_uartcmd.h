@@ -17,7 +17,8 @@
  * direkte (CONVENTIONS §1).
  *
  * Fejlkanal: setterne i tabellen er void. Kvitteringerne for $1, $2 og $5 læser den FAKTISKE værdi
- * tilbage bagefter, og det er fangsten (FR-1200: `#1:<curLvl>;`, `#2:<curInp>;`, `#5:<faktisk>;`).
+ * tilbage bagefter, og det er fangsten (FR-1200: `#1:<curLvl>;`, `#2:<curInp>;`, `#5:<faktisk>;`,
+ * hvor `#5` er oversat til linjens kodning).
  * $3 kvitterer den ønskede tilstand som 1.0. Fejl i $6 ejes af implementeringen (kvitteringen
  * sendes før handlingen, FR-1200). $9, $S og $E melder fejl med en tekstlinje.
  *
@@ -28,7 +29,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "app_uartfmt.h"   /* APPUARTFMT_SN_DIGITS */
+#include "app_uartfmt.h"        /* APPUARTFMT_SN_DIGITS */
+#include "cfg/cfg_settings.h"   /* CFG_SETTINGS_IR_FRONT, CFG_SETTINGS_IR_REAR */
 
 /* FR-830's fejlkoder, som `$C` viser som bitmaske (PRD §6). Rækkefølgen er IKKE bitplaceringen;
  * den står i app_uartcmd.c's sidetabel. */
@@ -71,10 +73,12 @@ typedef struct
     /* $3: brugerens mute til eller fra. */
     void    (*SetMute)(bool on);
 
-    /* $5: IR-kilde med linjens kodning, 0 = front og 1 = bag (§9.48). Setteren sætter RAM, pin og
-     * EEPROM og gemmer straks; EEPROM'ens modsatte kodning ejes af implementeringen. */
-    bool    (*IsIrSourceRear)(void);
-    void    (*SetIrSourceRear)(bool rear);
+    /* $5: IR-kilde i den interne model, CFG_SETTINGS_IR_FRONT eller CFG_SETTINGS_IR_REAR
+     * (EEPROM 0x05 og pinnen IR_SOURCE, FR-705). Setteren sætter RAM, pin og EEPROM og gemmer
+     * straks. Linjen har 1.0's modsatte kodning, 00 = front og 01 = bag (§9.48). Kun app_uartcmd
+     * oversætter mellem de to (beslutning 2026-12-01 på #11). */
+    uint8_t (*GetIrSource)(void);
+    void    (*SetIrSource)(uint8_t source);
 
     /* $6:00;: fabriksreset (§9.42). */
     void    (*FactoryReset)(void);

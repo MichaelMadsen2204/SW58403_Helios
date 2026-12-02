@@ -65,6 +65,7 @@ afhænger derfor ikke af MCC.
 | `test_app_uartfmt` | Linjeformaterne (kvitteringer, `#0:..;`, `[BOOT]`, 1.0's tekster) | FR-1200–1202, §10.5 |
 | `test_app_testcmd` | Rammeparseren: ugyldige rammer, vinduet og RX-fejl | TST-07, §9.45, §9.51 |
 | `test_app_uartcmd` | Alle kommandoer og grænser. `$C` viser app_health's fejlbyte | TST-07, FR-1200, §6 |
+| `test_svc_input` | Relæbits, −6 dB, maxInp og tilgængelighed ud fra modulerne, validering ved tænding | TST-03, FR-200–204, §9.14 |
 | `check_layering` (+ `_selftest`) | §1: opadgående kald, lag-spring, `CONVENTION-EXCEPTION`-typer | NFR-001, NFR-002 |
 | `check_markers` (+ `_selftest`) | §6: markør-vokabularet (`best-effort:`, `accepteret-tab:`, `gæld: #NNN`, `ingen-fejlsti:`) | NFR-011 |
 | `check_utf8` (+ `_selftest`) | Kildefiler i `src/` og `tests/` er UTF-8 | NFR-017 |

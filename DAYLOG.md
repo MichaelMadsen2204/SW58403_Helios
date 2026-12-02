@@ -148,6 +148,23 @@ trin er bevist i CI før rettelsen. Kun host.
   reset, når den kan læses og matcher eller er uprogrammeret. Med ulæselig setting er venstre
   forsyning alene ikke længere nok til et reset.
 
+### 2026-12-02 (SYSTEM ERROR-skærmen i Legato, branch `feat/app2-gui-system-error`)
+
+Michael har lavet `systemErrorScreen` i MCC 5.7.0 / core 5.9.0. Den erstatter `errorDisplay` (id 8).
+- **Widgets:** `titleLabel`, `line1Label`, `line2Label`, `codeTitleLabel`, `codesLabel` og
+  `okButton`. OK-knappen er skjult fra start.
+- **Tekst:** D333 FR-530's ordret. En slåfejl ("offand", intet punktum) og en tom streng `String`
+  blev rettet i Legato før commit.
+- **`codesLabel`:** pladsholderen `E01 E23 E45 E67 E89` i Avenir18 dækker alle tegn fra
+  `AppHealth_FormatCodes` (GUI-002) og den største mængde, fem koder.
+- **Byg:** `gui_stubs.c` er regenereret, og bygget går igen. Den inkluderede den slettede
+  `errorDisplay`-header. App2 er target-bygget med XC32 4.60 (clean build) uden
+  compiler-advarsler, og `.reset` = `0xBD000200`.
+- **Ikke bænkbevist.** `gui_system_error` (visning af koder, OK kun for E31/E41/E42) hører til #21.
+- **Til en anden PC:** Makefilerne er ignoreret i git. De skal genereres fra
+  `configurations.xml` (`prjMakefilesGenerator.bat -v SW58403.X@default`) eller ved at åbne
+  projektet i MPLAB X.
+
 ### 2026-12-02 (Budget pr. expander, #14)
 
 Branch `feat/app2-expander-budget`. TDD: rød i CI (`e75190f`, 7 nye fejl af den rigtige grund),

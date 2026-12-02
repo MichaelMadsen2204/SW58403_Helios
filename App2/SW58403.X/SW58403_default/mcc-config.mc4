@@ -48,7 +48,7 @@ generatedFileHashHistoryMap:
 - file: ..\src\config\default\configuration.h
   hash: 67df7765665254c6a5ec6fa5b8ae64d795ce0d079cf2c314d2b0f7f6705c98df
 - file: ..\src\config\default\definitions.h
-  hash: 3287dda29e8c70faa6baedb8a4ffab6313a5ccc071de6d6202a7331acf72e036
+  hash: 5be10ccd56d6d689ade038fdd1f2201737ecaa0768fe84c03ebb4f1682e658ab
 - file: ..\src\config\default\device.h
   hash: 10ec93c43a7b158a129ae05bd8f4a59ff5bcf3d0f3f062fdd64c374bc2d42099
 - file: ..\src\config\default\device_cache.h
@@ -236,7 +236,7 @@ generatedFileHashHistoryMap:
 - file: ..\src\config\default\gfx\legato\generated\image\le_gen_images.c
   hash: 98d6d52cf9971f32dc4e6c7332e2e423c579a82244635654c1ed7125550560ba
 - file: ..\src\config\default\gfx\legato\generated\le_gen_assets.h
-  hash: d3ee7c85e5690244939a432f7dbb6704d2d08e4215b6ad0ebb0da77893c6ffc2
+  hash: 5bf9ed97d917ee19e412d1d5a30ca226e17beb09cd77e295e4d9c1ae68fa56b0
 - file: ..\src\config\default\gfx\legato\generated\le_gen_globalpalette.c
   hash: 1b7370540194618a23dd719f93c0bef700d13871238a9aa6ba59f40c4cd3c094
 - file: ..\src\config\default\gfx\legato\generated\le_gen_harmony.c
@@ -244,15 +244,15 @@ generatedFileHashHistoryMap:
 - file: ..\src\config\default\gfx\legato\generated\le_gen_harmony.h
   hash: a913b0cf5f6029be4a46db040144b14d9949f2e52d9b00576e2373403d530213
 - file: ..\src\config\default\gfx\legato\generated\le_gen_init.c
-  hash: c56a37aa02623d0624004ecfb5b852f43855ec4bc69d69324135d00f00d3c987
+  hash: 6e8ae32b317dc57b0411eda9fb96223be38038273e5e8816e9ee8377d5caaa51
 - file: ..\src\config\default\gfx\legato\generated\le_gen_init.h
-  hash: c8712c9468184e750608feab3ac874d99196d0e632711f54e2415a8e744ebadb
+  hash: f340473cae7d4b2c3e716a1192adcf7f975ab9aafdee525b3d80ede783c81601
 - file: ..\src\config\default\gfx\legato\generated\le_gen_scheme.c
   hash: df567324baf7d8d3cf5ebc870bf2b58e3e92693344b03f1059e8912ec9cebae2
 - file: ..\src\config\default\gfx\legato\generated\le_gen_scheme.h
   hash: 8e965769fbe5afad4e1a4c0e5c277862d7a7c14ffd1b374219ec43aebabac996
 - file: ..\src\config\default\gfx\legato\generated\le_gen_stringtable.c
-  hash: 1ccead2f31a7cc890d817c8ac1d25a752440a32d33f06edcbf005b816f535c7b
+  hash: cb15e4bed7a354ab7d21fb03864445f662e9da77b305619af083227859a1eedf
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_actionScreen.c
   hash: 0257392f26f5b4534415564bbc0a20a7efab3c924754f206ff91bb21d4cdf5b4
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_actionScreen.h
@@ -281,10 +281,6 @@ generatedFileHashHistoryMap:
   hash: acc8337d470e0fe84cc2eb0fad5570bed56cb45b0ed27bd7e24424618d25ad52
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_dsdLpSimpleView.h
   hash: 8bfcf5935798d32839b368aa3d941863eface377205303158697a36751984b51
-- file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_errorDisplay.c
-  hash: 5af67a5b9d710e7665f3a842b037194f8de97d0abb004bf6629039eec13d270b
-- file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_errorDisplay.h
-  hash: d45b22975f88fb2f8bfd396e63d89e358737348262e59aa1f1a87527a1609713
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_filterSimpleView.c
   hash: 7224618c521a2138ba60fc1ba3ee90c026b319f03e98672feb5a52530d5693aa
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_filterSimpleView.h
@@ -333,6 +329,10 @@ generatedFileHashHistoryMap:
   hash: f20a49404d59d61aa79d2acbc4bfcbccd417bbc309bb18b9ecdf64c8230746ed
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_splashScreen.h
   hash: c750a40f636d5959e90a8292010afd42f812039fb12f2729ff267b95910aeb11
+- file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_systemErrorScreen.c
+  hash: 09c7f87851cef37841b91bc456b1de13ba01bdc8b06323ea27719c616b56a443
+- file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_systemErrorScreen.h
+  hash: 7ccdb6f0871e963a4f089e831ab44ced8ad33475da2849067f334a8dfff3e222
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_volSettingsScreen.c
   hash: 59a2d945ba6952a1f332e2da919d77830bd08838ed98410f1e28d8f789a0d7ae
 - file: ..\src\config\default\gfx\legato\generated\screen\le_gen_screen_volSettingsScreen.h

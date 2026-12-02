@@ -1154,7 +1154,9 @@ _Område 6._ Auto Standby-overlay og menupunkt (FR-815, FR-816).
   en forforstærker uden fejlbit fra et effekttrin, så [D333] FR-515 gælder ikke. I stedet
   genbruges skærmen til [D333] FR-530 (SYSTEM ERROR med fejlkoder, `app_health` +
   `gui_system_error`, §9.41 i [D333] på `origin/main`), fx til I²C-busfejl. Kodetabellen til
-  Helios står i FR-830.
+  Helios står i FR-830. I 2.0 hedder skærmen `systemErrorScreen` (Legato, 2026-12-02) med
+  widgets `titleLabel`, `line1Label`, `line2Label`, `codeTitleLabel`, `codesLabel` og
+  `okButton` (skjult fra start).
 
 **Legacy: pickup (kode læst).**
 
@@ -1240,7 +1242,7 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
 - **FR-800 (skærmkatalog):** 2.0 får de samme skærme og betjeningsflows som 1.0 (legacy-kataloget
   ovenfor), med følgende ændringer:
   - `SN_SET` udgår.
-  - `errorDisplay` bliver SYSTEM ERROR-skærmen ([D333] FR-530).
+  - `errorDisplay` bliver SYSTEM ERROR-skærmen `systemErrorScreen` ([D333] FR-530).
   - `autoStandby` kommer til som menuskærm og `autoStandbyWarning` som overlay ([D333] FR-815
     og FR-816).
 

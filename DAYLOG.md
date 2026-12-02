@@ -26,8 +26,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
   Alt er kun bevist på host (CI på ubuntu). App2 er ikke target-bygget siden skelettet. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
-- Åbne issues: #14 (budget pr. expander er lavet på `feat/app2-expander-budget` og afventer PR og
-  merge, `app_error` udgår), HITL #18–#26, samt #1–#3.
+- Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
+  (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger) er åben, og
+  review-fundene er rettet.
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
@@ -38,8 +39,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
      fyldbyten efter korte navne skal stadig accepteres
-   - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 på
-     `feat/app2-opfoelgninger` (CI grøn, PR ikke åbnet endnu)
+   - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
+     0–7 er rettet (CI grøn), og PR #47 er klar til merge. Fund 8 og 9 står under punkt 8 nedenfor
    - #16: `cfg/cfg_version.h` med `binFileName` og `firmwareVersion`; App2's postbuild læser den
 2. **PRD-branch til main:**
    - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
@@ -47,7 +48,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - §9.55 (1.0's kommentarlinjer, mellemrum og tom `FW:` accepteres nu)
    - `uart health error` i UART-afsnittet
    - NFR-011: AC-målingen (≈800 µs) som navngiven undtagelse
-   - FR-120: søgning i 500 ms også uden DSINT0 (1.0)
+   - FR-120: søgning i 500 ms også uden DSINT0 (beslutningen på #13.3; 1.0 tager kun et
+     øjebliksbillede uden DSINT0)
+   - §9.53: en stick-VOLTAGE på fejlskærmen for ulæselig setting kan give selv-reset, før
+     gentjekket har læst EEPROM igen (accepteret, review af PR #47, punkt 3)
+   - §4.1 (:315): legacy-beskrivelsen af initAmp (uden DSINT0 kun et øjebliksbillede)
    - FR-108: ulæselig spændingssetting giver fejlskærm
    - `app_error` ud af lagtabellen (§3) og #14
    - FR-830: budgettet bag E21/E22 = `svc_volume`'s genforsøg af failsafe hvert 500 ms, 10 forsøg
@@ -85,6 +90,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      - reg 58 ved USB efter afbrudt S/PDIF
      - filterskift ved lukket gate
 7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+8. **Udestående fra review af PR #47:**
+   - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
+     dokumenteres, når `drv_eeprom` får timeouts.
+   - Konventionshuller til CONVENTIONS:
+     - NFR-011-tidsundtagelser i cooperative ticks (format og vagt)
+     - periodiske blokerende transaktioner i en fejltilstand
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -96,6 +107,29 @@ Noter:
 
 ## Log
 
+### 2026-12-02 (PR #48 flettet, review-fund på PR #47 rettet)
+
+- **PR #48** (`systemErrorScreen`) er flettet (`df3455b`). Main er merget ind i
+  `feat/app2-opfoelgninger`, og DAYLOG-konflikten er løst ved at beholde begge poster.
+- **Review-fund på PR #47** (listen i posten nedenfor):
+  - **0:** Vandmærket er rykket til GIT-003 (`2f83dd8`).
+  - **1 og 2:** Gentjekket skifter verdict. TDD, rødt i CI på `f48fe13` med de 2 forventede fejl
+    og grønt på `3459220`:
+    - LEFT_MISSING → SETTING_UNREADABLE, når forsyningen kommer, men EEPROM stadig fejler.
+    - SETTING_UNREADABLE → WRONG_VOLTAGE, når settingen kan læses, men ikke matcher. Derefter
+      læses EEPROM ikke mere.
+  - **3:** Selv-resettet ved en stick-VOLTAGE er dokumenteret ved ACTION-linjen i `app_usbcmd.c`.
+    To tests fastholder grænsen før og efter første læsbare gentjek. De beskriver eksisterende
+    adfærd og var grønne fra start (`4288c20`).
+  - **4:** Testen for uprogrammeret felt kører på et LOW-net, så 0xFF-mutationen ikke længere
+    overlever. Der er en ny test for ulæselig → korrupt byte på et HIGH-net. Begge er skærpelser og
+    var grønne fra start.
+  - **5:** `WokeFromDsInt0` er fjernet fra svc, drv og mock (`a4c0d11`).
+  - **6:** Formuleringerne er rettet (`2788b21`). "(1.0)" er også fjernet fra FR-120 på PRD-listen.
+  - **7:** §9.53 og §4.1 er føjet til PRD-listen.
+  - **8 og 9:** Står under Næste skridt, punkt 8.
+- Kun host. Lokalt bygger alt, men Defender blokerer ctest (HOST-001), så CI er beviset.
+
 ### 2026-12-02 (Små opfølgninger, branch `feat/app2-opfoelgninger`)
 
 PR #46 er flettet (`8883f81`), og #14 er lukket i hånden ("Lukker #14" på dansk lukker ikke
@@ -105,8 +139,8 @@ trin er bevist i CI før rettelsen. Kun host.
 - **#15:** ES9039 reg 83 = 0x01 (1.0 `Dac_Control.c:212`).
 - **#13.2:** AC-målingens ventetid har en `CONVENTION-EXCEPTION`-markør for NFR-011, område 2, i
   `svc_system.c` efter præcedensen i `svc_dac.c:514`. Bemærk: CONVENTIONS beskriver kun markøren
-  til lag-undtagelser, mens PRD NFR-011 også bruger den til tidsundtagelser. Vagten accepterer
-  begge.
+  til lag-undtagelser, mens PRD NFR-011 også bruger den til tidsundtagelser. `check_layering`
+  ignorerer NFR-markører og validerer dem ikke (rettet efter review, punkt 6).
 - **#13.3:** Trin 2 i `app_boot` er fjernet. Der søges efter knap, IR og 12V i 500 ms, også uden
   DSINT0. `SvcSystem_WokeFromDsInt0` bruges ikke længere af beslutningen. De midlertidige tests er
   vendt.

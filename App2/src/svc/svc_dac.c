@@ -369,7 +369,7 @@ static void Reconfigure(void)
 
     /* S/PDIF: register 89 = (inp − 2) · 16 + 4, DIR register 3 = 0x48 + inp − 8. */
     hw = HwEs(DrvEs9039_SetReceiver(DRV_ES9039_RECV_SPDIF));
-    if (hw == SVCDAC_HW_OK) { hw = HwEs(DrvEs9039_SetSpdifSel((uint8_t)(inp - 2u))); }
+    if (hw == SVCDAC_HW_OK) { hw = HwEs(DrvEs9039_SetSpdifSel((uint8_t)(inp - SVCDAC_SPDIF_SEL_OFFSET))); }
     if (hw == SVCDAC_HW_OK) { hw = HwEs(DrvEs9039_SetFormat(DRV_ES9039_FMT_SPDIF)); }
     if (hw == SVCDAC_HW_OK)
     {

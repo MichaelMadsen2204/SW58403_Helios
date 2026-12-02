@@ -15,6 +15,12 @@
 #define DRV_DACEXP_REG_CONFIG       0x0Eu   /* konfiguration port 2: 0 = udgang */
 #define DRV_DACEXP_REG_INT_MASK     0x54u   /* interrupt-maske port 0 og 1 */
 
+/* Init-værdier (1.0 dacU26InitIoExp og D333 drv_u26, CONVENTIONS §5). */
+#define DRV_DACEXP_OUT_ALL_OFF      0x00u   /* mux USB, sync, DSD-lavpas fra */
+#define DRV_DACEXP_CFG_ALL_OUTPUTS  0x00u   /* port 2: alle ben er udgange */
+#define DRV_DACEXP_INT_MASK_PORT0   0xF0u   /* interrupt fra bit 0–3 (USB-Fs) */
+#define DRV_DACEXP_INT_MASK_PORT1   0x86u   /* interrupt fra bit 8, 11–14 (lock, USB, DSD, mute) */
+
 static uint8_t s_outByte;   /* shadow af register 0x06 */
 
 static DrvDacexp_Status_t MapI2c(DrvI2C2_Status_t s)
@@ -39,13 +45,13 @@ static DrvDacexp_Status_t WriteOutput(void)
 
 DrvDacexp_Status_t DrvDacexp_Init(void)
 {
-    const uint8_t cfgOut[2]  = { DRV_DACEXP_REG_OUTPUT, 0x00u };
-    const uint8_t cfgDir[2]  = { DRV_DACEXP_REG_CONFIG, 0x00u };
+    const uint8_t cfgOut[2]  = { DRV_DACEXP_REG_OUTPUT, DRV_DACEXP_OUT_ALL_OFF };
+    const uint8_t cfgDir[2]  = { DRV_DACEXP_REG_CONFIG, DRV_DACEXP_CFG_ALL_OUTPUTS };
     const uint8_t intMask[3] = { (uint8_t)(DRV_DACEXP_REG_INT_MASK | DRV_DACEXP_CMD_AI),
-                                 0xF0u, 0x86u };   /* 1:1 fra 1.0 og D333 */
+                                 DRV_DACEXP_INT_MASK_PORT0, DRV_DACEXP_INT_MASK_PORT1 };
     DrvDacexp_Status_t st;
 
-    s_outByte = 0x00u;
+    s_outByte = DRV_DACEXP_OUT_ALL_OFF;
     if ((st = Write(cfgOut, sizeof cfgOut)) != DRVDACEXP_OK)
     {
         return st;

@@ -44,6 +44,8 @@
 #define SVCDAC_INPUT_SPDIF_FIRST  ((uint8_t)(CFG_PRODUCT_FIRST_DIGITAL_INP + 1u))   /* 8 */
 #define SVCDAC_INPUT_SPDIF_LAST   CFG_PRODUCT_INPUT_COUNT                  /* 11 */
 #define SVCDAC_INPUT_NONE         0u
+/* S/PDIF-kilden i ES9039 register 89 er inp − 2 (1.0 `(curInp − 2) · 16 + 4`). */
+#define SVCDAC_SPDIF_SEL_OFFSET   2u
 
 /* PCM-filter (FR-401): 1–7, en ugyldig værdi giver 4 (1.0 `Dac_Control.c:339-382`). */
 #define SVCDAC_PCM_FILTER_DEFAULT 4u

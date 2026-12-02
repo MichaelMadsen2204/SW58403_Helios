@@ -17,7 +17,7 @@ void legato_initializeScreenState(void)
     screenInit_displayIntensityScreen();
     screenInit_displaySimpleView();
     screenInit_dsdLpSimpleView();
-    screenInit_errorDisplay();
+    screenInit_systemErrorScreen();
     screenInit_filterSimpleView();
     screenInit_greenBiasScreen();
     screenInit_inpLvlMatchScreen();
@@ -95,9 +95,9 @@ static void legato_hideCurrentScreen(void)
             currentScreen = 0;
             break;
         }
-        case screenID_errorDisplay:
+        case screenID_systemErrorScreen:
         {
-            screenHide_errorDisplay();
+            screenHide_systemErrorScreen();
             currentScreen = 0;
             break;
         }
@@ -241,9 +241,9 @@ void legato_updateScreenState(void)
                 screenShow_dsdLpSimpleView();
                 break;
             }
-            case screenID_errorDisplay:
+            case screenID_systemErrorScreen:
             {
-                screenShow_errorDisplay();
+                screenShow_systemErrorScreen();
                 break;
             }
             case screenID_filterSimpleView:
@@ -359,9 +359,9 @@ void legato_updateScreenState(void)
             screenUpdate_dsdLpSimpleView();
             break;
         }
-        case screenID_errorDisplay:
+        case screenID_systemErrorScreen:
         {
-            screenUpdate_errorDisplay();
+            screenUpdate_systemErrorScreen();
             break;
         }
         case screenID_filterSimpleView:

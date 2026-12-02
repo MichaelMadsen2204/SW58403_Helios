@@ -14,7 +14,7 @@
 #include "gfx/legato/generated/screen/le_gen_screen_displayIntensityScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_displaySimpleView.h"
 #include "gfx/legato/generated/screen/le_gen_screen_dsdLpSimpleView.h"
-#include "gfx/legato/generated/screen/le_gen_screen_errorDisplay.h"
+#include "gfx/legato/generated/screen/le_gen_screen_systemErrorScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_filterSimpleView.h"
 #include "gfx/legato/generated/screen/le_gen_screen_greenBiasScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_inpLvlMatchScreen.h"
@@ -44,7 +44,7 @@ extern "C" {
 #define screenID_displayIntensityScreen    5
 #define screenID_displaySimpleView    6
 #define screenID_dsdLpSimpleView    7
-#define screenID_errorDisplay    8
+#define screenID_systemErrorScreen    8
 #define screenID_filterSimpleView    9
 #define screenID_greenBiasScreen    10
 #define screenID_inpLvlMatchScreen    11

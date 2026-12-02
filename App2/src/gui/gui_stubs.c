@@ -13,7 +13,6 @@
 #include "gfx/legato/generated/screen/le_gen_screen_displayIntensityScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_displaySimpleView.h"
 #include "gfx/legato/generated/screen/le_gen_screen_dsdLpSimpleView.h"
-#include "gfx/legato/generated/screen/le_gen_screen_errorDisplay.h"
 #include "gfx/legato/generated/screen/le_gen_screen_filterSimpleView.h"
 #include "gfx/legato/generated/screen/le_gen_screen_greenBiasScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_inpLvlMatchScreen.h"
@@ -26,6 +25,7 @@
 #include "gfx/legato/generated/screen/le_gen_screen_restoreSettingScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_simpleViewScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_splashScreen.h"
+#include "gfx/legato/generated/screen/le_gen_screen_systemErrorScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_volSettingsScreen.h"
 #include "gfx/legato/generated/screen/le_gen_screen_wrongAcVoltageScreen.h"
 
@@ -671,6 +671,17 @@ void event_splashScreen_TouchTestWidget0_OnPointAdded(leTouchTestWidget* tch, le
 }
 
 void splashScreen_OnShow(void)
+{
+}
+
+
+/* ---- systemErrorScreen ---- */
+void event_systemErrorScreen_okButton_OnReleased(leButtonWidget* btn)
+{
+    (void)btn;
+}
+
+void systemErrorScreen_OnShow(void)
 {
 }
 

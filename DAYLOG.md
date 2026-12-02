@@ -139,6 +139,8 @@ trin er bevist i CI før rettelsen. Kun host.
      initAmp).
   8. **Senere (#19):** Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler.
      Loftet skal dokumenteres, når `drv_eeprom` får timeouts.
+  0. **Første commit i næste session:** Ryk vandmærket i `CLAUDE.md` (`## Fælles erfaringer`) fra
+     GIT-002 til GIT-003. Michael har godkendt GIT-003 (claude-setup `1364136`, "Closes #N").
   9. **Konventionshuller til CONVENTIONS:** NFR-011-tidsundtagelser i cooperative ticks (format og
      vagt) og periodiske blokerende transaktioner i en fejltilstand.
 - **#13.4:** `APPCORE_AC_DEGRADED` er erstattet af fejl-verdicten `APPCORE_AC_SETTING_UNREADABLE`

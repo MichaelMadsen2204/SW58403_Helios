@@ -102,6 +102,11 @@ add_unity_test(test_app_health tests/test_app_health.c ${SRC_DIR}/app/app_health
 # USB-servicestick (#16, TST-56): transporten mod drv_usbmsd-mocken.
 add_unity_test(test_svc_usb tests/test_svc_usb.c ${SRC_DIR}/svc/svc_usb.c
                ${MOCK_DIR}/mock_drv_usbmsd.c ${MOCK_DIR}/mock_drv_dbglog.c ${MOCK_DIR}/mock_drv_time.c)
+# Kommandofil, kvittering og boot-tæller mod den rigtige svc_settings og svc_usb (#16, TST-56).
+add_unity_test(test_app_usbcmd tests/test_app_usbcmd.c ${SRC_DIR}/app/app_usbcmd.c
+               ${SRC_DIR}/svc/svc_usb.c ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${MOCK_DIR}/mock_drv_eeprom.c ${MOCK_DIR}/mock_drv_usbmsd.c
+               ${MOCK_DIR}/mock_drv_dbglog.c ${MOCK_DIR}/mock_drv_time.c)
 
 # System-indgange, AC-majoritet og systemhandlinger (#13, TST-53).
 add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system.c

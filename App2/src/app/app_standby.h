@@ -4,7 +4,7 @@
  *
  * Mekanismen er [D333] app_standby @ fe1787d (1:1, PRD §1). Nedtællingen løber kun, mens
  * kalderen melder RUNNING (fra ON7 er nået, til en OFF-sekvens starter). Enhver betjening (touch
- * på enhver skærm og enhver gyldig IR-frame, §4.9) nulstiller den. De sidste APP_STANDBY_WARN_MS
+ * på enhver skærm og enhver gyldig IR-frame, §4.9) nulstiller den. De sidste APPSTANDBY_WARN_MS
  * er advarslen aktiv (FR-816), og ved 0 returnerer Tick true én gang: kalderen anmoder så om den
  * almindelige sluk (SvcPower_RequestOff(SVCPOWER_OFF_AUTO_STANDBY), FR-106e). Er 12V-linket aktivt,
  * behandler kalderen det som en manuel sluk (FR-107, FR-121).
@@ -24,9 +24,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define APP_STANDBY_WARN_MS      30000u    /* TIM-25: advarsel de sidste 30 s */
-#define APP_STANDBY_MS_PER_HOUR  3600000u  /* TIM-24: indstillingen er i hele timer */
-#define APP_STANDBY_MS_PER_SEC   1000u
+#define APPSTANDBY_WARN_MS      30000u    /* TIM-25: advarsel de sidste 30 s */
+#define APPSTANDBY_MS_PER_HOUR  3600000u  /* TIM-24: indstillingen er i hele timer */
+#define APPSTANDBY_MS_PER_SEC   1000u
 
 /* Init: ingen nedtælling, ingen ventende aktivitet. */
 void AppStandby_Init(void);
@@ -51,7 +51,7 @@ void AppStandby_NoteActivity(void);
  * periode, når nedtællingen udløber: kalderen anmoder så om sluk. */
 bool AppStandby_Tick(bool isRunning);
 
-/* true, mens advarslen skal vises (de sidste APP_STANDBY_WARN_MS). */
+/* true, mens advarslen skal vises (de sidste APPSTANDBY_WARN_MS). */
 bool AppStandby_IsWarningActive(void);
 
 /* Sekunder til sluk, afrundet op, mens advarslen er aktiv. Ellers 0. */

@@ -9,16 +9,16 @@
 #include "svc/svc_settings.h"
 #include "drv/drv_time.h"
 
-_Static_assert(APP_STANDBY_WARN_MS < APP_STANDBY_MS_PER_HOUR,
+_Static_assert(APPSTANDBY_WARN_MS < APPSTANDBY_MS_PER_HOUR,
                "advarslen skal være kortere end den korteste timeout");
-_Static_assert(CFG_SETTINGS_AUTOSTBY_MAX_H <= (UINT32_MAX / APP_STANDBY_MS_PER_HOUR),
+_Static_assert(CFG_SETTINGS_AUTOSTBY_MAX_H <= (UINT32_MAX / APPSTANDBY_MS_PER_HOUR),
                "længste timeout i ms skal kunne stå i uint32_t");
 
 typedef enum
 {
     APPSTANDBY_STATE_IDLE = 0,   /* uden for RUNNING eller OFF: ingen nedtælling */
     APPSTANDBY_STATE_COUNTING,   /* nedtælling, ingen advarsel */
-    APPSTANDBY_STATE_WARNING,    /* de sidste APP_STANDBY_WARN_MS */
+    APPSTANDBY_STATE_WARNING,    /* de sidste APPSTANDBY_WARN_MS */
     APPSTANDBY_STATE_EXPIRED,    /* sluk er anmodet; venter på at RUNNING ophører */
 } AppStandby_State_t;
 
@@ -91,7 +91,7 @@ bool AppStandby_Tick(bool isRunning)
     }
 
     const uint32_t elapsed   = (uint32_t)(now - s_baselineMs);
-    const uint32_t timeoutMs = (uint32_t)hours * APP_STANDBY_MS_PER_HOUR;
+    const uint32_t timeoutMs = (uint32_t)hours * APPSTANDBY_MS_PER_HOUR;
 
     if (elapsed >= timeoutMs)
     {
@@ -99,11 +99,11 @@ bool AppStandby_Tick(bool isRunning)
         s_secondsRemaining = 0u;
         return true;
     }
-    /* timeoutMs ≥ 1 t ≫ APP_STANDBY_WARN_MS, så subtraktionen kan ikke løbe under 0. */
-    if (elapsed >= (timeoutMs - APP_STANDBY_WARN_MS))
+    /* timeoutMs ≥ 1 t ≫ APPSTANDBY_WARN_MS, så subtraktionen kan ikke løbe under 0. */
+    if (elapsed >= (timeoutMs - APPSTANDBY_WARN_MS))
     {
         const uint32_t remMs = timeoutMs - elapsed;
-        s_secondsRemaining   = (remMs + (APP_STANDBY_MS_PER_SEC - 1u)) / APP_STANDBY_MS_PER_SEC;
+        s_secondsRemaining   = (remMs + (APPSTANDBY_MS_PER_SEC - 1u)) / APPSTANDBY_MS_PER_SEC;
         s_state              = APPSTANDBY_STATE_WARNING;
     }
     else

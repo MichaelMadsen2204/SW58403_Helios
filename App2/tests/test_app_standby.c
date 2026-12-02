@@ -10,8 +10,8 @@
 #include "cfg/cfg_settings.h"
 #include "svc/svc_settings.h"
 
-#define ONE_HOUR_MS  APP_STANDBY_MS_PER_HOUR
-#define WARN_MS      APP_STANDBY_WARN_MS
+#define ONE_HOUR_MS  APPSTANDBY_MS_PER_HOUR
+#define WARN_MS      APPSTANDBY_WARN_MS
 
 /* Blank EEPROM → defaults indlæst (loaded), som efter første boot. */
 static void LoadBlank(void)

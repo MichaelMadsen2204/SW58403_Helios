@@ -27,8 +27,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   Alt er kun bevist på host (CI på ubuntu). App2 er ikke target-bygget siden skelettet. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
 - Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
-  (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger) er åben, og
-  review-fundene er rettet.
+  (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
+  #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). Der er ingen åbne PR'er.
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
@@ -40,7 +40,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
      fyldbyten efter korte navne skal stadig accepteres
    - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
-     0–7 er rettet (CI grøn), og PR #47 er klar til merge. Fund 8 og 9 står under punkt 8 nedenfor
+     0–7 er rettet, og PR #47 er flettet (`87b5a76`). Fund 8 og 9 står under punkt 8 nedenfor
    - #16: `cfg/cfg_version.h` med `binFileName` og `firmwareVersion`; App2's postbuild læser den
 2. **PRD-branch til main:**
    - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
@@ -129,6 +129,12 @@ Noter:
   - **7:** §9.53 og §4.1 er føjet til PRD-listen.
   - **8 og 9:** Står under Næste skridt, punkt 8.
 - Kun host. Lokalt bygger alt, men Defender blokerer ctest (HOST-001), så CI er beviset.
+- PR-teksten er rettet før merge (påstanden "som 1.0" ved #13.3 er fjernet), og PR #47 er flettet
+  (`87b5a76`).
+- **Ucommittet på arbejds-pc'en:** `App2/SW58403.X/nbproject/configurations.xml` og `project.xml`
+  har App2's kildefiler lagt ind i MPLAB X-projektet (`app/ cfg/ drv/ gui/ …`). Det er
+  forberedelse til target-bygget i #18. Det er ikke committet og ikke gennemgået.
+- **Næste session:** Vælg mellem #10 og #16 (host), PRD-branchen (Næste skridt 2) og #18 (target).
 
 ### 2026-12-02 (Små opfølgninger, branch `feat/app2-opfoelgninger`)
 

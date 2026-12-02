@@ -181,6 +181,12 @@ add_unity_test(test_drv_ak4118 tests/test_drv_ak4118.c ${SRC_DIR}/drv/drv_ak4118
 add_unity_test(test_drv_dacexp tests/test_drv_dacexp.c ${SRC_DIR}/drv/drv_dacexp.c
                ${MOCK_DIR}/mock_drv_i2c2.c)
 
+# DAC-modulet: init, FR-203 som tilstandsmaskine, status, retry og E31, gaten og S/PDIF-Fs
+# (#15, TST-55, TST-04).
+add_unity_test(test_svc_dac tests/test_svc_dac.c ${SRC_DIR}/svc/svc_dac.c
+               ${MOCK_DIR}/mock_drv_es9039.c ${MOCK_DIR}/mock_drv_ak4118.c
+               ${MOCK_DIR}/mock_drv_dacexp.c ${MOCK_DIR}/mock_dac_log.c ${MOCK_DIR}/mock_drv_time.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

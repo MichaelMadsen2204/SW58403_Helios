@@ -638,6 +638,115 @@ void test_SvcDac_FsNotPolledOnUsbOrAfterCancel(void)
     TEST_ASSERT_EQUAL_UINT32(0u, MockDacLog_GetCount());
 }
 
+/* ---------------------------------------------------------------- review af PR #43 */
+
+void test_SvcDac_UsbAfterInterruptedSpdifWritesBckNormal(void)
+{
+    (void)SvcDac_SelectInput(SPDIF_8);
+    Run(176u);                                            /* BCK-invert er sat (WAIT_BCK) */
+    TEST_ASSERT_EQUAL_UINT8(1u, Ev((uint32_t)MockDacLog_LastIndexOf(MOCKDAC_CHIP_ES9039,
+                                                                    DRV_ES9039_REG_SERIAL_MAST)).value);
+    MockDacLog_Reset();
+    Status(ST_PLUGGED);
+    SelectDone(USB);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDacLog_CountOf(MOCKDAC_CHIP_ES9039, DRV_ES9039_REG_SERIAL_MAST));
+    AssertEv((uint32_t)MockDacLog_LastIndexOf(MOCKDAC_CHIP_ES9039, DRV_ES9039_REG_SERIAL_MAST),
+             MOCKDAC_CHIP_ES9039, DRV_ES9039_REG_SERIAL_MAST, 0u);
+}
+
+void test_SvcDac_PcmFilterSetWhileGateClosedIsAppliedWhenGateOpens(void)
+{
+    SelectDone(SPDIF_8);
+    SvcDac_UpdateFromRaw(0u, DRVDACEXP_ERR_I2C_PERMANENT);
+    TEST_ASSERT_EQUAL(SVCDAC_ERR_NOT_RESPONDING, SvcDac_SetPcmFilter(2u));
+    TEST_ASSERT_EQUAL_UINT8(2u, SvcDac_GetPcmFilter());
+    MockDacLog_Reset();
+    Status(0u);
+    Run(1u);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDacLog_CountOf(MOCKDAC_CHIP_ES9039, DRV_ES9039_REG_FILTER));
+    TEST_ASSERT_EQUAL_UINT8(2u, MockDrvEs9039_GetLastPcmFilter());
+}
+
+void test_SvcDac_PcmFilterWriteFailureIsReappliedOnNextTick(void)
+{
+    SelectDone(SPDIF_8);
+    MockDrvEs9039_SetRegReturn(DRV_ES9039_REG_FILTER, DRVES9039_ERR_I2C_TRANSIENT);
+    TEST_ASSERT_EQUAL(SVCDAC_ERR_DRIVER, SvcDac_SetPcmFilter(3u));
+    MockDrvEs9039_SetRegReturn(DRV_ES9039_REG_FILTER, DRVES9039_OK);
+    MockDacLog_Reset();
+    Run(1u);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDacLog_CountOf(MOCKDAC_CHIP_ES9039, DRV_ES9039_REG_FILTER));
+    TEST_ASSERT_EQUAL_UINT8(3u, MockDrvEs9039_GetLastPcmFilter());
+}
+
+void test_SvcDac_DsdLpSetWhileGateClosedIsAppliedWhenGateOpens(void)
+{
+    Status(ST_PLUGGED | ST_DSD);
+    SelectDone(USB);
+    TEST_ASSERT_FALSE(MockDrvDacexp_GetDsdLp());
+    SvcDac_UpdateFromRaw(0u, DRVDACEXP_ERR_I2C_PERMANENT);
+    TEST_ASSERT_EQUAL(SVCDAC_ERR_NOT_RESPONDING, SvcDac_SetDsdLpFilter(true));
+    Status(ST_PLUGGED | ST_DSD);
+    Run(1u);
+    TEST_ASSERT_TRUE(MockDrvDacexp_GetDsdLp());
+}
+
+void test_SvcDac_DsdLpWriteFailureIsReappliedOnNextTick(void)
+{
+    Status(ST_PLUGGED | ST_DSD);
+    SelectDone(USB);
+    MockDrvDacexp_SetReturnValue(DRVDACEXP_ERR_I2C_TRANSIENT);
+    TEST_ASSERT_EQUAL(SVCDAC_ERR_DRIVER, SvcDac_SetDsdLpFilter(true));
+    MockDrvDacexp_SetReturnValue(DRVDACEXP_OK);
+    MockDacLog_Reset();
+    Run(1u);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDacLog_CountOf(MOCKDAC_CHIP_DACEXP, MOCKDAC_EXP_DSD_LP));
+    TEST_ASSERT_TRUE(MockDrvDacexp_GetDsdLp());
+}
+
+void test_SvcDac_FailedInitEscalatesAsE31UntilNextInit(void)
+{
+    const uint32_t before = SvcDac_GetEscalationCount();
+    MockDrvEs9039_SetRegReturn(MOCKDAC_REG_INIT, DRVES9039_ERR_I2C_PERMANENT);
+    TEST_ASSERT_EQUAL(SVCDAC_ERR_DRIVER, SvcDac_Init(4u, false, NULL));
+    TEST_ASSERT_TRUE(SvcDac_IsSelectEscalated());
+    TEST_ASSERT_EQUAL_UINT32(before + 1u, SvcDac_GetEscalationCount());
+
+    SvcDac_CancelSelect();                                /* skift til analogt rydder den ikke */
+    TEST_ASSERT_EQUAL(SVCDAC_ERR_NOT_INSTALLED, SvcDac_SelectInput(USB));
+    TEST_ASSERT_TRUE(SvcDac_IsSelectEscalated());
+
+    MockDrvEs9039_Reset();
+    TEST_ASSERT_EQUAL(SVCDAC_OK, SvcDac_Init(4u, false, NULL));
+    TEST_ASSERT_FALSE(SvcDac_IsSelectEscalated());
+}
+
+void test_SvcDac_FinishFailureKeepsOldCurrentInput(void)
+{
+    Status(ST_PLUGGED);
+    SelectDone(USB);
+    MockDrvEs9039_SetRegReturn(DRV_ES9039_REG_FILTER, DRVES9039_ERR_I2C_TRANSIENT);
+    (void)SvcDac_SelectInput(SPDIF_8);
+    Run(250u);
+    TEST_ASSERT_TRUE(SvcDac_IsSelectPending());
+    TEST_ASSERT_EQUAL_UINT8(USB, SvcDac_GetCurrentInput());
+}
+
+void test_SvcDac_GateClosingMidSequenceRestartsFromMute(void)
+{
+    (void)SvcDac_SelectInput(SPDIF_8);
+    Run(100u);
+    SvcDac_UpdateFromRaw(0u, DRVDACEXP_ERR_I2C_PERMANENT);
+    Run(1000u);
+    MockDacLog_Reset();
+    Status(0u);
+    Run(1u);
+    AssertEv(0u, MOCKDAC_CHIP_ES9039, DRV_ES9039_REG_DAC_MUTE, 1u);
+    Run(250u);
+    TEST_ASSERT_FALSE(SvcDac_IsSelectPending());
+    TEST_ASSERT_EQUAL_UINT8(SPDIF_8, SvcDac_GetCurrentInput());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -677,5 +786,13 @@ int main(void)
     RUN_TEST(test_SvcDac_FsLockLostGivesNoSignalAtOnce);
     RUN_TEST(test_SvcDac_FsReadFailureCountsAsInvalid);
     RUN_TEST(test_SvcDac_FsNotPolledOnUsbOrAfterCancel);
+    RUN_TEST(test_SvcDac_UsbAfterInterruptedSpdifWritesBckNormal);
+    RUN_TEST(test_SvcDac_PcmFilterSetWhileGateClosedIsAppliedWhenGateOpens);
+    RUN_TEST(test_SvcDac_PcmFilterWriteFailureIsReappliedOnNextTick);
+    RUN_TEST(test_SvcDac_DsdLpSetWhileGateClosedIsAppliedWhenGateOpens);
+    RUN_TEST(test_SvcDac_DsdLpWriteFailureIsReappliedOnNextTick);
+    RUN_TEST(test_SvcDac_FailedInitEscalatesAsE31UntilNextInit);
+    RUN_TEST(test_SvcDac_FinishFailureKeepsOldCurrentInput);
+    RUN_TEST(test_SvcDac_GateClosingMidSequenceRestartsFromMute);
     return UNITY_END();
 }

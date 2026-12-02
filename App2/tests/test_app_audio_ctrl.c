@@ -760,6 +760,16 @@ void test_AppAudio_DacStatusReadOnlyOnDigitalInput(void)
     TEST_ASSERT_FALSE(MockSvcIostatus_GetDigitalInputActive());
 }
 
+void test_AppAudio_DacNotInstalledKeepsChannelUntouchedWithoutFault(void)
+{
+    MockSvcDac_SetInstalled(false);                       /* init fejlede; E31 kommer fra svc_dac */
+    Playing(8u, 0u);
+    TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetVolume(20u));   /* unmute: gaten evalueres */
+    Loop(3000u);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockSvcDac_GetSetMuteCount());
+    TEST_ASSERT_FALSE(AppAudioCtrl_TakeFault());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -814,5 +824,6 @@ int main(void)
     /* DAC-status (#15) */
     RUN_TEST(test_AppAudio_ForwardsDacSampleFromIostatusToSvcDac);
     RUN_TEST(test_AppAudio_DacStatusReadOnlyOnDigitalInput);
+    RUN_TEST(test_AppAudio_DacNotInstalledKeepsChannelUntouchedWithoutFault);
     return UNITY_END();
 }

@@ -144,5 +144,7 @@ DrvEs9039_Status_t DrvEs9039_RunInitSequence(uint8_t pcmFilterIdx, DrvEs9039_Set
     if ((st = DrvEs9039_SetAutomute(false)) != DRVES9039_OK) { return st; }
     if ((st = DrvEs9039_WriteReg(DRV_ES9039_REG_AUTOMUTE_TIME, 0x00u)) != DRVES9039_OK) { return st; }
     if ((st = DrvEs9039_SetPower(true)) != DRVES9039_OK) { return st; }
-    return DrvEs9039_MasterSlaveKick();
+    if ((st = DrvEs9039_MasterSlaveKick()) != DRVES9039_OK) { return st; }
+    /* BCK normal eksplicit (review af PR #43): ingen afhængighed af chippens reset-værdi. */
+    return DrvEs9039_SetBckInvert(false);
 }

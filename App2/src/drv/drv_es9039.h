@@ -74,7 +74,8 @@ DrvEs9039_Status_t DrvEs9039_MasterSlaveKick(void);           /* reg 57: 0x50, s
 DrvEs9039_Status_t DrvEs9039_SetBckInvert(bool invert);       /* reg 58: 0x41 / 0x01 */
 
 /*
- * Init-sekvensen (dacSetup) til og med power-on og master/slave-kick. Automute efterlades slået
+ * Init-sekvensen (dacSetup) til og med power-on og master/slave-kick, og BCK normal (register 58
+ * = 0x01, review af PR #43; D333 og 1.0 skriver den ikke i init). Automute efterlades slået
  * fra; svc_dac sætter mux'en på DAC-modulets expander og slår automute til bagefter. settle kaldes
  * med DRV_ES9039_T_VOLRATE_SETTLE_MS efter hver af de to volume-rate-skrivninger.
  */

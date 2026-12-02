@@ -16,6 +16,7 @@ static uint32_t        s_setMuteCount;
 static uint32_t        s_tickCount;
 static uint32_t        s_updateCount;
 static uint8_t         s_spdifFsCode;
+static bool            s_installed;
 static uint16_t        s_lastRaw;
 static DrvDacexp_Status_t s_lastReadStatus;
 
@@ -35,6 +36,7 @@ void MockSvcDac_Reset(void)
     s_tickCount    = 0u;
     s_updateCount  = 0u;
     s_spdifFsCode  = SVCDAC_FS_INVALID;
+    s_installed    = true;
     s_status = (SvcDac_Status_t){ 0 };
     s_lastRaw      = 0u;
     s_lastReadStatus = DRVDACEXP_OK;
@@ -48,6 +50,8 @@ void MockSvcDac_SetStatus(bool usbPlugged, bool signalLock)
 
 void MockSvcDac_SetFullStatus(const SvcDac_Status_t *status) { s_status = *status; }
 void MockSvcDac_SetSpdifFsCode(uint8_t code) { s_spdifFsCode = code; }
+void MockSvcDac_SetInstalled(bool installed) { s_installed = installed; }
+bool SvcDac_IsInstalled(void) { return s_installed; }
 
 void MockSvcDac_SetSelectPending(bool pending)     { s_pending = pending; }
 void MockSvcDac_SetSelectEscalated(bool escalated) { s_escalated = escalated; }

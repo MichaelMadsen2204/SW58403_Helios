@@ -66,7 +66,10 @@
 #define SVCDAC_UNRESPONSIVE_AFTER 3u
 
 /* S/PDIF-Fs (§9.15, TIM-78/79; 1.0 `screen_Action.c:1142-1301`). */
-#define SVCDAC_FS_T_FIRST_MS        30u    /* første læsning efter (re)init */
+/* Første læsning efter (re)init: 30 ms efter TIM-78. 1.0's kode venter kun 20 ms efter
+   re-init ved lock-flanken (DIR_FS_LOCK_EDGE_REINIT_DELAY_MS) og 30 ms ved en ny runde; 2.0
+   bruger PRD'ens 30 ms begge steder. */
+#define SVCDAC_FS_T_FIRST_MS        30u
 #define SVCDAC_FS_T_RETRY_MS        20u    /* ny læsning efter en ugyldig */
 #define SVCDAC_FS_RETRIES           10u    /* ugyldige læsninger pr. runde */
 #define SVCDAC_FS_ROUNDS_BEFORE_REINIT 3u  /* fejlede runder før DIR'en initialiseres igen */
@@ -105,6 +108,8 @@ typedef void (*SvcDac_SettleFn_t)(uint32_t ms);
  * dacSetup (2 × 150 ms efter volume-rate), mux til DIR, 1 ms, automute til og dirSetup.
  * Blokerer i ca. 800 ms gennem settle. Det er undtagelsen fra NFR-011 for område 4. Nulstiller al
  * tilstand først, så en fejlet init efterlader modulet ikke-installeret. dsdLpFilter er settingen.
+ * En fejlet init vises som E31 (IsSelectEscalated, ny eskaleringstælling) til næste Init. D333
+ * kalder init best-effort uden returkanal; Helios gør fejlen synlig (review af PR #43).
  */
 SvcDac_Result_t SvcDac_Init(uint8_t pcmFilter, bool dsdLpFilter, SvcDac_SettleFn_t settle);
 
@@ -143,16 +148,18 @@ void SvcDac_Tick(void);
  */
 void SvcDac_UpdateFromRaw(uint16_t raw, DrvDacexp_Status_t readStatus);
 
-/* PCM-filter 1–7 (FR-401); en ugyldig værdi giver filter 4. Gemmes og skrives straks. */
+/* PCM-filter 1–7 (FR-401); en ugyldig værdi giver filter 4. Gemmes altid og skrives straks. Er
+   gaten lukket, eller fejler skrivningen, skrives den ved næste Tick med åben gate. */
 SvcDac_Result_t SvcDac_SetPcmFilter(uint8_t filter);
 
-/* DSD-lavpas (FR-402). Gemmes; skrives kun på USB med DSD, ellers ved næste statusændring. */
+/* DSD-lavpas (FR-402). Gemmes altid; skrives kun på USB med DSD. Lukket gate eller fejl: som
+   SetPcmFilter. */
 SvcDac_Result_t SvcDac_SetDsdLpFilter(bool on);
 
 bool    SvcDac_IsInstalled(void);
 bool    SvcDac_IsResponsive(void);       /* helbreds-gaten er åben */
 bool    SvcDac_IsSelectPending(void);    /* sekvensen kører eller venter på retry */
-bool    SvcDac_IsSelectEscalated(void);  /* budgettet er brugt, eller en driver gav ERR_PARAM */
+bool    SvcDac_IsSelectEscalated(void);  /* budgettet er brugt, en driver gav ERR_PARAM, eller init fejlede */
 uint32_t SvcDac_GetEscalationCount(void);/* monoton; app_health viser E31 igen ved en ny */
 uint8_t SvcDac_GetCurrentInput(void);    /* det input, DAC'en sidst blev færdig med (0 = intet) */
 uint8_t SvcDac_GetPcmFilter(void);

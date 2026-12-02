@@ -96,7 +96,7 @@ void test_DrvEs9039_InitSequenceIsD333sWithVolRateSettles(void)
 {
     TEST_ASSERT_EQUAL(DRVES9039_OK, DrvEs9039_RunInitSequence(4u, RecordSettle));
 
-    TEST_ASSERT_EQUAL_UINT32(15u, MockDrvI2C2_GetCount());
+    TEST_ASSERT_EQUAL_UINT32(16u, MockDrvI2C2_GetCount());
     AssertWrite(0u, 42u, 0x38u);
     AssertWrite(1u, 1u, 0xBFu);
     AssertWrite(2u, 37u, 0x7Du);
@@ -118,6 +118,7 @@ void test_DrvEs9039_InitSequenceIsD333sWithVolRateSettles(void)
     AssertWrite(12u, 0u, 0x02u);
     AssertWrite(13u, 57u, 0x50u);
     AssertWrite(14u, 57u, 0x40u);
+    AssertWrite(15u, 58u, 0x01u);   /* BCK normal (review af PR #43) */
 
     /* TIM-75: 150 ms efter hver volume-rate-skrivning. */
     TEST_ASSERT_EQUAL_UINT32(2u, s_settleCount);

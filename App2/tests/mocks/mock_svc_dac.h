@@ -16,6 +16,8 @@ void MockSvcDac_SetStatus(bool usbPlugged, bool signalLock);
 /* Hele statusordet (#15, Fs-visningen). */
 void MockSvcDac_SetFullStatus(const SvcDac_Status_t *status);
 void MockSvcDac_SetSpdifFsCode(uint8_t code);
+/* SvcDac_IsInstalled (review af PR #43). Default: installeret. */
+void MockSvcDac_SetInstalled(bool installed);
 void MockSvcDac_SetSelectPending(bool pending);
 void MockSvcDac_SetSelectEscalated(bool escalated);
 void MockSvcDac_SetSelectReturn(SvcDac_Result_t rc);

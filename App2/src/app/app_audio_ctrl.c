@@ -120,7 +120,7 @@ static bool OpCloseRelay(void)
    igen tidligst efter SVCMUTE_T_DAC_RETRY_MS. */
 static bool OpSetDacMute(bool mute)
 {
-    if (!SvcIostatus_IsDacPresent())
+    if (!SvcDac_IsInstalled())   /* intet modul, eller init fejlede (E31 fra svc_dac) */
     {
         return true;
     }
@@ -140,7 +140,7 @@ static SvcMute_DacGate_t OpDacGate(void)
     {
         return SVCMUTE_DAC_NONE;
     }
-    if (SvcDac_IsSelectPending() || SvcDac_IsSelectEscalated())
+    if (!SvcDac_IsInstalled() || SvcDac_IsSelectPending() || SvcDac_IsSelectEscalated())
     {
         return SVCMUTE_DAC_GATE_CLOSED;
     }
@@ -181,7 +181,8 @@ static void DoInputSwitch(uint8_t inp)
     if (SvcInput_IsDigital(inp))
     {
         /* best-effort: et fejlet valg huskes af svc_dac og prøves igen fra SvcDac_Tick (§9.19);
-           gaten er lukket imens, og en eskalering vises som E31. */
+           gaten er lukket imens, og en eskalering vises som E31. NOT_INSTALLED (fejlet init)
+           er allerede E31 fra SvcDac_Init, og gaten er lukket (OpDacGate). */
         (void)SvcDac_SelectInput(inp);
     }
     else

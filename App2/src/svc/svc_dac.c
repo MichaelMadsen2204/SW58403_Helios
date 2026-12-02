@@ -77,6 +77,11 @@ static uint8_t         s_fsReinits;
 static uint32_t        s_fsLastReinitMs;
 static uint8_t         s_fsBad;
 
+/* Fejlet init (review af PR #43): vises som E31 til næste Init. CancelSelect rydder den ikke. */
+static bool            s_initFailed;
+/* Gaten lukkede midt i en sekvens; den starter forfra fra kanal-mute, når gaten åbner. */
+static bool            s_seqRestart;
+
 /* ---------------------------------------------------------------- hjælpere */
 
 static bool Elapsed(uint32_t startMs, uint32_t waitMs)
@@ -245,15 +250,15 @@ static void FsTick(void)
 /* ---------------------------------------------------------------- status (FR-405) */
 
 /* Receiver og filtre efter den aktuelle status, kun ved ændring. Rører aldrig kanalens mute. */
-static SvcDac_Hw_t ApplyStatusCore(void)
+static SvcDac_Hw_t ApplyStatusCore(uint8_t inp)
 {
-    if (!IsDigital(s_curInp))
+    if (!IsDigital(inp))
     {
         return SVCDAC_HW_OK;
     }
     /* På S/PDIF betyder USB-bittene intet; der skrives kun én gang pr. valg. */
-    const bool usb = (s_curInp == SVCDAC_INPUT_USB);
-    if (s_applyValid && (s_applyInp == s_curInp)
+    const bool usb = (inp == SVCDAC_INPUT_USB);
+    if (s_applyValid && (s_applyInp == inp)
         && (!usb || ((s_applyPlugged == s_status.usbPlugged) && (s_applyDsdOn == s_status.dsdOn))))
     {
         return SVCDAC_HW_OK;
@@ -285,7 +290,7 @@ static SvcDac_Hw_t ApplyStatusCore(void)
     }
 
     s_applyValid   = true;
-    s_applyInp     = s_curInp;
+    s_applyInp     = inp;
     s_applyPlugged = s_status.usbPlugged;
     s_applyDsdOn   = s_status.dsdOn;
     return SVCDAC_HW_OK;
@@ -350,6 +355,9 @@ static void Reconfigure(void)
         hw = HwEs(DrvEs9039_SetReceiver(DRV_ES9039_RECV_I2S));
         if (hw == SVCDAC_HW_OK) { hw = HwEs(DrvEs9039_SetSpdifSel(0u)); }
         if (hw == SVCDAC_HW_OK) { hw = HwEs(DrvEs9039_SetFormat(DRV_ES9039_FMT_I2S_PCM)); }
+        /* BCK normal eksplicit: et S/PDIF-skift, der blev afbrudt i WAIT_BCK, kan have
+           efterladt den inverteret (review af PR #43). */
+        if (hw == SVCDAC_HW_OK) { hw = HwEs(DrvEs9039_SetBckInvert(false)); }
         if (hw != SVCDAC_HW_OK)
         {
             AttemptFailed(hw);
@@ -379,14 +387,14 @@ static void Reconfigure(void)
 /* Trin 4: DAC'en er på det nye input. Status anvendes straks; kanalen står stadig mutet. */
 static void Finish(void)
 {
-    s_curInp     = s_selInp;
     s_applyValid = false;
-    const SvcDac_Hw_t hw = ApplyStatusCore();
+    const SvcDac_Hw_t hw = ApplyStatusCore(s_selInp);
     if (hw != SVCDAC_HW_OK)
     {
-        AttemptFailed(hw);
+        AttemptFailed(hw);   /* s_curInp beskriver stadig det, DAC'en sidst blev færdig med */
         return;
     }
+    s_curInp         = s_selInp;
     s_selInp         = SVCDAC_INPUT_NONE;
     s_seq            = SVCDAC_SEQ_IDLE;
     s_retriesLeft    = SVCDAC_SELECT_RETRIES;
@@ -398,7 +406,19 @@ static void RunSequence(void)
 {
     if (!s_responsive)
     {
-        return;   /* helbreds-gaten: ingen I²C, og budgettet røres ikke */
+        /* Helbreds-gaten: ingen I²C, og budgettet røres ikke. Er sekvensen i gang, ved vi ikke,
+           hvad DAC'en nåede, så den starter forfra fra kanal-mute, når gaten åbner. */
+        if (s_seq != SVCDAC_SEQ_RETRY_WAIT)
+        {
+            s_seqRestart = true;
+        }
+        return;
+    }
+    if (s_seqRestart)
+    {
+        s_seqRestart = false;
+        StartAttempt();
+        return;
     }
     if (!Elapsed(s_seqStartMs, s_seqWaitMs))
     {
@@ -444,6 +464,8 @@ static void RunSequence(void)
 
 /* ---------------------------------------------------------------- livscyklus */
 
+static SvcDac_Result_t InitSequence(SvcDac_SettleFn_t settle);
+
 SvcDac_Result_t SvcDac_Init(uint8_t pcmFilter, bool dsdLpFilter, SvcDac_SettleFn_t settle)
 {
     s_installed       = false;
@@ -460,8 +482,26 @@ SvcDac_Result_t SvcDac_Init(uint8_t pcmFilter, bool dsdLpFilter, SvcDac_SettleFn
     s_retriesLeft     = SVCDAC_SELECT_RETRIES;
     s_attemptIsRetry  = false;
     s_escalated       = false;
+    s_initFailed      = true;    /* ryddes først, når hele sekvensen er lykkedes */
+    s_seqRestart      = false;
     FsReset();
 
+    const SvcDac_Result_t rc = InitSequence(settle);
+    if (rc != SVCDAC_OK)
+    {
+        /* D333 kalder init best-effort uden returkanal. Helios gør fejlen synlig som E31 via
+           den eksisterende eskalering (review af PR #43); intet retry før næste tænding. */
+        s_escalationCount++;
+        return rc;
+    }
+    s_initFailed = false;
+    s_installed  = true;
+    s_responsive = true;
+    return SVCDAC_OK;
+}
+
+static SvcDac_Result_t InitSequence(SvcDac_SettleFn_t settle)
+{
     if (DrvDacexp_Init() != DRVDACEXP_OK)
     {
         return SVCDAC_ERR_DRIVER;
@@ -498,9 +538,6 @@ SvcDac_Result_t SvcDac_Init(uint8_t pcmFilter, bool dsdLpFilter, SvcDac_SettleFn
     {
         return SVCDAC_ERR_DRIVER;
     }
-
-    s_installed  = true;
-    s_responsive = true;
     return SVCDAC_OK;
 }
 
@@ -573,7 +610,7 @@ void SvcDac_Tick(void)
         return;
     }
 
-    const SvcDac_Hw_t hw = ApplyStatusCore();
+    const SvcDac_Hw_t hw = ApplyStatusCore(s_curInp);
     if (hw == SVCDAC_HW_ERR_PERMANENT)
     {
         Escalate();
@@ -630,33 +667,46 @@ void SvcDac_UpdateFromRaw(uint16_t raw, DrvDacexp_Status_t readStatus)
 
 SvcDac_Result_t SvcDac_SetPcmFilter(uint8_t filter)
 {
+    /* Værdien gemmes altid (review af PR #43). Kan den ikke skrives nu, markeres status som
+       ikke-anvendt, så Tick eller næste Finish skriver den, når gaten er åben. */
+    s_pcmFilter = ValidFilter(filter);
     if (!s_installed)
     {
         return SVCDAC_ERR_NOT_INSTALLED;
     }
     if (!s_responsive)
     {
+        s_applyValid = false;
         return SVCDAC_ERR_NOT_RESPONDING;
     }
-    s_pcmFilter = ValidFilter(filter);
-    return (DrvEs9039_SetPcmFilter(s_pcmFilter) == DRVES9039_OK) ? SVCDAC_OK : SVCDAC_ERR_DRIVER;
+    if (DrvEs9039_SetPcmFilter(s_pcmFilter) != DRVES9039_OK)
+    {
+        s_applyValid = false;
+        return SVCDAC_ERR_DRIVER;
+    }
+    return SVCDAC_OK;
 }
 
 SvcDac_Result_t SvcDac_SetDsdLpFilter(bool on)
 {
+    s_dsdLpFilter = on;   /* gemmes altid, som PCM-filtret */
     if (!s_installed)
     {
         return SVCDAC_ERR_NOT_INSTALLED;
     }
     if (!s_responsive)
     {
+        s_applyValid = false;
         return SVCDAC_ERR_NOT_RESPONDING;
     }
-    s_dsdLpFilter = on;
     /* Lavpasset er kun aktivt på USB med DSD (1.0 ApplyDigiAudioState). Ellers gemmes valget. */
     if (s_active && (s_curInp == SVCDAC_INPUT_USB) && s_status.dsdOn)
     {
-        return (DrvDacexp_SetDsdLpFilter(on) == DRVDACEXP_OK) ? SVCDAC_OK : SVCDAC_ERR_DRIVER;
+        if (DrvDacexp_SetDsdLpFilter(on) != DRVDACEXP_OK)
+        {
+            s_applyValid = false;
+            return SVCDAC_ERR_DRIVER;
+        }
     }
     return SVCDAC_OK;
 }
@@ -664,7 +714,7 @@ SvcDac_Result_t SvcDac_SetDsdLpFilter(bool on)
 bool     SvcDac_IsInstalled(void)        { return s_installed; }
 bool     SvcDac_IsResponsive(void)       { return s_responsive; }
 bool     SvcDac_IsSelectPending(void)    { return s_selInp != SVCDAC_INPUT_NONE; }
-bool     SvcDac_IsSelectEscalated(void)  { return s_escalated; }
+bool     SvcDac_IsSelectEscalated(void)  { return s_escalated || s_initFailed; }
 uint32_t SvcDac_GetEscalationCount(void) { return s_escalationCount; }
 uint8_t  SvcDac_GetCurrentInput(void)    { return s_curInp; }
 uint8_t  SvcDac_GetPcmFilter(void)       { return s_pcmFilter; }

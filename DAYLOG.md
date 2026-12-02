@@ -26,22 +26,37 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
   Alt er kun bevist på host (CI på ubuntu). App2 er ikke target-bygget siden skelettet. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
-- Åbne issues: #14 (venter på svar), HITL #18–#26, samt #1–#3.
+- Åbne issues: #14 (budget pr. expander mangler, `app_error` udgår), HITL #18–#26, samt #1–#3.
+- De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
 
-1. **Besvar de åbne spørgsmål.** De er samlet i loggen for 2026-12-02 og står også som kommentarer
-   på hvert issue. Svarene giver små opfølgninger på host og eventuelt PRD-rettelser. #14 lukkes, når
-   `app_error` er afgjort.
+1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
+   - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
+     fyldbyten efter korte navne skal stadig accepteres
+   - #12.1 + #14.2: `AppAudioCtrl_TakeFault`/`SvcVolume_TakeFault` skal bære, hvilken expander (U16/U20)
+     der fejlede, og tælle i et budget pr. expander → E21/E22 (D333 #235). #14 lukkes bagefter
+   - #13.2: `CONVENTION-EXCEPTION` på AC-målingen
+   - #13.3: trin 2 i `app_boot` (sleep uden DSINT0) fjernes; der søges i 500 ms som 1.0
+   - #13.4: ulæselig AC-setting → `wrongAcVoltageScreen`, intet relæ, ingen tænding; gentjekket hvert
+     200 ms læser EEPROM igen og laver software-reset ved match
+   - #15: ES9039 reg 83 = 0x01 (1.0)
+   - #16: `cfg/cfg_version.h` med `binFileName` og `firmwareVersion`; App2's postbuild læser den
 2. **PRD-branch til main:**
    - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
    - §9.41-rækken "startLvl, maxLvl" → FR-303 (max 20–84)
    - §9.55 (1.0's kommentarlinjer, mellemrum og tom `FW:` accepteres nu)
    - `uart health error` i UART-afsnittet
-   - svarene fra punkt 1
+   - NFR-011: AC-målingen (≈800 µs) som navngiven undtagelse
+   - FR-120: søgning i 500 ms også uden DSINT0 (1.0)
+   - FR-108: ulæselig spændingssetting giver fejlskærm
+   - `app_error` ud af lagtabellen (§3) og #14
+   - FR-881: fade ind i ON3 og ud i ON6 (1.0)
+   - §4.6: reg 83 = 0x01, edge-reg 0x60 skrives ikke, reg 89 én gang, init kun I2S, reg 58 = 0x01
+   - GUI-002: navnevalidering = tastaturets tegnsæt, og navnefonten skal have dem alle
 3. **Target: #18 (power, IR og UART med orakel) er næste HITL.** Kompositionsroden i `app.c`
    mangler helt. Kontrakterne står i headerne (`gæld: #18`/`#19`):
    - `SetReady(true)` og straks derefter `SetInput`
@@ -78,6 +93,30 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-02 (Svar på de åbne spørgsmål)
+
+Michael har besvaret alle 17 spørgsmål fra AFK-dagen. Svarene står også som kommentar på hvert issue.
+
+| # | Spørgsmål | Svar |
+|---|---|---|
+| #10 | Navnevalidering ved load | Tastaturets tegnsæt er sandheden: valideringen bruger præcis de tegn, tastaturet kan lave (A–Z, 0–9, mellemrum, `. + ! ' # % & / ( ) = ? ~ < > $ ; : , - _ ^`, Å Æ Ø). Valideringen bliver, fordi den fanger korrupt EEPROM (0xFF, afbrudt skrivning), ikke tastaturet. #21 skal sikre, at navnefonten har alle tastaturtegn |
+| #11.1 | UART-kommando til Auto Standby | Nej, kun GUI |
+| #11.2 | `uart health error` i PRD | Ja |
+| #12.1 | Fejlkode for fejlet audio-sekvens | Ingen egen kode. Hændelsen tæller i budgettet for den berørte expander → E21/E22. Årsagen vises, ikke følgen |
+| #12.2 | Failsafe-mute | Slippes automatisk efter næste vellykkede volumentrin (uændret) |
+| #13.1 | 12V-debounce | 30 ms (uændret) |
+| #13.2 | AC-målingens 800 µs | Navngiven undtagelse fra NFR-011 |
+| #13.3 | Opvågning uden DSINT0 | Følg 1.0: søg efter knap, IR og 12V i 500 ms. FR-120 rettes |
+| #13.4 | Ulæselig AC-setting | Hverken D333's DEGRADED eller 1.0's HIGH: fejlskærm altid, intet relæ, gentjek med ny EEPROM-læsning |
+| #14.1 | `app_error` | Udgår. Ingen temperatur- eller DC/HF-skærm. I²C-fejl vises på SYSTEM ERROR-skærmen som koder, som D333 (#21) |
+| #14.2 | Hvad udløser E21/E22 | Budget pr. expander, som både `SvcVolume_TakeFault` og audio-sekvensfejl tæller i |
+| #14.3 | `$C:01;` med E41 og E42 | Ja, rå kildeflag som side 0 |
+| #15 | reg 83 | 1.0's 0x01, fordi rampen kan høres |
+| #15 | edge-reg 0x60, reg 89, kun I2S, reg 58 = 0x01 | Som koden (D333 + reg 58) |
+| #16 | Firmwareversionens kilde | Én header (`cfg/cfg_version.h`), som postbuild også læser, som 1.0 |
+| #17.1 | Fade (FR-881) | Følg 1.0: ind i ON3, ud i ON6. FR-881 rettes |
+| #17.2 | Auto Standby med åben menu | Action-skærmen som D333 (uændret) |
 
 ### 2026-12-02 (AFK-dag: 8 issues lukket, 0 åbnet)
 

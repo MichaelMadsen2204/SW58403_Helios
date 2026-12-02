@@ -4,6 +4,29 @@
     <logicalFolder name="HeaderFiles"
                    displayName="Header Files"
                    projectFiles="true">
+      <logicalFolder name="app" displayName="app" projectFiles="true">
+        <itemPath>../src/app/app_audio_ctrl.h</itemPath>
+        <itemPath>../src/app/app_boot.h</itemPath>
+        <itemPath>../src/app/app_core.h</itemPath>
+        <itemPath>../src/app/app_dacview.h</itemPath>
+        <itemPath>../src/app/app_display.h</itemPath>
+        <itemPath>../src/app/app_health.h</itemPath>
+        <itemPath>../src/app/app_ir.h</itemPath>
+        <itemPath>../src/app/app_ircmd.h</itemPath>
+        <itemPath>../src/app/app_link12v.h</itemPath>
+        <itemPath>../src/app/app_standby.h</itemPath>
+        <itemPath>../src/app/app_testcmd.h</itemPath>
+        <itemPath>../src/app/app_uartcmd.h</itemPath>
+        <itemPath>../src/app/app_uartfmt.h</itemPath>
+        <itemPath>../src/app/app_usbcmd.h</itemPath>
+        <itemPath>../src/app/app_volrepeat.h</itemPath>
+      </logicalFolder>
+      <logicalFolder name="cfg" displayName="cfg" projectFiles="true">
+        <itemPath>../src/cfg/cfg_health.h</itemPath>
+        <itemPath>../src/cfg/cfg_product.h</itemPath>
+        <itemPath>../src/cfg/cfg_settings.h</itemPath>
+        <itemPath>../src/cfg/cfg_volume.h</itemPath>
+      </logicalFolder>
       <logicalFolder name="config" displayName="config" projectFiles="true">
         <logicalFolder name="default" displayName="default" projectFiles="true">
           <logicalFolder name="driver" displayName="driver" projectFiles="true">
@@ -395,6 +418,43 @@
           <itemPath>../src/config/default/interrupts.h</itemPath>
         </logicalFolder>
       </logicalFolder>
+      <logicalFolder name="drv" displayName="drv" projectFiles="true">
+        <itemPath>../src/drv/drv_ak4118.h</itemPath>
+        <itemPath>../src/drv/drv_dacexp.h</itemPath>
+        <itemPath>../src/drv/drv_dbglog.h</itemPath>
+        <itemPath>../src/drv/drv_eeprom.h</itemPath>
+        <itemPath>../src/drv/drv_es9039.h</itemPath>
+        <itemPath>../src/drv/drv_i2c2.h</itemPath>
+        <itemPath>../src/drv/drv_ir_rc5.h</itemPath>
+        <itemPath>../src/drv/drv_mbexp.h</itemPath>
+        <itemPath>../src/drv/drv_sysio.h</itemPath>
+        <itemPath>../src/drv/drv_time.h</itemPath>
+        <itemPath>../src/drv/drv_uart1.h</itemPath>
+        <itemPath>../src/drv/drv_uart_test.h</itemPath>
+        <itemPath>../src/drv/drv_usbmsd.h</itemPath>
+        <itemPath>../src/drv/drv_volctl.h</itemPath>
+      </logicalFolder>
+      <logicalFolder name="gui" displayName="gui" projectFiles="true">
+        <itemPath>../src/gui/gui_action_timeout.h</itemPath>
+        <itemPath>../src/gui/gui_autostby_overlay.h</itemPath>
+        <itemPath>../src/gui/gui_bridge.h</itemPath>
+        <itemPath>../src/gui/gui_name_edit.h</itemPath>
+        <itemPath>../src/gui/gui_selector.h</itemPath>
+        <itemPath>../src/gui/gui_text.h</itemPath>
+      </logicalFolder>
+      <logicalFolder name="svc" displayName="svc" projectFiles="true">
+        <itemPath>../src/svc/svc_dac.h</itemPath>
+        <itemPath>../src/svc/svc_debounce.h</itemPath>
+        <itemPath>../src/svc/svc_greenbias.h</itemPath>
+        <itemPath>../src/svc/svc_input.h</itemPath>
+        <itemPath>../src/svc/svc_iostatus.h</itemPath>
+        <itemPath>../src/svc/svc_mute.h</itemPath>
+        <itemPath>../src/svc/svc_power.h</itemPath>
+        <itemPath>../src/svc/svc_settings.h</itemPath>
+        <itemPath>../src/svc/svc_system.h</itemPath>
+        <itemPath>../src/svc/svc_usb.h</itemPath>
+        <itemPath>../src/svc/svc_volume.h</itemPath>
+      </logicalFolder>
       <itemPath>../src/app.h</itemPath>
       <itemPath>../src/app_usb_cmd.h</itemPath>
     </logicalFolder>
@@ -457,6 +517,27 @@
     <logicalFolder name="SourceFiles"
                    displayName="Source Files"
                    projectFiles="true">
+      <logicalFolder name="f1" displayName="app" projectFiles="true">
+        <itemPath>../src/app/app_audio_ctrl.c</itemPath>
+        <itemPath>../src/app/app_boot.c</itemPath>
+        <itemPath>../src/app/app_core.c</itemPath>
+        <itemPath>../src/app/app_dacview.c</itemPath>
+        <itemPath>../src/app/app_display.c</itemPath>
+        <itemPath>../src/app/app_health.c</itemPath>
+        <itemPath>../src/app/app_ir.c</itemPath>
+        <itemPath>../src/app/app_ircmd.c</itemPath>
+        <itemPath>../src/app/app_link12v.c</itemPath>
+        <itemPath>../src/app/app_standby.c</itemPath>
+        <itemPath>../src/app/app_testcmd.c</itemPath>
+        <itemPath>../src/app/app_uartcmd.c</itemPath>
+        <itemPath>../src/app/app_uartfmt.c</itemPath>
+        <itemPath>../src/app/app_usbcmd.c</itemPath>
+        <itemPath>../src/app/app_volrepeat.c</itemPath>
+      </logicalFolder>
+      <logicalFolder name="f2" displayName="cfg" projectFiles="true">
+        <itemPath>../src/cfg/cfg_settings.c</itemPath>
+        <itemPath>../src/cfg/cfg_volume.c</itemPath>
+      </logicalFolder>
       <logicalFolder name="config" displayName="config" projectFiles="true">
         <logicalFolder name="default" displayName="default" projectFiles="true">
           <logicalFolder name="driver" displayName="driver" projectFiles="true">
@@ -840,6 +921,35 @@
           <itemPath>../src/config/default/exceptions.c</itemPath>
         </logicalFolder>
       </logicalFolder>
+      <logicalFolder name="f3" displayName="drv" projectFiles="true">
+        <itemPath>../src/drv/drv_ak4118.c</itemPath>
+        <itemPath>../src/drv/drv_dacexp.c</itemPath>
+        <itemPath>../src/drv/drv_dbglog.c</itemPath>
+        <itemPath>../src/drv/drv_es9039.c</itemPath>
+        <itemPath>../src/drv/drv_ir_rc5.c</itemPath>
+        <itemPath>../src/drv/drv_uart_test.c</itemPath>
+      </logicalFolder>
+      <logicalFolder name="f4" displayName="gui" projectFiles="true">
+        <itemPath>../src/gui/gui_action_timeout.c</itemPath>
+        <itemPath>../src/gui/gui_autostby_overlay.c</itemPath>
+        <itemPath>../src/gui/gui_bridge.c</itemPath>
+        <itemPath>../src/gui/gui_name_edit.c</itemPath>
+        <itemPath>../src/gui/gui_selector.c</itemPath>
+        <itemPath>../src/gui/gui_text.c</itemPath>
+      </logicalFolder>
+      <logicalFolder name="f5" displayName="svc" projectFiles="true">
+        <itemPath>../src/svc/svc_dac.c</itemPath>
+        <itemPath>../src/svc/svc_debounce.c</itemPath>
+        <itemPath>../src/svc/svc_greenbias.c</itemPath>
+        <itemPath>../src/svc/svc_input.c</itemPath>
+        <itemPath>../src/svc/svc_iostatus.c</itemPath>
+        <itemPath>../src/svc/svc_mute.c</itemPath>
+        <itemPath>../src/svc/svc_power.c</itemPath>
+        <itemPath>../src/svc/svc_settings.c</itemPath>
+        <itemPath>../src/svc/svc_system.c</itemPath>
+        <itemPath>../src/svc/svc_usb.c</itemPath>
+        <itemPath>../src/svc/svc_volume.c</itemPath>
+      </logicalFolder>
       <itemPath>../src/app.c</itemPath>
       <itemPath>../src/app_usb_cmd.c</itemPath>
       <itemPath>../src/main.c</itemPath>
@@ -849,6 +959,10 @@
   <sourceRootList>
     <Elem>../src/gui</Elem>
     <Elem>../src/config/default</Elem>
+    <Elem>../src/app</Elem>
+    <Elem>../src/cfg</Elem>
+    <Elem>../src/drv</Elem>
+    <Elem>../src/svc</Elem>
   </sourceRootList>
   <projectmakefile>Makefile</projectmakefile>
   <confs>

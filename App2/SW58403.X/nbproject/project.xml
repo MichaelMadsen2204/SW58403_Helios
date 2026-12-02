@@ -11,6 +11,10 @@
             <sourceRootList>
                 <sourceRootElem>../src/gui</sourceRootElem>
                 <sourceRootElem>../src/config/default</sourceRootElem>
+                <sourceRootElem>../src/app</sourceRootElem>
+                <sourceRootElem>../src/cfg</sourceRootElem>
+                <sourceRootElem>../src/drv</sourceRootElem>
+                <sourceRootElem>../src/svc</sourceRootElem>
             </sourceRootList>
             <confList>
                 <confElem>

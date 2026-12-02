@@ -97,6 +97,9 @@ add_unity_test(test_app_standby tests/test_app_standby.c ${SRC_DIR}/app/app_stan
                ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
                ${MOCK_DIR}/mock_drv_eeprom.c ${MOCK_DIR}/mock_drv_time.c)
 
+# SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering og navigation (#14, TST-50, FR-830).
+add_unity_test(test_app_health tests/test_app_health.c ${SRC_DIR}/app/app_health.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

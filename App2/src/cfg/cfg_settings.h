@@ -13,18 +13,21 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define CFG_SETTINGS_INPUT_COUNT      11u   /* input 1–11 (curInp) */
+#include "cfg/cfg_product.h"
+#include "cfg/cfg_volume.h"
+
+/* Én kilde (#27, beslutning på #9): antal input kommer fra cfg_product, og volumen-, balance- og
+   level match-grænserne fra cfg_volume. Startniveau og max-niveau klemmes med CFG_VOLUME_* direkte. */
+#define CFG_SETTINGS_INPUT_COUNT      CFG_PRODUCT_INPUT_COUNT   /* input 1–11 (curInp) */
 #define CFG_SETTINGS_NAME_LEN         8u    /* bytes pr. navn i EEPROM, uden NUL-terminering */
-#define CFG_SETTINGS_LVLMATCH_COUNT   6u    /* level match for input 1–6 (FR-860) */
+#define CFG_SETTINGS_LVLMATCH_COUNT   (CFG_PRODUCT_FIRST_DIGITAL_INP - 1u) /* input 1–6 (FR-860) */
 
 /* Grænser (§9.41). */
-#define CFG_SETTINGS_STARTLVL_MAX     66u
-#define CFG_SETTINGS_MAXLVL_MAX       84u
-#define CFG_SETTINGS_BALANCE_MAX      12u   /* 13 trin, 6 = midten */
+#define CFG_SETTINGS_BALANCE_MAX      (CFG_VOLUME_BALANCE_STEPS - 1u)   /* 13 trin, 6 = midten */
 #define CFG_SETTINGS_DISPMODE_MAX     5u
 #define CFG_SETTINGS_PCMFILTER_MIN    1u
 #define CFG_SETTINGS_PCMFILTER_MAX    7u
-#define CFG_SETTINGS_LVLMATCH_MAX     8u
+#define CFG_SETTINGS_LVLMATCH_MAX     CFG_VOLUME_LEVEL_MATCH_MAX
 #define CFG_SETTINGS_AUTOSTBY_OFF     0u    /* FR-815, TIM-24 */
 #define CFG_SETTINGS_AUTOSTBY_MAX_H   10u
 
@@ -45,9 +48,9 @@
 
 /* --- Fabriksdefaults (FR-1000-tabellen, §9.42) --- */
 #define CFG_SETTINGS_DEFAULT_CURINP       1u
-#define CFG_SETTINGS_DEFAULT_STARTLVL     0u
-#define CFG_SETTINGS_DEFAULT_MAXLVL       84u
-#define CFG_SETTINGS_DEFAULT_BALANCE      6u
+#define CFG_SETTINGS_DEFAULT_STARTLVL     CFG_VOLUME_START_LEVEL_DEF
+#define CFG_SETTINGS_DEFAULT_MAXLVL       CFG_VOLUME_MAX_LEVEL_DEF
+#define CFG_SETTINGS_DEFAULT_BALANCE      CFG_VOLUME_BALANCE_CENTER
 #define CFG_SETTINGS_DEFAULT_DISPMODE     CFG_SETTINGS_DISPMODE_DIM
 #define CFG_SETTINGS_DEFAULT_SIMPLEVIEW   true
 #define CFG_SETTINGS_DEFAULT_IRSOURCE     CFG_SETTINGS_IR_FRONT

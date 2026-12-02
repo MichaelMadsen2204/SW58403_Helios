@@ -261,6 +261,44 @@ void test_SvcSettings_LoadClampsVolumeLikeLegacy(void)
     TEST_ASSERT_EQUAL_UINT8(84u, CfgSettings_GetAll()->maxLvl);
 }
 
+/* Beslutning på #9: én kilde i cfg_volume.h, og load klemmer til start 0–66, max 20–84 og
+   max ≥ start (FR-303). */
+static void LoadVolume(uint8_t start, uint8_t max)
+{
+    const uint8_t vol[2] = { start, max };
+    CfgSettings_Init();
+    MockDrvEeprom_Seed(0x01u, vol, sizeof(vol));
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+}
+
+void test_SvcSettings_LoadClampsVolumeToCfgVolumeLimits(void)
+{
+    SeedV10();
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+
+    LoadVolume(0u, 10u);     /* max under 20 → 20 */
+    TEST_ASSERT_EQUAL_UINT8(0u, CfgSettings_GetAll()->startLvl);
+    TEST_ASSERT_EQUAL_UINT8(20u, CfgSettings_GetAll()->maxLvl);
+
+    LoadVolume(66u, 10u);    /* max under 20 og under start → start */
+    TEST_ASSERT_EQUAL_UINT8(66u, CfgSettings_GetAll()->startLvl);
+    TEST_ASSERT_EQUAL_UINT8(66u, CfgSettings_GetAll()->maxLvl);
+
+    LoadVolume(66u, 20u);    /* grænserne selv går igennem, men max ≥ start */
+    TEST_ASSERT_EQUAL_UINT8(66u, CfgSettings_GetAll()->maxLvl);
+
+    LoadVolume(0u, 20u);     /* nedre grænse for max */
+    TEST_ASSERT_EQUAL_UINT8(20u, CfgSettings_GetAll()->maxLvl);
+
+    LoadVolume(66u, 84u);    /* øvre grænser */
+    TEST_ASSERT_EQUAL_UINT8(66u, CfgSettings_GetAll()->startLvl);
+    TEST_ASSERT_EQUAL_UINT8(84u, CfgSettings_GetAll()->maxLvl);
+
+    LoadVolume(0xFFu, 0xFFu); /* slettede bytes → loftet */
+    TEST_ASSERT_EQUAL_UINT8(66u, CfgSettings_GetAll()->startLvl);
+    TEST_ASSERT_EQUAL_UINT8(84u, CfgSettings_GetAll()->maxLvl);
+}
+
 void test_SvcSettings_LoadReadErrorLeavesNotLoaded(void)
 {
     SeedV10();
@@ -492,6 +530,7 @@ int main(void)
     RUN_TEST(test_SvcSettings_SavePage0UnchangedProgramsNothing);
     RUN_TEST(test_SvcSettings_SavePage0AutoStandbyProgramsOnly0x0D);
     RUN_TEST(test_SvcSettings_SavePage0RoundTripsAllFields);
+    RUN_TEST(test_SvcSettings_LoadClampsVolumeToCfgVolumeLimits);
     RUN_TEST(test_SvcSettings_SavePage0KeepsReservedBytes);
     RUN_TEST(test_SvcSettings_SaveLevelMatchWritesOnly0x10To0x15);
     RUN_TEST(test_SvcSettings_SaveInputNamePersistsAtLegacyAddress);

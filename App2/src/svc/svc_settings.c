@@ -46,6 +46,8 @@ _Static_assert(CFG_SETTINGS_INPUT_COUNT == DRV_EEPROM_NAMES_COUNT, "11 navne i m
 _Static_assert(CFG_SETTINGS_NAME_LEN == DRV_EEPROM_NAME_LEN, "8 B pr. navn i model og EEPROM");
 _Static_assert(CFG_SETTINGS_LVLMATCH_COUNT == DRV_EEPROM_LVLMATCH_LEN,
                "level match for 6 input i model og EEPROM");
+_Static_assert(CFG_VOLUME_START_LEVEL_MAX <= CFG_VOLUME_MAX_LEVEL_MAX,
+               "max ≥ start kan altid opfyldes inden for max-loftet");
 _Static_assert(sizeof(((CfgSettings_t*)0)->inputNames) == SVCSETTINGS_NAMES_LEN,
                "navnene læses som ét span");
 
@@ -92,20 +94,26 @@ static void UnpackPage0(const uint8_t buf[DRV_EEPROM_PAGE0_LEN], CfgSettings_t* 
     s->curInp = (buf[SVCSETTINGS_P0_CURINP] == 0u) ? CFG_SETTINGS_DEFAULT_CURINP
                                                    : buf[SVCSETTINGS_P0_CURINP];
 
-    /* Volumen: clamp som legacy normalizeVolLevels (eeProm_Functions.c:48-53). */
+    /* Volumen: clamp som legacy normalizeVolLevels (eeProm_Functions.c:48-53), plus max ≥ 20
+       (FR-303, beslutning på #9). Grænserne er cfg_volume's. Rækkefølgen sikrer max ≥ start:
+       start ≤ 66 < 84, så det sidste trin kan aldrig løfte max over loftet. */
     s->startLvl = buf[SVCSETTINGS_P0_STARTLVL];
-    if (s->startLvl > CFG_SETTINGS_STARTLVL_MAX)
+    if (s->startLvl > CFG_VOLUME_START_LEVEL_MAX)
     {
-        s->startLvl = CFG_SETTINGS_STARTLVL_MAX;
+        s->startLvl = CFG_VOLUME_START_LEVEL_MAX;
     }
     s->maxLvl = buf[SVCSETTINGS_P0_MAXLVL];
+    if (s->maxLvl > CFG_VOLUME_MAX_LEVEL_MAX)
+    {
+        s->maxLvl = CFG_VOLUME_MAX_LEVEL_MAX;
+    }
+    if (s->maxLvl < CFG_VOLUME_MAX_LEVEL_MIN)
+    {
+        s->maxLvl = CFG_VOLUME_MAX_LEVEL_MIN;
+    }
     if (s->maxLvl < s->startLvl)
     {
         s->maxLvl = s->startLvl;
-    }
-    if (s->maxLvl > CFG_SETTINGS_MAXLVL_MAX)
-    {
-        s->maxLvl = CFG_SETTINGS_MAXLVL_MAX;
     }
 
     s->balance     = ValidOr(buf[SVCSETTINGS_P0_BALANCE], 0u, CFG_SETTINGS_BALANCE_MAX,

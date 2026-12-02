@@ -109,6 +109,11 @@ add_unity_test(test_app_core tests/test_app_core.c ${SRC_DIR}/app/app_core.c
                ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
                ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
 
+# 12V-linket: tænd, faldende flanke og blokering efter en manuel sluk (#13, TST-52).
+add_unity_test(test_app_link12v tests/test_app_link12v.c ${SRC_DIR}/app/app_link12v.c
+               ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
+               ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
+
 # Nye moduler: én linje pr. testfil, fx
 #   add_unity_test(test_svc_mute tests/test_svc_mute.c ${SRC_DIR}/svc/svc_mute.c
 #                  ${MOCK_DIR}/mock_drv_time.c)

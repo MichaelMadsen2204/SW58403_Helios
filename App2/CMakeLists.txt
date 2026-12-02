@@ -107,7 +107,8 @@ add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system
 # AC-kontrol med begge fejlskærme og bootloader-pinnen (#13, TST-53, TST-57).
 add_unity_test(test_app_core tests/test_app_core.c ${SRC_DIR}/app/app_core.c
                ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
-               ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c)
+               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c ${MOCK_DIR}/mock_drv_eeprom.c)
 
 # 12V-linket: tænd, faldende flanke og blokering efter en manuel sluk (#13, TST-52).
 add_unity_test(test_app_link12v tests/test_app_link12v.c ${SRC_DIR}/app/app_link12v.c

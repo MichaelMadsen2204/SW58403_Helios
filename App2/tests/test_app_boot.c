@@ -111,6 +111,24 @@ void test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0(void)
 
 /* ===================== Trin 2: vækkekilden ===================== */
 
+/*
+ * Dokumenterer den nuværende adfærd (PRD FR-120, trin 2): et reset, der ikke er en DSINT0-opvågning
+ * (første nettilslutning eller app_core's software-reset ved match på AC-fejlskærmen), giver SLEEP,
+ * også med en holdt knap og en IR-kode. 1.0 kalder wakeUp() ubetinget sidst i initAmp
+ * (On_Off_Control.c:630) og kan derfor tænde her. Afvigelsen og §9.53 står som spørgsmål på #13.
+ */
+void test_Boot_AfterSoftwareReset_NotDsInt0_Sleeps(void)
+{
+    MockDrvSysio_SetWokeFromDsInt0(false);
+    MockDrvSysio_SetOnOffButton(true);
+    BeginResetAt(2000u);
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
+
+    LoopEveryMs(0u, SVCDEBOUNCE_T_BUTTON_MS);
+    LoopAt(SVCDEBOUNCE_T_BUTTON_MS + 1u, true);
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
+}
+
 void test_Boot_NotDsInt0_SleepsAtOnce(void)
 {
     MockDrvSysio_SetWokeFromDsInt0(false);
@@ -321,6 +339,7 @@ int main(void)
     RUN_TEST(test_Boot_LinkActiveNotDsInt0_StillOnByLink);
     RUN_TEST(test_Boot_LinkDropsBeforeSecondSample_SearchesEvenNotDsInt0);
     RUN_TEST(test_Boot_NotDsInt0_SleepsAtOnce);
+    RUN_TEST(test_Boot_AfterSoftwareReset_NotDsInt0_Sleeps);
     RUN_TEST(test_Boot_NoCause_SleepsAfter500Ms);
     RUN_TEST(test_Boot_NoCause_SingleLateTick_Sleeps);
     RUN_TEST(test_Boot_NoCause_GuardAcrossTimeWrap);

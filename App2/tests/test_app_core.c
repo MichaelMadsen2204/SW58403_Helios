@@ -8,9 +8,13 @@
 #include "app/app_core.h"
 #include "svc/svc_power.h"
 #include "svc/svc_system.h"
+#include "svc/svc_settings.h"
+#include "svc/svc_debounce.h"
 #include "cfg/cfg_product.h"
+#include "drv/drv_eeprom.h"
 #include "mock_drv_time.h"
 #include "mock_drv_sysio.h"
+#include "mock_drv_eeprom.h"
 
 #define AC_LOW   true    /* AC_RESULT-niveau for et LOW-net */
 #define AC_HIGH  false
@@ -19,8 +23,17 @@ void setUp(void)
 {
     MockDrvTime_Reset();
     MockDrvSysio_Reset();
+    MockDrvEeprom_Reset();
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
     SvcPower_Init();
     AppCore_Init();
+}
+
+static uint8_t PeekVoltage(void)
+{
+    uint8_t v = 0u;
+    MockDrvEeprom_Peek(DRV_EEPROM_ADDR_VOLTAGE, &v, 1u);
+    return v;
 }
 
 void tearDown(void) {}
@@ -31,11 +44,19 @@ static void TickAt(uint32_t ms)
     AppCore_Tick();
 }
 
-/* AC-check på tidspunktet t0. */
+/* AC-check på tidspunktet t0 med settingen stored på 0x86 (readOk = false: læsningen fejler). */
 static AppCore_AcResult_t CheckAt(uint32_t t0, bool readOk, uint8_t stored)
 {
+    if (readOk)
+    {
+        MockDrvEeprom_Seed(DRV_EEPROM_ADDR_VOLTAGE, &stored, 1u);
+    }
+    else
+    {
+        MockDrvEeprom_FailReadsAtAddr(DRV_EEPROM_ADDR_VOLTAGE);
+    }
     MockDrvTime_SetMs(t0);
-    return AppCore_AcCheck(readOk, stored);
+    return AppCore_AcCheck();
 }
 
 /* Bring app_core på fejlskærmen (forkert spænding) på tidspunktet t0. */
@@ -79,6 +100,7 @@ void test_AcCheck_Unprogrammed_SeedsMeasuredLow(void)
 
     TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
     TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, r.measured);
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, PeekVoltage());   /* seedet på 0x86 */
     TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
     TEST_ASSERT_FALSE(AppCore_IsAcFault());
 }
@@ -90,30 +112,85 @@ void test_AcCheck_Unprogrammed_SeedsMeasuredHigh(void)
 
     TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
     TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, r.measured);
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_SP_RELAY));
     TEST_ASSERT_FALSE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
 }
 
-/* D333 app_core.c:105-113: ulæselig EEPROM bricker ikke; målt variant, intet gemmes. */
-void test_AcCheck_StoredUnreadable_DegradesToMeasured(void)
+/* Seedingen er best-effort: en fejlet skrivning ændrer ikke denne boots beslutning (D333). */
+void test_AcCheck_SeedWriteFails_StillSeedAndRelay(void)
 {
     MockDrvSysio_SetAcResult(AC_LOW);
-    AppCore_AcResult_t r = CheckAt(0u, false, CFG_PRODUCT_VOLTAGE_HIGH);
+    MockDrvEeprom_FailWriteAtAddrHit(DRV_EEPROM_ADDR_VOLTAGE, 1u);
+    AppCore_AcResult_t r = CheckAt(0u, true, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
 
-    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, r.verdict);
-    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, r.measured);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_SEED, r.verdict);
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_UNPROGRAMMED, PeekVoltage());
     TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
     TEST_ASSERT_FALSE(AppCore_IsAcFault());
 }
 
-void test_AcCheck_StoredGarbage_TreatedAsUnreadable(void)
+/* D333 app_core.c:105-113: en læsefejl bricker ikke; målt variant, intet gemmes, og udfaldet er
+   synligt for kalderen (UART og [BOOT]-linjen). */
+void test_AcCheck_ReadError_DegradesToMeasuredAndIsVisible(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    AppCore_AcResult_t r = CheckAt(0u, false, 0u);
+
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, r.verdict);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, AppCore_GetAcVerdict());
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, r.measured);
+    TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
+    TEST_ASSERT_FALSE(AppCore_IsAcFault());
+}
+
+/* 1.0 (voltageSetting.h:26-28): en korrupt byte læses som HIGH. På et HIGH-net: match, intet gemmes. */
+void test_AcCheck_StoredCorrupt_HighNet_MatchAsHigh(void)
 {
     MockDrvSysio_SetAcResult(AC_HIGH);
     AppCore_AcResult_t r = CheckAt(0u, true, 0x42u);
 
-    TEST_ASSERT_EQUAL_INT(APPCORE_AC_DEGRADED, r.verdict);
-    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, r.measured);
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_MATCH, r.verdict);
+    TEST_ASSERT_FALSE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_SP_RELAY));
+    TEST_ASSERT_EQUAL_UINT8(0x42u, PeekVoltage());
     TEST_ASSERT_FALSE(AppCore_IsAcFault());
+}
+
+/* Fail-safe: en korrupt byte på et LOW-net giver mismatch-skærmen, ikke en tænding. */
+void test_AcCheck_StoredCorrupt_LowNet_WrongVoltage(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    AppCore_AcResult_t r = CheckAt(0u, true, 0x42u);
+
+    TEST_ASSERT_EQUAL_INT(APPCORE_AC_WRONG_VOLTAGE, r.verdict);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_SP_RELAY));
+    TEST_ASSERT_TRUE(AppCore_IsAcFault());
+}
+
+/* Gentjekket med en korrupt byte forventer HIGH. */
+void test_AcFault_StoredCorrupt_ResetWhenNetIsHigh(void)
+{
+    MockDrvSysio_SetAcResult(AC_LOW);
+    (void)CheckAt(0u, true, 0x42u);
+    TickAt(APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
+
+    MockDrvSysio_SetAcResult(AC_HIGH);
+    TickAt(2u * APPCORE_AC_FAULT_RECHECK_MS);
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetSoftwareResetCount());
+}
+
+/* 1.0 On_Off_Control.c:1236: LED'en slukkes ved indgangen, så blinket starter i fase. */
+void test_AcFault_EntryTurnsLedOff(void)
+{
+    SvcSystem_SetStatusLed(true);
+    EnterWrongVoltageAt(0u);
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_ONSTBY_LED));
+    TEST_ASSERT_FALSE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_ONSTBY_LED));
+
+    TickAt(APPCORE_AC_FAULT_BLINK_MS);
+    TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_ONSTBY_LED));
 }
 
 void test_AcCheck_Mismatch_WrongVoltageWithoutRelay(void)
@@ -149,6 +226,8 @@ void test_AcCheck_LeftMissingUnprogrammed_NoSeed(void)
 
     TEST_ASSERT_EQUAL_INT(APPCORE_AC_LEFT_MISSING, r.verdict);
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_SP_RELAY));
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_UNPROGRAMMED, PeekVoltage());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvEeprom_GetUpdateCallCount());
     TEST_ASSERT_TRUE(AppCore_IsAcFault());
 }
 
@@ -340,10 +419,10 @@ static void StartOnAt(uint32_t t0)
 void test_BtlPin_DuringStartup_TriggersAfterDebounce(void)
 {
     StartOnAt(100u);
-    HoldPinFor(100u, APPCORE_BOOTLOADER_DEBOUNCE_MS - 1u);
+    HoldPinFor(100u, SVCDEBOUNCE_T_BTLPIN_MS - 1u);
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetBootloaderResetCount());
 
-    TickAt(100u + APPCORE_BOOTLOADER_DEBOUNCE_MS);
+    TickAt(100u + SVCDEBOUNCE_T_BTLPIN_MS);
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetBootloaderResetCount());
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
 }
@@ -359,14 +438,14 @@ void test_BtlPin_HeldLonger_TriggersOnlyOnce(void)
 void test_BtlPin_ShortPulse_DoesNotTrigger(void)
 {
     StartOnAt(0u);
-    HoldPinFor(0u, APPCORE_BOOTLOADER_DEBOUNCE_MS - 1u);
+    HoldPinFor(0u, SVCDEBOUNCE_T_BTLPIN_MS - 1u);
     MockDrvSysio_SetActivateBootloader(false);
-    TickAt(APPCORE_BOOTLOADER_DEBOUNCE_MS);
+    TickAt(SVCDEBOUNCE_T_BTLPIN_MS);
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetBootloaderResetCount());
 
-    HoldPinFor(50u, APPCORE_BOOTLOADER_DEBOUNCE_MS - 1u);
+    HoldPinFor(50u, SVCDEBOUNCE_T_BTLPIN_MS - 1u);
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetBootloaderResetCount());
-    TickAt(50u + APPCORE_BOOTLOADER_DEBOUNCE_MS);
+    TickAt(50u + SVCDEBOUNCE_T_BTLPIN_MS);
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetBootloaderResetCount());
 }
 
@@ -380,7 +459,7 @@ void test_BtlPin_InRunning_Triggers(void)
     }
     TEST_ASSERT_EQUAL_INT(SVCPOWER_RUNNING, SvcPower_GetState());
 
-    HoldPinFor(40000u, APPCORE_BOOTLOADER_DEBOUNCE_MS);
+    HoldPinFor(40000u, SVCDEBOUNCE_T_BTLPIN_MS);
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetBootloaderResetCount());
 }
 
@@ -388,7 +467,7 @@ void test_BtlPin_OnAcFaultScreen_Triggers(void)
 {
     EnterWrongVoltageAt(0u);
     TEST_ASSERT_EQUAL_INT(SVCPOWER_STANDBY, SvcPower_GetState());
-    HoldPinFor(10u, APPCORE_BOOTLOADER_DEBOUNCE_MS);
+    HoldPinFor(10u, SVCDEBOUNCE_T_BTLPIN_MS);
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetBootloaderResetCount());
 }
 
@@ -419,9 +498,9 @@ void test_BtlPin_HeldFromStandby_CountsFromStartup(void)
     HoldPinFor(0u, 1000u);
     StartOnAt(1000u);
     TickAt(1000u);
-    TickAt(1000u + APPCORE_BOOTLOADER_DEBOUNCE_MS - 1u);
+    TickAt(1000u + SVCDEBOUNCE_T_BTLPIN_MS - 1u);
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetBootloaderResetCount());
-    TickAt(1000u + APPCORE_BOOTLOADER_DEBOUNCE_MS);
+    TickAt(1000u + SVCDEBOUNCE_T_BTLPIN_MS);
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetBootloaderResetCount());
 }
 
@@ -440,8 +519,12 @@ int main(void)
     RUN_TEST(test_AcCheck_StoredHighMeasuredHigh_MatchAndRelayOff);
     RUN_TEST(test_AcCheck_Unprogrammed_SeedsMeasuredLow);
     RUN_TEST(test_AcCheck_Unprogrammed_SeedsMeasuredHigh);
-    RUN_TEST(test_AcCheck_StoredUnreadable_DegradesToMeasured);
-    RUN_TEST(test_AcCheck_StoredGarbage_TreatedAsUnreadable);
+    RUN_TEST(test_AcCheck_SeedWriteFails_StillSeedAndRelay);
+    RUN_TEST(test_AcCheck_ReadError_DegradesToMeasuredAndIsVisible);
+    RUN_TEST(test_AcCheck_StoredCorrupt_HighNet_MatchAsHigh);
+    RUN_TEST(test_AcCheck_StoredCorrupt_LowNet_WrongVoltage);
+    RUN_TEST(test_AcFault_StoredCorrupt_ResetWhenNetIsHigh);
+    RUN_TEST(test_AcFault_EntryTurnsLedOff);
     RUN_TEST(test_AcCheck_Mismatch_WrongVoltageWithoutRelay);
     RUN_TEST(test_AcCheck_LeftMissing_LeftScreenEvenWhenVoltageMatches);
     RUN_TEST(test_AcCheck_LeftMissingUnprogrammed_NoSeed);

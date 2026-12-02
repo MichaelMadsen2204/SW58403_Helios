@@ -10,6 +10,8 @@
  *     3. Ellers søges en gyldig årsag inden for NOISE_GUARD_MS = 500 ms.
  *     Som i 1.0 springes trin 2 over, når linket var aktivt i første sample, men ikke i andet
  *     (if/else-if i initAmp): så søges der direkte.
+ *     Trin 2 følger PRD FR-120. 1.0 kalder wakeUp() ubetinget sidst i initAmp (:630), så en holdt
+ *     knap eller en IR-kode kan tænde dér også uden DSINT0. Afvigelsen står som spørgsmål på #13.
  *   Efter opvågning fra IDLE (manuel sluk med aktivt link, FR-120): direkte til søgningen.
  * Søgningen ser i hvert tick, i 1.0's rækkefølge: IR KeyOnOff, knappen (stabilt trykket i 20 ms,
  * TIM-55) og 12V-linket (AppLink12v_WantsOn: debounced og ikke blokeret). Findes en årsag i samme

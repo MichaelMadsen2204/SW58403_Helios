@@ -9,14 +9,15 @@
 #include "svc/svc_system.h"
 #include "svc/svc_power.h"
 #include "svc/svc_debounce.h"
+#include "svc/svc_settings.h"
 #include "cfg/cfg_product.h"
 #include "drv/drv_time.h"
 
 /* Seneste AC-checks udfald og fejltilstanden (fejlskærmen står, til et reset eller et nyt check). */
 static AppCore_AcVerdict_t s_acVerdict;
 static bool                s_acFault;
-/* Den gemte setting, gentjekket skal matche. false = ingen gyldig setting (uprogrammeret eller
-   ulæselig): så er det nok, at venstre forsyning er der; næste boot afgør resten. */
+/* Den setting, gentjekket skal matche. false = ingen setting (uprogrammeret eller ulæselig): så
+   er det nok, at venstre forsyning er der. */
 static bool                s_haveExpected;
 static uint8_t             s_expected;
 static bool                s_ledOn;
@@ -31,8 +32,7 @@ static bool                s_btlTriggered;
 static void BtlPinRestart(uint32_t nowMs)
 {
     /* Startniveau inaktivt: en pin, der allerede holdes, tæller fra første vågne sample. */
-    SvcDebounce_Init(&s_btlPin, APPCORE_BOOTLOADER_DEBOUNCE_MS, 0u, SVCDEBOUNCE_EDGE_RISING,
-                     false, nowMs);
+    SvcDebounce_Init(&s_btlPin, SVCDEBOUNCE_T_BTLPIN_MS, 0u, SVCDEBOUNCE_EDGE_RISING, false, nowMs);
 }
 
 void AppCore_Init(void)
@@ -51,27 +51,31 @@ void AppCore_Init(void)
     BtlPinRestart(now);
 }
 
-static bool IsValidSetting(uint8_t v)
-{
-    return (v == CFG_PRODUCT_VOLTAGE_LOW) || (v == CFG_PRODUCT_VOLTAGE_HIGH);
-}
-
 static void EnterFault(AppCore_AcVerdict_t verdict)
 {
     uint32_t now = DrvTime_NowMs();
 
     s_acVerdict      = verdict;
     s_acFault        = true;
-    s_ledOn          = false;   /* LED'en er slukket fra standby; første skift tænder den */
+    s_ledOn          = false;
     s_blinkSinceMs   = now;
     s_recheckSinceMs = now;
     s_resetRequested = false;
+    SvcSystem_SetStatusLed(false);   /* slukket ved indgangen, så blinket starter i fase (1.0 :1236) */
 }
 
-AppCore_AcResult_t AppCore_AcCheck(bool storedReadOk, uint8_t stored)
+AppCore_AcResult_t AppCore_AcCheck(void)
 {
     AppCore_AcResult_t r;
-    bool settingValid = storedReadOk && IsValidSetting(stored);
+    uint8_t stored     = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
+    bool storedReadOk  = (SvcSettings_LoadVoltageSetting(&stored) == SVCSETTINGS_OK);
+    bool unprogrammed  = storedReadOk && (stored == CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
+
+    if (storedReadOk && !unprogrammed && (stored != CFG_PRODUCT_VOLTAGE_LOW))
+    {
+        stored = CFG_PRODUCT_VOLTAGE_HIGH;   /* HIGH, eller korrupt byte læst som HIGH (1.0) */
+    }
+    bool settingValid = storedReadOk && !unprogrammed;
 
     s_acFault      = false;
     s_haveExpected = settingValid;
@@ -98,13 +102,16 @@ AppCore_AcResult_t AppCore_AcCheck(bool storedReadOk, uint8_t stored)
         }
         r.verdict = APPCORE_AC_MATCH;
     }
-    else if (storedReadOk && (stored == CFG_PRODUCT_VOLTAGE_UNPROGRAMMED))
+    else if (unprogrammed)
     {
-        r.verdict = APPCORE_AC_SEED;       /* §9.5: kalderen gemmer r.measured */
+        /* best-effort: §9.5-seedingen. Fejler skrivningen, står feltet stadig som uprogrammeret,
+           og næste boot seeder igen; denne boot er allerede afgjort på den målte værdi (D333). */
+        (void)SvcSettings_SaveVoltageSetting(r.measured);
+        r.verdict = APPCORE_AC_SEED;
     }
     else
     {
-        /* Ulæselig eller ugyldig setting: D333 app_core.c:105-113. Bricker ikke på en transient,
+        /* Ulæselig setting (EEPROM-fejl): D333 app_core.c:105-113. Bricker ikke på en transient,
            og der gemmes intet, fordi vi ikke ved, om feltet er programmeret. */
         r.verdict = APPCORE_AC_DEGRADED;
     }
@@ -148,7 +155,10 @@ static void ServiceAcFault(uint32_t now)
         s_recheckSinceMs = now;
         if (AcRecheckMatches())
         {
-            /* Ren opstart ved match: næste boot kører AC-checket igen og tænder (FR-108). */
+            /* Software-reset ved match (FR-108, 1.0 ac_check.c:156-171). Om enheden derefter tænder,
+               afgøres af boot-beslutningen: efter et software-reset er vækkekilden ikke DSINT0, så
+               app_boot vælger SLEEP, og brugeren må tænde igen. Uafklaret i PRD §9.53 (spørgsmål
+               på #13); test_Boot_AfterSoftwareReset_NotDsInt0_Sleeps dokumenterer adfærden. */
             s_resetRequested = true;
             SvcSystem_SoftwareReset();   /* returnerer ikke på target */
         }

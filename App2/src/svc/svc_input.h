@@ -28,8 +28,8 @@
 
 #define SVCINPUT_FIRST_INP        1u
 #define SVCINPUT_DIGITAL_RELAY    0x40u   /* U26 byte 0, bit 6: fælles relæ for de digitale inputs */
-#define SVCINPUT_MINUS6DB_INP_A   4u      /* FR-204 */
-#define SVCINPUT_MINUS6DB_INP_B   5u
+#define SVCINPUT_MINUS6DB_INP_A   CFG_PRODUCT_MINUS6DB_INP_A   /* FR-204; én kilde: cfg_product */
+#define SVCINPUT_MINUS6DB_INP_B   CFG_PRODUCT_MINUS6DB_INP_B
 
 /* maxInp ud fra modulerne (FR-200, 1.0 `screen_Action.c:473-484`). Én kilde: cfg_product. */
 #define SVCINPUT_MAXINP_ANALOG    ((uint8_t)(CFG_PRODUCT_INPUT_PHONO - 1u))   /* 5 */

@@ -64,8 +64,8 @@ void test_SvcInput_SelectSetsMinus6dBAndLeavesRelaysOpen(void)
 {
     TEST_ASSERT_EQUAL(SVCINPUT_OK, SvcInput_Select(4u));
 
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_OUTPUT_UNMUTE_BIT, MockDrvMbexp_GetByte0());   /* relæer urørt */
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_OUTPUT_UNMUTE_BIT, MockDrvMbexp_GetByte0());   /* relæer urørt */
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvMbexp_GetCallCount());
     TEST_ASSERT_EQUAL(MOCKDRVMBEXP_OP_MINUS6DB, MockDrvMbexp_GetCall(0u).op);
 }
@@ -99,16 +99,16 @@ void test_SvcInput_OpenRelaysClearsBits0To6AndKeepsOutputMuteBit(void)
     TEST_ASSERT_EQUAL(SVCINPUT_OK, SvcInput_CloseRelay(3u));
     TEST_ASSERT_EQUAL(SVCINPUT_OK, SvcInput_OpenRelays());
 
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_OUTPUT_UNMUTE_BIT, MockDrvMbexp_GetByte0());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_OUTPUT_UNMUTE_BIT, MockDrvMbexp_GetByte0());
 }
 
 void test_SvcInput_CloseRelayClosesOnlyThatInput(void)
 {
     TEST_ASSERT_EQUAL(SVCINPUT_OK, SvcInput_CloseRelay(2u));
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_OUTPUT_UNMUTE_BIT | 0x02u, MockDrvMbexp_GetByte0());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_OUTPUT_UNMUTE_BIT | 0x02u, MockDrvMbexp_GetByte0());
 
     TEST_ASSERT_EQUAL(SVCINPUT_OK, SvcInput_CloseRelay(9u));
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_OUTPUT_UNMUTE_BIT | 0x40u, MockDrvMbexp_GetByte0());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_OUTPUT_UNMUTE_BIT | 0x40u, MockDrvMbexp_GetByte0());
 }
 
 void test_SvcInput_CloseRelayOutOfRangeRejectedWithoutWrite(void)

@@ -34,7 +34,7 @@ static void Loop(uint32_t ms)
 
 static uint8_t Relays(void)
 {
-    return (uint8_t)(MockDrvMbexp_GetByte0() & DRV_MBEXP_INPUT_MASK);
+    return (uint8_t)(MockDrvMbexp_GetByte0() & DRVMBEXP_INPUT_MASK);
 }
 
 static AppAudioCtrl_State_t State(void)
@@ -172,12 +172,12 @@ void test_AppAudio_AnalogSwitchOpensRelaysAndClosesNewAfterLongHold(void)
 void test_AppAudio_Minus6dBFollowsInputs4And5(void)
 {
     Playing(4u, 20u);
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
     TEST_ASSERT_EQUAL_HEX8(0x08u, Relays());
 
     TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetInput(5u));
     Loop(2200u);
-    TEST_ASSERT_EQUAL_HEX8(DRV_MBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
+    TEST_ASSERT_EQUAL_HEX8(DRVMBEXP_MINUS6DB_BIT, MockDrvMbexp_GetByte2());
 
     TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_SetInput(3u));
     Loop(2200u);
@@ -628,7 +628,7 @@ void test_AppAudio_MuteLockHoldsOutputMuteThroughUnmutesAndSwitches(void)
 {
     Playing(1u, 20u);
     SvcMute_LockMuted();
-    TEST_ASSERT_EQUAL_HEX8(0x00u, MockDrvMbexp_GetByte0() & DRV_MBEXP_OUTPUT_UNMUTE_BIT);
+    TEST_ASSERT_EQUAL_HEX8(0x00u, MockDrvMbexp_GetByte0() & DRVMBEXP_OUTPUT_UNMUTE_BIT);
 
     TEST_ASSERT_EQUAL(APPAUDIO_OK, AppAudioCtrl_ToggleUserMute());
     Loop(100u);

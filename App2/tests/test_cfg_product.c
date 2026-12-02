@@ -58,10 +58,26 @@ void test_CfgProduct_VoltageValuesAreLegacy(void)
     TEST_ASSERT_EQUAL_UINT8(0xFFu, CFG_PRODUCT_VOLTAGE_UNPROGRAMMED);
 }
 
+/* FR-204, 1.0 MB_IOexp_U26_Control.c:477: −6 dB på input 4 og 5 (D333: 3 og 4). */
+void test_CfgProduct_Minus6dbInputsAreFourAndFive(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(4u, CFG_PRODUCT_MINUS6DB_INP_A);
+    TEST_ASSERT_EQUAL_UINT8(5u, CFG_PRODUCT_MINUS6DB_INP_B);
+}
+
+/* FR-355, 1.0 ScreenAV_Setup.h:7-16: AV på input 3 og/eller 4 (D333: 2 og 3). */
+void test_CfgProduct_AvInputsAreThreeAndFour(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(3u, CFG_PRODUCT_AV_INP_FIRST);
+    TEST_ASSERT_EQUAL_UINT8(4u, CFG_PRODUCT_AV_INP_LAST);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_CfgProduct_VoltageValuesAreLegacy);
+    RUN_TEST(test_CfgProduct_Minus6dbInputsAreFourAndFive);
+    RUN_TEST(test_CfgProduct_AvInputsAreThreeAndFour);
     RUN_TEST(test_CfgProduct_InputCountIsEleven);
     RUN_TEST(test_CfgProduct_PhonoInputIsSix);
     RUN_TEST(test_CfgProduct_FirstDigitalInputIsUsbSeven);

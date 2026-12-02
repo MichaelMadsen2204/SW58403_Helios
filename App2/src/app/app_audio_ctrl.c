@@ -12,9 +12,12 @@
 #include "svc/svc_dac.h"
 #include <stddef.h>
 
-/* AV kan kun udpeges på input 3 og 4 (FR-355). */
-#define APPAUDIO_AV_FIRST_INP   3u
-#define APPAUDIO_AV_LAST_INP    4u
+/* AV kan kun udpeges på input 3 og 4 (FR-355). Én kilde: cfg_product. */
+#define APPAUDIO_AV_FIRST_INP   CFG_PRODUCT_AV_INP_FIRST
+#define APPAUDIO_AV_LAST_INP    CFG_PRODUCT_AV_INP_LAST
+
+_Static_assert(APPAUDIO_AV_MASK == ((1u << (APPAUDIO_AV_LAST_INP - APPAUDIO_AV_FIRST_INP + 1u)) - 1u),
+               "AV-masken skal have én bit pr. AV-input, bit 0 = første AV-input");
 
 static uint8_t s_curInp;           /* aktuelt input 1–11 (0 før første skift) */
 static uint8_t s_pendingInput;     /* mål for det igangværende skift (latest wins) */

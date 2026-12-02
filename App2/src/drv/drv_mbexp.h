@@ -23,14 +23,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define DRV_MBEXP_ADDR              0x23u   /* U26 */
+#define DRVMBEXP_ADDR              0x23u   /* U26 */
 
 /* Output-byte 0 (1.0: U26_OUT_INPUT_MASK og U26_OUT_MUTE_MASK). */
-#define DRV_MBEXP_INPUT_MASK        0x7Fu   /* bit 0–6: input-relæer, bit 6 = DAC-modulets udgang */
-#define DRV_MBEXP_OUTPUT_UNMUTE_BIT 0x80u   /* bit 7: 1 = unmute, 0 = output-mute */
+#define DRVMBEXP_INPUT_MASK        0x7Fu   /* bit 0–6: input-relæer, bit 6 = DAC-modulets udgang */
+#define DRVMBEXP_OUTPUT_UNMUTE_BIT 0x80u   /* bit 7: 1 = unmute, 0 = output-mute */
 
 /* Output-byte 2 (1.0: U26_OUT_MINUS6_MASK). */
-#define DRV_MBEXP_MINUS6DB_BIT      0x02u   /* bit 1: −6 dB-relæet er til */
+#define DRVMBEXP_MINUS6DB_BIT      0x02u   /* bit 1: −6 dB-relæet er til */
 
 typedef enum
 {
@@ -41,7 +41,7 @@ typedef enum
 } DrvMbexp_Status_t;
 
 /* Sæt input-relæerne (bit 0–6 i byte 0). Bit 7 (output-mute) bevares. mask uden for
-   DRV_MBEXP_INPUT_MASK giver DRVMBEXP_ERR_PARAM uden skrivning. Main-loop only (NFR-003). */
+   DRVMBEXP_INPUT_MASK giver DRVMBEXP_ERR_PARAM uden skrivning. Main-loop only (NFR-003). */
 DrvMbexp_Status_t DrvMbexp_SetInputRelay(uint8_t mask);
 
 /* −6 dB-relæet til eller fra (byte 2, bit 1). Main-loop only. */

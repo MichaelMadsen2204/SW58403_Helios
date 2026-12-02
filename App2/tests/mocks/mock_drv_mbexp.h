@@ -12,7 +12,7 @@
 #include "drv/drv_mbexp.h"
 #include <stdint.h>
 
-#define MOCK_DRV_MBEXP_LOG_SIZE 64u
+#define MOCK_DRVMBEXP_LOG_SIZE 64u
 
 typedef enum
 {

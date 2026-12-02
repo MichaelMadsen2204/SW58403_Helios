@@ -27,6 +27,7 @@
 #include <stdint.h>
 
 #include "cfg/cfg_product.h"
+#include "cfg/cfg_settings.h"
 
 typedef enum
 {
@@ -34,10 +35,10 @@ typedef enum
     APPAUDIO_REJECTED,     /* afvist af politik: ikke klar, findes ikke, hold, AV, grænse */
 } AppAudioCtrl_Status_t;
 
-/* AV-masken har 1.0's EEPROM-kodning (cfg_settings på #10): bit 0 = input 3, bit 1 = input 4. */
-#define APPAUDIO_AV_INP3   0x01u
-#define APPAUDIO_AV_INP4   0x02u
-#define APPAUDIO_AV_MASK   (APPAUDIO_AV_INP3 | APPAUDIO_AV_INP4)
+/* AV-masken har 1.0's EEPROM-kodning. Én kilde: cfg_settings (#10). */
+#define APPAUDIO_AV_INP3   CFG_SETTINGS_AV_INP3
+#define APPAUDIO_AV_INP4   CFG_SETTINGS_AV_INP4
+#define APPAUDIO_AV_MASK   CFG_SETTINGS_AV_MASK
 
 /* Level match findes for de analoge inputs 1–6 (FR-860). */
 #define APPAUDIO_LVLMATCH_COUNT  ((uint8_t)(CFG_PRODUCT_FIRST_DIGITAL_INP - 1u))

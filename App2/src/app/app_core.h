@@ -46,6 +46,7 @@ typedef enum
                                       AppCore_GetAcVerdict til UART (#11) og [BOOT]-linjen */
     APPCORE_AC_LEFT_MISSING,       /* fejl: leftPowerMissingScreen, intet relæ, ingen tænding */
     APPCORE_AC_WRONG_VOLTAGE,      /* fejl: wrongAcVoltageScreen, intet relæ, ingen tænding */
+    APPCORE_AC_SETTING_UNREADABLE, /* RØD: endnu ikke brugt */
 } AppCore_AcVerdict_t;
 
 typedef struct

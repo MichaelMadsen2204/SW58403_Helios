@@ -102,6 +102,11 @@ void MockDrvEeprom_FailReadsAtAddr(uint16_t addr)
     s_readFailAddr  = addr;
 }
 
+void MockDrvEeprom_ClearReadFail(void)
+{
+    s_readFailArmed = false;
+}
+
 static void Arm(uint16_t addr, uint32_t hit, bool writeData)
 {
     for (uint32_t i = 0u; i < MOCK_DRV_EEPROM_MAX_FAILS; ++i)

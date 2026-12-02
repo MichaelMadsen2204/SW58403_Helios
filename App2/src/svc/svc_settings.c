@@ -387,7 +387,7 @@ SvcSettings_Status_t SvcSettings_SaveBootCount(uint16_t count)
 {
     if (count > SVCSETTINGS_BOOTCOUNT_MAX)
     {
-        return SVCSETTINGS_ERR_PARAM;   /* 0xFFFF er "tom" og ville blive læst som 0 */
+        return SVCSETTINGS_ERR_PARAM;   /* SVCSETTINGS_BOOTCOUNT_EMPTY ville blive læst som 0 */
     }
     /* Ingen persist-guard (se svc_settings.h). Pakkes eksplicit LSB-først som 1.0: layoutet er en
        kontrakt mod enheder i marken og må ikke afhænge af CPU'ens endianness. */
@@ -413,7 +413,7 @@ SvcSettings_Status_t SvcSettings_LoadBootCount(uint16_t* count)
     const uint16_t v = (uint16_t)((uint16_t)raw[0] | ((uint16_t)raw[1] << 8));
     /* To slettede bytes = aldrig skrevet = nul tændinger. Grænsen SVCSETTINGS_BOOTCOUNT_MAX ligger
        netop én under, så en mættet tæller ikke kan forveksles med en tom. */
-    *count = (v == 0xFFFFu) ? 0u : v;
+    *count = (v == SVCSETTINGS_BOOTCOUNT_EMPTY) ? 0u : v;
     return SVCSETTINGS_OK;
 }
 

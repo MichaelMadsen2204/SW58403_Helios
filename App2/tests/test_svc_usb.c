@@ -630,6 +630,24 @@ void test_Behandlingstid_IngenLinjeUdenBehandling(void)
     TEST_ASSERT_EQUAL_size_t(1u, LogCount("[USB] behandling "));
 }
 
+/* ===== Mockens kontrakt (review af PR #41) ================================ */
+
+void test_MockWriteTextFile_ForStorTekst_GiverTooLargeUdenAtTrunkere(void)
+{
+    /* Som den rigtige driver (drv_usbmsd.h): over DRVUSBMSD_TEXTFILE_MAX afvises, før sticken røres.
+       En mock, der trunkerer tavst, kunne skjule en for lang kvittering. */
+    static char s_big[DRVUSBMSD_TEXTFILE_MAX + 2u];
+    memset(s_big, 'A', DRVUSBMSD_TEXTFILE_MAX + 1u);
+    s_big[DRVUSBMSD_TEXTFILE_MAX + 1u] = '\0';
+
+    TEST_ASSERT_EQUAL(DRVUSBMSD_ERR_TOO_LARGE, DrvUsbmsd_WriteTextFile("/mnt/myDrive1/584_ACK.RTF", s_big));
+    TEST_ASSERT_EQUAL_STRING("", MockDrvUsbmsd_GetLastWrittenText());
+
+    s_big[DRVUSBMSD_TEXTFILE_MAX] = '\0';   /* præcis maks. er tilladt */
+    TEST_ASSERT_EQUAL(DRVUSBMSD_OK, DrvUsbmsd_WriteTextFile("/mnt/myDrive1/584_ACK.RTF", s_big));
+    TEST_ASSERT_EQUAL_size_t(DRVUSBMSD_TEXTFILE_MAX, strlen(MockDrvUsbmsd_GetLastWrittenText()));
+}
+
 /* ===== Videreførsel til driveren ========================================= */
 
 void test_RequestBusEnable_NaarDriveren(void)
@@ -690,5 +708,6 @@ int main(void)
     RUN_TEST(test_Behandlingstid_IngenLinjeUdenBehandling);
     RUN_TEST(test_RequestBusEnable_NaarDriveren);
     RUN_TEST(test_Tick_DriverAltidDriverensTick);
+    RUN_TEST(test_MockWriteTextFile_ForStorTekst_GiverTooLargeUdenAtTrunkere);
     return UNITY_END();
 }

@@ -1,6 +1,7 @@
 /*
  * mock_drv_usbmsd.c — host-implementation af drv_usbmsd-API'et (se mock_drv_usbmsd.h).
- * [D333] tests/mocks/mock_drv_usbmsd.c @ fe1787d uændret.
+ * [D333] tests/mocks/mock_drv_usbmsd.c @ fe1787d. Eneste ændring: WriteTextFile afviser tekst over
+ * DRVUSBMSD_TEXTFILE_MAX med ERR_TOO_LARGE som den rigtige driver (review af PR #41).
  */
 #include "mock_drv_usbmsd.h"
 
@@ -72,6 +73,11 @@ DrvUsbmsd_Status_t DrvUsbmsd_WriteTextFile(const char* path, const char* text)
 {
     ++s_writeCount;
     (void)snprintf(s_lastWritePath, sizeof s_lastWritePath, "%s", (path != NULL) ? path : "");
+    if ((text != NULL) && (strlen(text) > DRVUSBMSD_TEXTFILE_MAX))
+    {
+        /* Som den rigtige driver: afvist, før sticken røres. Ingen tavs trunkering (review af #41). */
+        return DRVUSBMSD_ERR_TOO_LARGE;
+    }
     (void)snprintf(s_lastWritten, sizeof s_lastWritten, "%s", (text != NULL) ? text : "");
     return s_writeStatus;
 }

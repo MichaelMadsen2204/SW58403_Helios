@@ -232,6 +232,35 @@ void test_VoltageSkrivefejl_GiverErrorUdenAction(void)
     TEST_ASSERT_FALSE(AckHas("ACTION"));
 }
 
+void test_VoltageTavstIkkeSkrevet_GiverErrorOgViserDenLaesteVaerdi(void)
+{
+    /* SVC-004: kvitteringen siger aldrig en værdi, der ikke er gemt. En celle, der melder OK uden at
+       tage imod data, opdages ved tilbagelæsningen. */
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_HIGH);
+    MockDrvEeprom_IgnoreWritesAtAddr(DRV_EEPROM_ADDR_VOLTAGE);
+
+    Run("VOLTAGE=LOW\r\n");
+
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
+    TEST_ASSERT_TRUE(AckHas("VOLTAGE SETTING: HIGH\r\n"));
+    TEST_ASSERT_TRUE(AckHas("STATUS: ERROR\r\nERROR: EEPROM verify failed: VOLTAGE\r\n"));
+    TEST_ASSERT_FALSE(AckHas("ACTION"));
+}
+
+void test_VoltageTilbagelaestAndenVaerdi_VisesOgGiverError(void)
+{
+    /* Tilbagelæsningen giver hverken den gamle eller den ønskede værdi: kvitteringen viser den læste. */
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_HIGH);
+    MockDrvEeprom_IgnoreWritesAtAddr(DRV_EEPROM_ADDR_VOLTAGE);
+    MockDrvEeprom_SetByteAfterReadHit(DRV_EEPROM_ADDR_VOLTAGE, 1u, 0x5Au);   /* ændrer sig efter 1. læsning */
+
+    Run("VOLTAGE=LOW\r\n");
+
+    TEST_ASSERT_TRUE(AckHas("VOLTAGE SETTING: UNKNOWN (0x5A)\r\n"));
+    TEST_ASSERT_TRUE(AckHas("STATUS: ERROR\r\nERROR: EEPROM verify failed: VOLTAGE\r\n"));
+    TEST_ASSERT_FALSE(AckHas("ACTION"));
+}
+
 void test_VoltageLaesefejl_IntetUdfoeres(void)
 {
     /* Kan den gemte værdi ikke læses, kan "kun ved ændring" ikke afgøres, så intet skrives (§9.54). */
@@ -357,6 +386,53 @@ void test_Utf8Bom_AfvisesSomUgyldigLinje1(void)
     Run("\xEF\xBB\xBF" "VOLTAGE=LOW\r\n");
     TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
     TEST_ASSERT_TRUE(AckHas("ERROR: Invalid command at line 1: ???VOLTAGE=LOW\r\n"));
+}
+
+/* 1.0-kompatibilitet (review af PR #41): eksisterende 1.0-skabeloner skal virke. 1.0's parse_kv
+   (v1.0 app_usb_cmd.c:87-96) springer linjer over, der starter med '#' eller ';', skiller nøgle og
+   værdi ved ':', '=' eller mellemrum, og giver en tom værdi til FW:. */
+void test_10Kommentarlinjer_IgnoreresMenTaellerMed(void)
+{
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_HIGH);
+    Run("# Helios service\r\n  ; spænding\r\nVOLTAGE=LOW\r\nBAD\r\n");
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
+    TEST_ASSERT_TRUE(AckHas("ERROR: Invalid command at line 4: BAD\r\n"));
+}
+
+void test_10Kommentarlinjer_FilMedKunKommentarer_GiverNoCommandsFound(void)
+{
+    Run("# kun en kommentar\r\n;og en til\r\n");
+    TEST_ASSERT_TRUE(AckHas("ERROR: No commands found\r\n"));
+}
+
+void test_10MellemrumSomSkilletegn_Accepteres(void)
+{
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_HIGH);
+    Run("VOLTAGE LOW\r\nFW\r\n");
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_LOW, PeekVoltage());
+    TEST_ASSERT_TRUE(AckHas("STATUS: OK\r\nACTION: Power-cycle required\r\n"));
+}
+
+void test_10TabSomSkilletegn_Accepteres(void)
+{
+    SeedVoltage(CFG_PRODUCT_VOLTAGE_LOW);
+    Run("voltage\thigh\r\n");
+    TEST_ASSERT_EQUAL_UINT8(CFG_PRODUCT_VOLTAGE_HIGH, PeekVoltage());
+    TEST_ASSERT_TRUE(AckHas("STATUS: OK\r\n"));
+}
+
+void test_10FwOgBootMedTomVaerdi_Accepteres(void)
+{
+    SeedBootCount(4u);
+    Run("FW:\r\nBOOT=\r\nFW :  \r\n");
+    TEST_ASSERT_TRUE(AckHas("BOOT COUNTER: 4\r\n"));
+    TEST_ASSERT_TRUE(AckHas("STATUS: OK\r\n"));
+}
+
+void test_FwMedVaerdi_ErStadigUgyldig(void)
+{
+    Run("FW: 1.0\r\n");
+    TEST_ASSERT_TRUE(AckHas("ERROR: Invalid command at line 1: FW: 1.0\r\n"));
 }
 
 void test_TommeLinjerTaellerMedILinjenumre(void)
@@ -506,6 +582,8 @@ int main(void)
     RUN_TEST(test_ModstridendeVoltage_AfvisesUdenSkrivning);
     RUN_TEST(test_EnsVoltageToGange_ErIngenKonflikt);
     RUN_TEST(test_VoltageSkrivefejl_GiverErrorUdenAction);
+    RUN_TEST(test_VoltageTavstIkkeSkrevet_GiverErrorOgViserDenLaesteVaerdi);
+    RUN_TEST(test_VoltageTilbagelaestAndenVaerdi_VisesOgGiverError);
     RUN_TEST(test_VoltageLaesefejl_IntetUdfoeres);
     RUN_TEST(test_HeaderLaesefejl_GiverErrorOgReadErrorLinje);
     RUN_TEST(test_Boot_ViserTaelleren);
@@ -518,6 +596,12 @@ int main(void)
     RUN_TEST(test_UkendtLinje_IngenSideeffekterOgLinjenummer);
     RUN_TEST(test_NulIFilen_ErUgyldigLinjeUdenSideeffekter);
     RUN_TEST(test_Utf8Bom_AfvisesSomUgyldigLinje1);
+    RUN_TEST(test_10Kommentarlinjer_IgnoreresMenTaellerMed);
+    RUN_TEST(test_10Kommentarlinjer_FilMedKunKommentarer_GiverNoCommandsFound);
+    RUN_TEST(test_10MellemrumSomSkilletegn_Accepteres);
+    RUN_TEST(test_10TabSomSkilletegn_Accepteres);
+    RUN_TEST(test_10FwOgBootMedTomVaerdi_Accepteres);
+    RUN_TEST(test_FwMedVaerdi_ErStadigUgyldig);
     RUN_TEST(test_TommeLinjerTaellerMedILinjenumre);
     RUN_TEST(test_LFFil_ParsesSomCRLF);
     RUN_TEST(test_SidsteLinjeUdenLinjeskift_Udfoeres);

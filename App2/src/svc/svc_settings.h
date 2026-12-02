@@ -59,7 +59,10 @@ SvcSettings_Status_t SvcSettings_SaveInputName(uint8_t idx);
  * Ingen persist-guard: et selvstændigt felt uden for Page0, som [D333]. Save afviser
  * count > SVCSETTINGS_BOOTCOUNT_MAX med SVCSETTINGS_ERR_PARAM uden skrivning, for 0xFFFF er "tom" og
  * ville blive læst som 0. Load lader *count være urørt ved fejl. */
+#define SVCSETTINGS_BOOTCOUNT_EMPTY 0xFFFFu   /* to slettede bytes: aldrig skrevet */
 #define SVCSETTINGS_BOOTCOUNT_MAX   0xFFFEu
+_Static_assert(SVCSETTINGS_BOOTCOUNT_MAX == (SVCSETTINGS_BOOTCOUNT_EMPTY - 1u),
+               "en mættet tæller må ikke kunne forveksles med en tom");
 SvcSettings_Status_t SvcSettings_SaveBootCount(uint16_t count);
 SvcSettings_Status_t SvcSettings_LoadBootCount(uint16_t* count);
 

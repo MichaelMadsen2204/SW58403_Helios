@@ -1,7 +1,8 @@
 /*
  * mock_drv_usbmsd.h — host-mock af USB-host/MSD-wrapperen (drv/drv_usbmsd.h, #16).
  *
- * [D333] tests/mocks/mock_drv_usbmsd @ fe1787d uændret (issue-numrene nedenfor er [D333]'s).
+ * [D333] tests/mocks/mock_drv_usbmsd @ fe1787d (issue-numrene nedenfor er [D333]'s). WriteTextFile
+ * afviser som den rigtige driver tekst over DRVUSBMSD_TEXTFILE_MAX med ERR_TOO_LARGE.
  * Samme API som drv_usbmsd plus kontrol: testen bestemmer, om bussen er enabled, og kan tælle
  * RequestBusEnable- og Tick-kald. Med mount-generationen og ReadTextFile kan svc_usb's "én
  * behandling pr. mount" påstås, og med WriteTextFile og RemoveFile kvitteringsfilen.

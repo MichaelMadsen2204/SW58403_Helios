@@ -111,23 +111,34 @@ static void CopyPrintable(char* dst, const char* s, size_t len)
    ingen kommando og giver derfor APPUSBCMD_PARSE_INVALID. Det gælder også en UTF-8-BOM. */
 static AppUsbcmd_ParseResult_t ParseLine(const char* s, size_t len, AppUsbcmd_Request_t* req)
 {
-    /* Første '=' eller ':' skiller nøgle fra værdi (de to gælder begge). */
+    /* Første '=' eller ':' skiller nøgle fra værdi (de to gælder begge). Uden dem skiller første
+       mellemrum eller tab, som i 1.0's parse_kv (v1.0 app_usb_cmd.c:87-96), så "VOLTAGE LOW" fra en
+       1.0-skabelon virker. */
     size_t sep = 0u;
     while ((sep < len) && (s[sep] != '=') && (s[sep] != ':'))
     {
         ++sep;
     }
-    const bool hasValue = (sep < len);
+    if (sep == len)
+    {
+        sep = 0u;
+        while ((sep < len) && !IsBlank(s[sep]))
+        {
+            ++sep;
+        }
+    }
 
     const char* key = s;
     size_t keyLen = sep;
     Trim(&key, &keyLen);
 
-    const char* val = hasValue ? &s[sep + 1u] : s;
-    size_t valLen = hasValue ? (len - sep - 1u) : 0u;
+    const char* val = (sep < len) ? &s[sep + 1u] : s;
+    size_t valLen = (sep < len) ? (len - sep - 1u) : 0u;
     Trim(&val, &valLen);
 
-    if (!hasValue)
+    /* FW og BOOT har ingen værdi. En tom værdi ("FW:", "BOOT=") er 1.0's skabelon og gælder; en
+       værdi er en fejl, for hvad skulle den betyde? */
+    if (valLen == 0u)
     {
         if (EqualsUpper(key, keyLen, "FW"))   { return APPUSBCMD_PARSE_OK; }   /* FW står altid i kvitteringen */
         if (EqualsUpper(key, keyLen, "BOOT")) { req->boot = true; return APPUSBCMD_PARSE_OK; }
@@ -179,7 +190,11 @@ static void ParseAll(const char* text, size_t textLen, AppUsbcmd_Request_t* req,
         }
         Trim(&s, &len);
 
-        if (len > 0u)
+        /* Kommentarlinjer ('#' eller ';' som første tegn) ignoreres som i 1.0 (parse_kv), uanset
+           længde. De tæller med i linjenumrene, men ikke som kommandoer. */
+        const bool isComment = (len > 0u) && ((s[0] == '#') || (s[0] == ';'));
+
+        if ((len > 0u) && !isComment)
         {
             AppUsbcmd_ParseResult_t r = APPUSBCMD_PARSE_TOO_LONG;
             err->text[0] = '\0';   /* TOO_LONG må ikke arve forrige linjes tekst */
@@ -288,6 +303,13 @@ static const char* Execute(const AppUsbcmd_Request_t* req, bool* voltageChanged)
         if (SvcSettings_SaveVoltageSetting(req->voltage) != SVCSETTINGS_OK)
         {
             return "EEPROM write failed: VOLTAGE";
+        }
+        /* Læs tilbage (SVC-004): kvitteringen må aldrig sige en værdi, der ikke er gemt. En celle,
+           der melder OK uden at tage imod data, giver ERROR, og headeren viser den læste værdi. */
+        uint8_t readBack = CFG_PRODUCT_VOLTAGE_UNPROGRAMMED;
+        if ((SvcSettings_LoadVoltageSetting(&readBack) != SVCSETTINGS_OK) || (readBack != req->voltage))
+        {
+            return "EEPROM verify failed: VOLTAGE";
         }
         *voltageChanged = true;
     }

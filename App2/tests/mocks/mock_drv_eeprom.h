@@ -35,6 +35,10 @@ void MockDrvEeprom_FailWriteAtAddrHit(uint16_t addr, uint32_t hit);
    efter datafasen). Deler armeringspladserne med FailWriteAtAddrHit. */
 void MockDrvEeprom_FailWriteAfterDataAtAddrHit(uint16_t addr, uint32_t hit);
 
+/* Write- og Update-kald mod præcis denne start-adresse melder DRVEEPROM_OK uden at skrive (en celle,
+   der tavst ikke tager imod data; #16, SVC-004: kvitteringen viser den tilbagelæste værdi). */
+void MockDrvEeprom_IgnoreWritesAtAddr(uint16_t addr);
+
 /* Fjern alle skrive-armeringer, men behold indholdet (simulerer næste boot). */
 void MockDrvEeprom_ClearWriteFails(void);
 

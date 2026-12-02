@@ -10,7 +10,10 @@
  * EEPROM-sletning og ingen fabriksreset. 1.0's VOLT, 1 og 0 er ikke med.
  * Parser-regler ([D333]): én kommando pr. linje; tomme linjer ignoreres, men tæller med i
  * linjenumrene; mellemrum og tab trimmes; der skelnes ikke mellem store og små bogstaver; `=` og `:`
- * gælder begge; en linje over APPUSBCMD_LINE_MAX tegn afvises. Hele filen parses, før noget udføres:
+ * gælder begge; en linje over APPUSBCMD_LINE_MAX tegn afvises. Som i 1.0's parse_kv (v1.0
+ * app_usb_cmd.c:87-96), så eksisterende 1.0-skabeloner virker: en linje, der starter med `#` eller
+ * `;`, er en kommentar; uden `=` og `:` skiller første mellemrum eller tab; FW og BOOT må have en
+ * tom værdi ("FW:"). VOLTAGE læses tilbage efter skrivning (SVC-004). Hele filen parses, før noget udføres:
  * én ugyldig linje, en UTF-8-BOM eller en modstridende VOLTAGE giver STATUS: ERROR med linjenummer
  * og ingen sideeffekter. En tom fil giver "No commands found".
  *

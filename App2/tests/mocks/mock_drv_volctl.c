@@ -10,12 +10,16 @@ static DrvVolctl_Status_t    s_returnValue = DRVVOLCTL_OK;
 static uint32_t              s_failOnWrite = 0u;
 static DrvVolctl_Status_t    s_failStatus = DRVVOLCTL_OK;
 static DrvVolctl_Status_t    s_channelReturn[DRVVOLCTL_CH_COUNT];
+static uint32_t              s_channelFailEvery[DRVVOLCTL_CH_COUNT];
+static uint32_t              s_channelWrites[DRVVOLCTL_CH_COUNT];
 
 void MockDrvVolctl_Reset(void)
 {
     for (uint32_t c = 0u; c < (uint32_t)DRVVOLCTL_CH_COUNT; c++)
     {
         s_channelReturn[c] = DRVVOLCTL_OK;
+        s_channelFailEvery[c] = 0u;
+        s_channelWrites[c] = 0u;
     }
     for (uint32_t i = 0u; i < MOCK_DRV_VOLCTL_LOG_SIZE; i++)
     {
@@ -38,6 +42,15 @@ void MockDrvVolctl_SetChannelReturnValue(DrvVolctl_Channel_t ch, DrvVolctl_Statu
     if (ch < DRVVOLCTL_CH_COUNT)
     {
         s_channelReturn[ch] = value;
+    }
+}
+
+void MockDrvVolctl_SetChannelFailEvery(DrvVolctl_Channel_t ch, uint32_t n)
+{
+    if (ch < DRVVOLCTL_CH_COUNT)
+    {
+        s_channelFailEvery[ch] = n;
+        s_channelWrites[ch] = 0u;   /* mønstret tælles fra dette kald */
     }
 }
 
@@ -67,6 +80,10 @@ DrvVolctl_Status_t DrvVolctl_WriteRaw(DrvVolctl_Channel_t ch, uint8_t b1, uint8_
         s_log[s_writeCount].atMs = DrvTime_NowMs();
     }
     s_writeCount++;
+    if (ch < DRVVOLCTL_CH_COUNT)
+    {
+        s_channelWrites[ch]++;
+    }
 
     if ((s_failOnWrite != 0u) && (s_writeCount == s_failOnWrite))
     {
@@ -75,6 +92,11 @@ DrvVolctl_Status_t DrvVolctl_WriteRaw(DrvVolctl_Channel_t ch, uint8_t b1, uint8_
     if ((ch < DRVVOLCTL_CH_COUNT) && (s_channelReturn[ch] != DRVVOLCTL_OK))
     {
         return s_channelReturn[ch];
+    }
+    if ((ch < DRVVOLCTL_CH_COUNT) && (s_channelFailEvery[ch] != 0u)
+        && ((s_channelWrites[ch] % s_channelFailEvery[ch]) == 0u))
+    {
+        return DRVVOLCTL_ERR_I2C;
     }
     return s_returnValue;
 }

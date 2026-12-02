@@ -29,6 +29,11 @@ void MockDrvVolctl_SetReturnValue(DrvVolctl_Status_t value);
    så kanalen bruger SetReturnValue igen. FailOnNthWrite har forrang. */
 void MockDrvVolctl_SetChannelReturnValue(DrvVolctl_Channel_t ch, DrvVolctl_Status_t value);
 
+/* Fejl på hver n-te skrivning til kanalen (tælles pr. kanal fra dette kald, 1-baseret). n = 2 giver
+   OK, fejl, OK, fejl … (en expander, der ACK'er første skrivning i en sekvens og NAK'er den
+   næste). n = 0 slår det fra. SetChannelReturnValue og FailOnNthWrite har forrang. */
+void MockDrvVolctl_SetChannelFailEvery(DrvVolctl_Channel_t ch, uint32_t n);
+
 /* Fejl på ét bestemt kald (1-baseret, samme tæller som GetWriteCount). n = 0 slår det fra. */
 void MockDrvVolctl_FailOnNthWrite(uint32_t n, DrvVolctl_Status_t status);
 

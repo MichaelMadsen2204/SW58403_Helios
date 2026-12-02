@@ -56,7 +56,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - FR-108: ulæselig spændingssetting giver fejlskærm
    - `app_error` ud af lagtabellen (§3) og #14
    - FR-830: budgettet bag E21/E22 = `svc_volume`'s genforsøg af failsafe hvert 500 ms, 10 forsøg
-     (≥ 4,5 s), en fejl tæller højst én gang pr. 500 ms, og kun volumenskrivninger til U16/U20 tæller
+     (≥ 4,5 s), en fejl tæller højst én gang pr. 500 ms, og kun volumenskrivninger til U16/U20 tæller.
+     Afvigelser fra D333 #235:
+     - forsøgene er genforsøg af failsafe under drift, ikke init-forsøg
+     - en død kanal er låst til Init
+     - kendt begrænsning: er begge døde, vises kun E21
    - FR-881: fade ind i ON3 og ud i ON6 (1.0)
    - §4.6: reg 83 = 0x01, edge-reg 0x60 skrives ikke, reg 89 én gang, init kun I2S, reg 58 = 0x01
    - GUI-002: navnevalidering = tastaturets tegnsæt, og navnefonten skal have dem alle
@@ -107,12 +111,22 @@ grøn i CI (`98753c1`). Kun host. Lokalt er der kompileret, og vagterne er kørt
   volumenskrivningerne tæller mod E21/E22. U26 dækkes af E11–E13.
 - **Budgettet:** `svc_volume` prøver nu en fejlet failsafe igen hvert `CFG_HEALTH_EXPANDER_RETRY_MS`
   (500 ms) i stedet for kun én gang. Hver fejlet skrivning tæller for U16 eller U20, højst én gang
-  pr. 500 ms, og en OK-skrivning nulstiller kanalen. Ved forsøg nr. 10 er kanalen død
-  (`SvcVolume_IsExpanderDead`), præcis 4,5 s efter første fejl på U16. Herefter stopper
+  pr. 500 ms. Tællingen nulstilles, når kanalens sidste skrivning i en sekvens (fase 3) lykkes.
+  Ved forsøg nr. 10 er kanalen død (`SvcVolume_IsExpanderDead`), tidligst 4,5 s efter første fejl.
+  Præcis 4,5 s gælder for U16, når første skrivning fejler. For U20 er det ca. 9 × 502 ms, fordi
+  L skrives først. Herefter stopper
   genforsøgene, og kun `Init` rydder. Loftet på én tælling pr. 500 ms holder `T_bus < budget`
   (`_Static_assert` i `app_health.c`), selvom brugeren drejer hurtigt.
 - Et ventende genforsøg tæller ikke i `SvcVolume_IsBusy`, fordi `svc_mute` venter på den.
 - Koblingen `SvcVolume_IsExpanderDead` → `expanderDeadL/R` sker i kompositionsroden (gæld: #19).
+- **Uafhængigt review af PR #46:** Der var ingen kritiske fund. Disse er rettet:
+  - A1: tællingen blev nulstillet ved hver OK-skrivning. En expander, der ACK'er fase 1 og NAK'er
+    fase 2, ville så aldrig dø, og resultatet var permanent mute uden fejlkode.
+  - A3–A5 og O3: testhuller lukket.
+  - O1: kommentarer rettet.
+
+  **Beslutning (A2):** Er både U16 og U20 døde, vises kun E21, fordi sekvensen skriver U16 først
+  og afbrydes. Det accepteres som kendt begrænsning i FR-830.
 
 ### 2026-12-02 (Svar på de åbne spørgsmål)
 

@@ -9,6 +9,15 @@
  *            skrivning ventes TIM-09 (legacy `Level_Control.c:125-165`).
  *   SETTLE — efter en fejlet skrivning ventes TIM-09, før failsafe-sekvensen starter.
  *
+ * Genforsøg af failsafe (s_retryArmed, budgettet pr. expander, #14) er en udskudt anmodning med
+ * timer, ikke en egen tilstand (CONVENTIONS §3 form 3a):
+ *   sættes  — i EnterFault, når den fejlede sekvens selv var failsafe, og ingen kanal er død,
+ *   ryddes  — af Init, af FinishSequence (en sekvens lykkedes) og af EnterFault ved en fejl i en
+ *             anden sekvens (så er failsafe allerede ventende),
+ *   forbruges — i Tick, når maskinen er i IDLE, og CFG_HEALTH_EXPANDER_RETRY_MS er gået siden
+ *             den seneste talte fejl. Det bliver til s_failsafePending.
+ *   Den tæller ikke i IsBusy, så svc_mute ikke venter på kadencen.
+ *
  * IR slås ikke fra under sekvensen (FR-301, §9.12): bus-guarden ligger i IR-driveren.
  */
 #include "svc_volume.h"
@@ -45,8 +54,9 @@ static uint32_t          s_lastWriteMs;
 /* Ventende anmodning fra Request*(); seneste vinder (NFR-004). Ryddes af Init, af en fejl
    (forældet anmodning droppes) og når den startes i Tick. */
 static SvcVolume_Req_t   s_pending;
-/* Failsafe har forrang for s_pending. Sættes kun ved en fejl i en sekvens, der ikke selv er
-   failsafe (så forsøges den højst én gang pr. fejl); ryddes af Init og når den startes. */
+/* Failsafe har forrang for s_pending. Sættes ved en fejl i en sekvens, der ikke selv er
+   failsafe, og af et genforsøg, når kadencen er gået (s_retryArmed); ryddes af Init og når den
+   startes. */
 static bool              s_failsafePending;
 static SvcVolume_Req_t   s_running;
 
@@ -68,8 +78,9 @@ static bool                s_faultEvent;   /* læs og ryd, se SvcVolume_TakeFaul
 
 /* Budgettet pr. expander (FR-830, #14, D333 #235). En fejlet skrivning tæller for den kanal,
    der fejlede, men højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS, så hurtige brugertrin ikke
-   bruger budgettet før tid (T_bus < budgettet, app_health). En OK-skrivning til kanalen
-   nulstiller tællingen. Ved CFG_HEALTH_EXPANDER_ATTEMPTS er kanalen død til Init. */
+   bruger budgettet før tid (T_bus < budgettet, app_health). Tællingen nulstilles først, når
+   kanalens sidste skrivning i en sekvens (fase 3) lykkes, så en expander, der ACK'er fase 1 og
+   NAK'er fase 2, stadig dør (review A1 på PR #46). Ved CFG_HEALTH_EXPANDER_ATTEMPTS er kanalen død til Init. */
 _Static_assert((CFG_HEALTH_EXPANDER_ATTEMPTS >= 2u) && (CFG_HEALTH_EXPANDER_ATTEMPTS <= UINT8_MAX),
                "svc_volume: expander-budgettet skal passe i uint8_t og give mindst ét genforsøg");
 static uint8_t  s_failCount[SVCVOLUME_CH_COUNT];
@@ -268,7 +279,10 @@ static void WriteStep(void)
         EnterFault();
         return;
     }
-    s_failCount[ch] = 0u;
+    if (phase == 2u)
+    {
+        s_failCount[ch] = 0u;   /* kanalens sidste skrivning i sekvensen: hele forsøget lykkedes */
+    }
     s_mbbStep++;
 }
 

@@ -20,10 +20,12 @@
  * SvcVolume_GetStatus() og rapporterer SvcVolume_TakeFault() opad.
  *
  * Budget pr. expander (FR-830, #14, som D333 #235): Hver fejlet skrivning tæller for den kanal,
- * der fejlede (U16 venstre, U20 højre), højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS. En
- * OK-skrivning til kanalen nulstiller tællingen. Ved CFG_HEALTH_EXPANDER_ATTEMPTS talte fejl i
+ * der fejlede (U16 venstre, U20 højre), højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS.
+ * Tællingen nulstilles, når kanalens sidste skrivning i en sekvens (fase 3) lykkes. Ved CFG_HEALTH_EXPANDER_ATTEMPTS talte fejl i
  * træk er kanalen død (IsExpanderDead), tidligst CFG_HEALTH_EXPANDER_BUDGET_MS efter første fejl,
  * og genforsøgene stopper. Brugerens anmodninger skrives stadig. Kun Init rydder den døde kanal.
+ * Kendt begrænsning (beslutning 2026-12-02): Sekvensen skriver U16 først og afbrydes ved første
+ * fejl, så er begge expandere døde, bliver kun U16 talt, og kun E21 vises (FR-830).
  * Audio-sekvensernes fejl (input-relæer, −6 dB, output-mute på U26) tæller ikke her; U26 er E13
  * (beslutning 2026-12-02 på #14).
  *

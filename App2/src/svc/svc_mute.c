@@ -504,7 +504,10 @@ void SvcMute_Tick(void)
                imens. Relæerne åbnes bagefter under alle omstændigheder (NFR-005).
                Ingen egen timeout her eller i WAIT_RESTORE (som D333): svc_volume's busy er bundet
                af konstruktion (højst én sekvens og ét failsafe-forsøg á 6 skrivninger med
-               TIM-09, og drv_volctl har timeout, NFR-012). */
+               TIM-09, og drv_volctl har timeout, NFR-012). Fejler failsafe, venter svc_volume's
+               genforsøg uden at være busy (budgettet pr. expander, #14), så ventetiden her er
+               stadig bundet. Et genforsøg kan dog fyre i samme vindue og forlænge det med én
+               sekvens. */
             if (!OpVolumeBusy())
             {
                 EnterState(SVCMUTE_ST_VOL0_SETTLE);

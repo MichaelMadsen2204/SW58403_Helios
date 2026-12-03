@@ -3,8 +3,8 @@
  *
  * Seam (PRD §9.43, [D333] drv_eeprom @ fe1787d): Produktionskoden kender kun denne header. På
  * target leveres funktionerne af drv_eeprom.c (side- og bloksplit, ACK-poll, retries og
- * statuskoder efter FR-1001, NFR-011/012). Den kommer med target-wiringen (#19). På host linkes
- * tests/mocks/mock_drv_eeprom.c i stedet. Headeren må derfor ikke inkludere Harmony.
+ * statuskoder efter FR-1001, NFR-011/012). På host linkes tests/mocks/mock_drv_eeprom.c i stedet.
+ * Headeren må derfor ikke inkludere Harmony.
  *
  * Chip (PRD §4.11, bekræftet af Michael 2026-11-27): 24LC04B, 512 B, 16 B sider, 1-byte
  * word-adresse og to 256 B blokke valgt via device-adressen (0x50 = 0x000–0x0FF, 0x51 =

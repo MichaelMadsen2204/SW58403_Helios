@@ -8,6 +8,7 @@
 #include "svc_system.h"
 #include "drv/drv_sysio.h"
 #include "drv/drv_i2c2.h"
+#include "drv/drv_uart1.h"
 #include "cfg/cfg_product.h"
 
 /* Antal sande samples ud af SVCSYSTEM_AC_SAMPLE_COUNT fra en AC-indgang. */
@@ -62,4 +63,23 @@ bool SvcSystem_IsBootloaderRequested(void)  { return DrvSysio_GetActivateBootloa
 void SvcSystem_SetIrSource(bool front)      { DrvSysio_SetIrSource(front); }
 void SvcSystem_InitControlBus(void)         { DrvI2C2_Init(); }
 void SvcSystem_SoftwareReset(void)          { DrvSysio_SoftwareReset(); }
+
+void SvcSystem_EnterDeepSleep(void)
+{
+    /* accepteret-tab: en død TX giver timeout, og sleep går alligevel i gang. Linjen er diagnostik,
+       og standby må ikke afhænge af UART'en. */
+    (void)DrvUart1_DrainTx();
+    DrvSysio_EnterDeepSleep();
+}
+
+void SvcSystem_IdleArm(void)
+{
+    /* accepteret-tab: som ved deep sleep. */
+    (void)DrvUart1_DrainTx();
+    DrvSysio_IdleArm();
+}
+
+void SvcSystem_IdleWait(void)               { DrvSysio_IdleWait(); }
+bool SvcSystem_IdleWoken(void)              { return DrvSysio_IdleWoken(); }
+void SvcSystem_IdleDisarm(void)             { DrvSysio_IdleDisarm(); }
 void SvcSystem_ResetToBootloader(void)      { DrvSysio_ResetToBootloader(); }

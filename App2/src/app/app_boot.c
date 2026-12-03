@@ -7,6 +7,7 @@
  */
 #include "app_boot.h"
 #include "app_link12v.h"
+#include "app_ir.h"
 #include "svc/svc_system.h"
 #include "svc/svc_debounce.h"
 #include "drv/drv_time.h"
@@ -139,4 +140,34 @@ AppBoot_Decision_t AppBoot_GetDecision(void)
 AppBoot_Cause_t AppBoot_GetCause(void)
 {
     return s_cause;
+}
+
+AppBoot_Standby_t AppBoot_StandbyMode(void)
+{
+    return (AppLink12v_IsBlocked() && AppLink12v_IsActive()) ? APPBOOT_STANDBY_IDLE
+                                                             : APPBOOT_STANDBY_DEEP_SLEEP;
+}
+
+void AppBoot_EnterStandby(void)
+{
+    if (AppBoot_StandbyMode() == APPBOOT_STANDBY_IDLE)
+    {
+        AppIr_SetReceiverEnabled(true);
+        SvcSystem_IdleArm();
+        while (!SvcSystem_IdleWoken() && !AppIr_HasPendingFrame())
+        {
+            // CONVENTION-EXCEPTION: NFR-011, område 2 — selve sleep-kaldet er PRD §4.1's navngivne
+            // undtagelse. Løkken ligger kun i IDLE og fortsætter ved et vækkeflag (NFR-010).
+            SvcSystem_IdleWait();
+        }
+        SvcSystem_IdleDisarm();
+    }
+    else
+    {
+        AppIr_SetReceiverEnabled(false);
+        SvcSystem_EnterDeepSleep();
+        /* Kun her, hvis deep sleep ikke blev indtaget: vågen igen, så enheden kan tændes. */
+        AppIr_SetReceiverEnabled(true);
+    }
+    AppBoot_BeginAfterIdle();
 }

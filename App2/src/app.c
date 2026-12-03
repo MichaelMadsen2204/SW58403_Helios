@@ -7,9 +7,9 @@
  *
  * #18 (denne udgave): tænd og sluk med knap, IR og 12V-link, AC-check, boot-tæller, [BOOT] og
  * statuslinjerne #0:01; (ON7) og #0:00; (OFF3) på UART1 (FR-1201, FR-1202).
+ * Standby efter FR-120 (#18 5c): deep sleep eller IDLE via AppBoot_EnterStandby, når
+ * boot-beslutningen er SLEEP, og når svc_power er gået fra STOPPING til STANDBY.
  * Udeladt og markeret gæld:
- *   - sleep efter FR-120 (#18 5c). Indtil da forbliver enheden vågen i standby og søger videre
- *     efter en tænd-årsag (AppBoot_BeginAfterIdle).
  *   - audio, volumen, input, DAC, GUI, USB, green bias og app-delene af ON-trinene (#19–#23).
  *   - UART-kommandoerne `$x:vv;` (app_uartcmd) kommer med #19, hvor deps-tabellen kan udfyldes
  *     med rigtige funktioner. Vinduet i app_testcmd er lukket indtil da.
@@ -146,11 +146,29 @@ static void StartIfAcOk(void)
     SvcPower_RequestOn();
 }
 
-/* Overgange i svc_power: statuslinjerne og en ny boot-søgning efter sluk. */
+/* FR-120: deep sleep eller IDLE. Linjen fortæller bænken, hvilken. Efter IDLE (eller en deep sleep,
+ * der ikke blev indtaget) er søgningen startet, og en ny beslutning kan udføres. */
+static void EnterStandby(void)
+{
+    if (AppBoot_StandbyMode() == APPBOOT_STANDBY_IDLE)
+    {
+        DrvDbglog_Puts("[STBY] idle (link blokeret)\r\n");
+    }
+    else
+    {
+        DrvDbglog_Puts("[STBY] deep sleep\r\n");
+    }
+    AppBoot_EnterStandby();
+    DrvDbglog_Puts("[STBY] vaagen\r\n");
+    s_bootHandled = false;
+}
+
+/* Overgange i svc_power: statuslinjerne og standby efter sluk. */
 static void TrackPowerSteps(void)
 {
-    SvcPower_State_t state = SvcPower_GetState();
-    uint8_t          step  = SvcPower_GetStep();
+    SvcPower_State_t state     = SvcPower_GetState();
+    uint8_t          step      = SvcPower_GetStep();
+    SvcPower_State_t prevState = s_prevState;
 
     if ((state == s_prevState) && (step == s_prevStep))
     {
@@ -165,16 +183,14 @@ static void TrackPowerSteps(void)
     {
         SendPowerStatus(false);   /* OFF3 */
     }
-    else if ((state == SVCPOWER_STANDBY) && (s_prevState == SVCPOWER_STOPPING))
-    {
-        /* gæld: #18 (5c): sleep efter FR-120. Indtil da forbliver enheden vågen og søger videre
-           efter en tænd-årsag. AppLink12v_WantsOn holder blokeringen efter en manuel sluk. */
-        AppBoot_BeginAfterIdle();
-        s_bootHandled = false;
-    }
 
     s_prevState = state;
     s_prevStep  = step;
+
+    if ((state == SVCPOWER_STANDBY) && (prevState == SVCPOWER_STOPPING))
+    {
+        EnterStandby();   /* efter OFF4 (FR-120) */
+    }
 }
 
 void APP_Initialize(void)
@@ -238,8 +254,7 @@ void APP_Tasks(void)
         }
         else if (decision == APPBOOT_DECISION_SLEEP)
         {
-            /* gæld: #18 (5c): deep sleep eller IDLE efter FR-120. Indtil da: søg videre. */
-            AppBoot_BeginAfterIdle();
+            EnterStandby();
         }
         else
         {

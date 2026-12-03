@@ -18,7 +18,7 @@
  * tick, som guarden udløber, vinder årsagen.
  *
  * Ansvarsdeling: app_boot beslutter kun. Ved ON kører kalderen AC-checket (app_core) og derefter
- * SvcPower_RequestOn(); ved SLEEP går kalderen i deep sleep eller IDLE efter FR-120. Kalderen
+ * SvcPower_RequestOn(); ved SLEEP kalder kalderen AppBoot_EnterStandby (FR-120). Kalderen
  * ticker app_link12v før app_boot i samme gennemløb og afgør irPowerOn med app_ir (handlingen
  * APPIRCMD_ACT_POWER_ON i standby).
  *
@@ -62,3 +62,28 @@ void AppBoot_Tick(bool irPowerOn);
 
 AppBoot_Decision_t AppBoot_GetDecision(void);
 AppBoot_Cause_t    AppBoot_GetCause(void);   /* gyldig ved APPBOOT_DECISION_ON */
+
+/* --- Standby (FR-120, #18 5c) --- */
+
+typedef enum
+{
+    APPBOOT_STANDBY_DEEP_SLEEP = 0,   /* normalt: INT0 vækker, opvågning er et reset */
+    APPBOOT_STANDBY_IDLE,             /* manuel sluk med aktivt link: CN på knap og IR, INT0 på link-slip */
+} AppBoot_Standby_t;
+
+/* Hvilken standby FR-120 kræver nu: IDLE, når linket er blokeret af en manuel sluk og stadig er
+ * aktivt (1.0 On_Off_Control.c:1155), ellers deep sleep. */
+AppBoot_Standby_t AppBoot_StandbyMode(void);
+
+/*
+ * Gå i standby efter StandbyMode (kaldes, når beslutningen er SLEEP, eller svc_power er gået fra
+ * STOPPING til STANDBY).
+ *  - Deep sleep: IR-modtageren slås fra, så et ventende CN-flag ikke forhindrer sleep, og MCU'en går
+ *    i deep sleep. På target vender kaldet ikke tilbage. Gør det alligevel, slås IR til igen, og
+ *    søgningen startes, så enheden er vågen og kan tændes.
+ *  - IDLE: IR-modtageren slås til, og MCU'en ligger i IDLE, indtil INT0, knappens CN eller en
+ *    afkodet IR-frame har vækket den. Andre interrupts (systemets timere) giver bare en ny IDLE.
+ *    Bagefter startes søgningen (BeginAfterIdle), og en IR-frame ligger klar til app_ir.
+ * Blokerer kun i selve sleep-kaldene (PRD §4.1, NFR-011-undtagelsen).
+ */
+void AppBoot_EnterStandby(void);

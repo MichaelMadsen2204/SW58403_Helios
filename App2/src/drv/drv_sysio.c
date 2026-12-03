@@ -116,3 +116,69 @@ void DrvSysio_ResetToBootloader(void)
     }
     DrvSysio_SoftwareReset();
 }
+
+/* --- Standby (FR-120) --- */
+
+/* Sat af INT0 eller knappens CN under IDLE. Ryddes kun af IdleArm i main-loopen. */
+static volatile bool s_idleWake;
+
+static void DrvSysio_Int0Isr(EXTERNAL_INT_PIN pin, uintptr_t context)
+{
+    (void)pin;
+    (void)context;
+    s_idleWake = true;   /* NFR-010: kun et flag. plib'en har ryddet INT0IF */
+}
+
+static void DrvSysio_ButtonCnIsr(GPIO_PIN pin, uintptr_t context)
+{
+    (void)pin;
+    (void)context;
+    s_idleWake = true;   /* NFR-010: kun et flag. plib'en har læst porten og ryddet CNJIF */
+}
+
+/* INT0 på den valgte flanke med et ryddet flag, så en gammel flanke ikke vækker med det samme. */
+static void DrvSysio_ArmInt0(bool risingEdge)
+{
+    EVIC_ExternalInterruptDisable(EXTERNAL_INT_0);
+    (void)EVIC_ExternalInterruptCallbackRegister(EXTERNAL_INT_0, DrvSysio_Int0Isr, (uintptr_t)0);   /* ingen-fejlsti: false kun ved ugyldig pin, og INT0 er MCC's egen */
+    if (risingEdge) { INTCONSET = _INTCON_INT0EP_MASK; } else { INTCONCLR = _INTCON_INT0EP_MASK; }
+    EVIC_SourceStatusClear(INT_SOURCE_EXTERNAL_0);
+    EVIC_ExternalInterruptEnable(EXTERNAL_INT_0);
+}
+
+void DrvSysio_EnterDeepSleep(void)
+{
+    DrvSysio_ArmInt0(false);   /* faldende: knap, IR eller link bliver aktiv (1.0 On_Off_Control.c:1175) */
+    // CONVENTION-EXCEPTION: NFR-011, område 2 — selve sleep-kaldet er PRD §4.1's navngivne
+    // undtagelse. Opvågning fra deep sleep er et reset, så kaldet vender normalt ikke tilbage.
+    POWER_LowPowerModeEnter(LOW_POWER_DEEP_SLEEP_MODE);
+}
+
+void DrvSysio_IdleArm(void)
+{
+    s_idleWake = false;
+    DrvSysio_ArmInt0(true);    /* stigende: linket slippes (beslutning 2026-12-03, #18 5c) */
+    (void)GPIO_PinInterruptCallbackRegister(ON_OFF_BUTTON_PIN, DrvSysio_ButtonCnIsr, (uintptr_t)0);   /* ingen-fejlsti: false kun ved ugyldig pin, og pinnen er MCC's egen */
+    (void)ON_OFF_BUTTON_Get();  /* CN kører i mismatch-tilstand: læs porten, så kun en ny flanke tæller */
+    EVIC_SourceStatusClear(INT_SOURCE_CHANGE_NOTICE_J);
+    ON_OFF_BUTTON_InterruptEnable();
+}
+
+void DrvSysio_IdleWait(void)
+{
+    // CONVENTION-EXCEPTION: NFR-011, område 2 — selve sleep-kaldet er PRD §4.1's navngivne
+    // undtagelse. IDLE vender tilbage ved det næste interrupt.
+    POWER_LowPowerModeEnter(LOW_POWER_IDLE_MODE);
+}
+
+bool DrvSysio_IdleWoken(void)
+{
+    return s_idleWake;   /* én bool-læsning er atomar */
+}
+
+void DrvSysio_IdleDisarm(void)
+{
+    ON_OFF_BUTTON_InterruptDisable();
+    EVIC_ExternalInterruptDisable(EXTERNAL_INT_0);
+    INTCONCLR = _INTCON_INT0EP_MASK;
+}

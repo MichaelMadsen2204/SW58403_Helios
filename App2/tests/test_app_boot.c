@@ -12,6 +12,10 @@
 #include "svc/svc_debounce.h"
 #include "mock_drv_time.h"
 #include "mock_drv_sysio.h"
+#include "mock_drv_ir_rc5.h"
+#include "mock_drv_i2c2.h"
+#include "mock_drv_uart1.h"
+#include "app/app_ir.h"
 
 static uint32_t s_t0;   /* tidspunktet for Begin */
 
@@ -19,11 +23,15 @@ void setUp(void)
 {
     MockDrvTime_Reset();
     MockDrvSysio_Reset();
+    MockDrvIrRc5_Reset();
+    MockDrvI2C2_Reset();
+    MockDrvUart1_Reset();
     SvcPower_Init();
     s_t0 = 2000u;
     MockDrvTime_SetMs(s_t0);
     AppLink12v_Init();
     AppBoot_Init();
+    AppIr_Init();
 }
 
 void tearDown(void) {}
@@ -332,6 +340,70 @@ void test_Boot_NewBegin_RestartsGuard(void)
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_SLEEP, AppBoot_GetDecision());
 }
 
+/* ===================== Standby (FR-120, #18 5c) ===================== */
+
+void test_StandbyMode_Default_IsDeepSleep(void)
+{
+    TEST_ASSERT_EQUAL_INT(APPBOOT_STANDBY_DEEP_SLEEP, AppBoot_StandbyMode());
+}
+
+void test_StandbyMode_ActiveUnblockedLink_IsDeepSleep(void)
+{
+    MockDrvSysio_SetLink12V(true);
+    LoopEveryMs(0u, SVCDEBOUNCE_T_LINK12V_RISE_MS + 1u);
+    TEST_ASSERT_TRUE(AppLink12v_IsActive());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_STANDBY_DEEP_SLEEP, AppBoot_StandbyMode());
+}
+
+void test_StandbyMode_BlockedActiveLink_IsIdle(void)
+{
+    BlockLinkByManualOff();
+    TEST_ASSERT_EQUAL_INT(APPBOOT_STANDBY_IDLE, AppBoot_StandbyMode());
+}
+
+void test_EnterStandby_DeepSleep_SleepsWithIrOff_NoIdle(void)
+{
+    AppBoot_EnterStandby();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetDeepSleepCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetIdleArmCount());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvUart1_GetDrainCount());
+}
+
+void test_EnterStandby_DeepSleepReturns_AwakeAndSearching(void)
+{
+    /* Mocken vender tilbage fra deep sleep, som target kun gør, hvis sleep ikke blev indtaget. */
+    AppBoot_EnterStandby();
+    TEST_ASSERT_TRUE(MockDrvIrRc5_IsReceiverEnabled());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
+}
+
+void test_EnterStandby_Idle_WaitsUntilWokenThenSearches(void)
+{
+    BlockLinkByManualOff();
+    MockDrvSysio_SetIdleWakeAfterWaits(3u);
+
+    AppBoot_EnterStandby();
+
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetDeepSleepCount());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetIdleArmCount());
+    TEST_ASSERT_EQUAL_UINT32(3u, MockDrvSysio_GetIdleWaitCount());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetIdleDisarmCount());
+    TEST_ASSERT_FALSE(MockDrvSysio_IsIdleArmed());
+    TEST_ASSERT_TRUE(MockDrvIrRc5_IsReceiverEnabled());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
+}
+
+void test_EnterStandby_Idle_PendingIrFrameWakes(void)
+{
+    BlockLinkByManualOff();
+    MockDrvIrRc5_QueueCommand(12u, false);   /* KeyOnOff afkodet i CN-ISR'en */
+
+    AppBoot_EnterStandby();
+
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetIdleWaitCount());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetIdleDisarmCount());
+    TEST_ASSERT_TRUE(AppIr_HasPendingFrame());   /* framen ligger klar til app_ir */
+}
 int main(void)
 {
     UNITY_BEGIN();
@@ -357,5 +429,12 @@ int main(void)
     RUN_TEST(test_BootIdle_ButtonHeld_OnByButton);
     RUN_TEST(test_BootIdle_LinkUnblockedAndActiveAgain_OnByLink);
     RUN_TEST(test_Boot_NewBegin_RestartsGuard);
+    RUN_TEST(test_StandbyMode_Default_IsDeepSleep);
+    RUN_TEST(test_StandbyMode_ActiveUnblockedLink_IsDeepSleep);
+    RUN_TEST(test_StandbyMode_BlockedActiveLink_IsIdle);
+    RUN_TEST(test_EnterStandby_DeepSleep_SleepsWithIrOff_NoIdle);
+    RUN_TEST(test_EnterStandby_DeepSleepReturns_AwakeAndSearching);
+    RUN_TEST(test_EnterStandby_Idle_WaitsUntilWokenThenSearches);
+    RUN_TEST(test_EnterStandby_Idle_PendingIrFrameWakes);
     return UNITY_END();
 }

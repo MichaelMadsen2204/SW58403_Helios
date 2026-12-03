@@ -413,8 +413,27 @@ void test_Tick_StandbyOnOff_GivesPowerOn(void)
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_ON, AppIr_Tick(&s_ctx).kind);
 }
 
-int main(void)
+void test_SetReceiverEnabled_PassesToDriver(void)
 {
+    TEST_ASSERT_TRUE(MockDrvIrRc5_IsReceiverEnabled());   /* Init tænder den */
+    AppIr_SetReceiverEnabled(false);
+    TEST_ASSERT_FALSE(MockDrvIrRc5_IsReceiverEnabled());
+    AppIr_SetReceiverEnabled(true);
+    TEST_ASSERT_TRUE(MockDrvIrRc5_IsReceiverEnabled());
+}
+
+void test_HasPendingFrame_PeeksWithoutTaking(void)
+{
+    TEST_ASSERT_FALSE(AppIr_HasPendingFrame());
+    MockDrvIrRc5_QueueCommand(APPIRCMD_CMD_MUTE, false);
+    TEST_ASSERT_TRUE(AppIr_HasPendingFrame());
+    TEST_ASSERT_TRUE(AppIr_HasPendingFrame());   /* stadig der */
+    MockDrvTime_SetMs(T0_MS);
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_MUTE_TOGGLE, AppIr_Tick(&s_ctx).kind);
+    TEST_ASSERT_FALSE(AppIr_HasPendingFrame());
+}
+
+int main(void){
     UNITY_BEGIN();
     RUN_TEST(test_AppIr_NewPress_Accepted);
     RUN_TEST(test_AppIr_SameToggleNonVolume_Ignored);
@@ -448,5 +467,7 @@ int main(void)
     RUN_TEST(test_Tick_NoFrame_ReturnsNoneAndTouchesNothing);
     RUN_TEST(test_Tick_Frame_IsHandledLikeHandleFrame);
     RUN_TEST(test_Tick_StandbyOnOff_GivesPowerOn);
+    RUN_TEST(test_SetReceiverEnabled_PassesToDriver);
+    RUN_TEST(test_HasPendingFrame_PeeksWithoutTaking);
     return UNITY_END();
 }

@@ -28,6 +28,14 @@ static uint32_t      s_acDelayCount;
 static uint32_t      s_acDelayLastUs;
 static uint32_t      s_softwareResetCount;
 static uint32_t      s_bootloaderResetCount;
+static uint32_t      s_idleWakeAfter;
+static uint32_t      s_deepSleepCount;
+static uint32_t      s_idleArmCount;
+static uint32_t      s_idleWaitCount;
+static uint32_t      s_idleWaitsSinceArm;
+static uint32_t      s_idleDisarmCount;
+static bool          s_idleArmed;
+static bool          s_idleWoken;
 
 static void Record(MockDrvSysio_Pin_t pin, bool level)
 {
@@ -72,6 +80,14 @@ static bool SampleRead(SampleInput_t* in)
 
 void MockDrvSysio_Reset(void)
 {
+    s_idleWakeAfter     = 0u;
+    s_deepSleepCount    = 0u;
+    s_idleArmCount      = 0u;
+    s_idleWaitCount     = 0u;
+    s_idleWaitsSinceArm = 0u;
+    s_idleDisarmCount   = 0u;
+    s_idleArmed         = false;
+    s_idleWoken         = false;
     for (uint32_t i = 0u; i < (uint32_t)MOCKDRVSYSIO_PIN_COUNT; i++)
     {
         s_level[i]      = false;
@@ -147,3 +163,38 @@ void DrvSysio_AcSampleDelayUs(uint32_t us)
 
 void DrvSysio_SoftwareReset(void)          { s_softwareResetCount++; }
 void DrvSysio_ResetToBootloader(void)      { s_bootloaderResetCount++; }
+
+void     MockDrvSysio_SetIdleWakeAfterWaits(uint32_t n) { s_idleWakeAfter = n; }
+uint32_t MockDrvSysio_GetDeepSleepCount(void)   { return s_deepSleepCount; }
+uint32_t MockDrvSysio_GetIdleArmCount(void)     { return s_idleArmCount; }
+uint32_t MockDrvSysio_GetIdleWaitCount(void)    { return s_idleWaitCount; }
+uint32_t MockDrvSysio_GetIdleDisarmCount(void)  { return s_idleDisarmCount; }
+bool     MockDrvSysio_IsIdleArmed(void)         { return s_idleArmed; }
+
+void DrvSysio_EnterDeepSleep(void)   { s_deepSleepCount++; }   /* på target et reset; her vender den tilbage */
+
+void DrvSysio_IdleArm(void)
+{
+    s_idleArmCount++;
+    s_idleArmed         = true;
+    s_idleWoken         = false;
+    s_idleWaitsSinceArm = 0u;
+}
+
+void DrvSysio_IdleWait(void)
+{
+    s_idleWaitCount++;
+    s_idleWaitsSinceArm++;
+    if ((s_idleWakeAfter != 0u) && (s_idleWaitsSinceArm >= s_idleWakeAfter))
+    {
+        s_idleWoken = true;
+    }
+}
+
+bool DrvSysio_IdleWoken(void)        { return s_idleWoken; }
+
+void DrvSysio_IdleDisarm(void)
+{
+    s_idleDisarmCount++;
+    s_idleArmed = false;
+}

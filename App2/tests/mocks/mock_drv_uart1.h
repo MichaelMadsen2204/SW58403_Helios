@@ -43,3 +43,4 @@ size_t      MockDrvUart1_GetTxDropCount(void);
 /* TX-stall: PutByte opgiver hver byte med ERR_TX_TIMEOUT, som en død TX med UTXBF sat. */
 void     MockDrvUart1_SetTxStalled(bool stalled);
 uint32_t MockDrvUart1_GetTxTimeoutCount(void);
+uint32_t MockDrvUart1_GetDrainCount(void);   /* antal DrvUart1_DrainTx; svarer TIMEOUT, når TX er stallet */

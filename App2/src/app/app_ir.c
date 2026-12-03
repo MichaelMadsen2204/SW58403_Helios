@@ -71,6 +71,20 @@ AppIrcmd_Action_t AppIr_Tick(const AppIrcmd_Context_t* ctx)
     return AppIr_HandleFrame(cmd, toggle, ctx);
 }
 
+void AppIr_SetReceiverEnabled(bool enabled)
+{
+    // CONVENTION-EXCEPTION: eksklusiv driver-ejerskab i App-laget (§1, 0.27). Se begrundelsen
+    // ved DrvIrRc5_Init i AppIr_Init.
+    DrvIrRc5_SetReceiverEnabled(enabled);
+}
+
+bool AppIr_HasPendingFrame(void)
+{
+    // CONVENTION-EXCEPTION: eksklusiv driver-ejerskab i App-laget (§1, 0.27). Se begrundelsen
+    // ved DrvIrRc5_Init i AppIr_Init.
+    return DrvIrRc5_HasCommand();
+}
+
 uint32_t AppIr_GetLastAcceptMs(void)
 {
     return s_lastAcceptMs;

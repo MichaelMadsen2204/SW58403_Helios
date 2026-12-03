@@ -34,6 +34,19 @@ DrvUart1_Status_t DrvUart1_PutByte(uint8_t b)
     return DRVUART1_OK;
 }
 
+DrvUart1_Status_t DrvUart1_DrainTx(void)
+{
+    uint32_t t0 = SYS_TIME_CounterGet();
+    while (!UART1_TransmitComplete())
+    {
+        if (SYS_TIME_CountToMS(SYS_TIME_CounterGet() - t0) >= DRV_UART1_DRAIN_TIMEOUT_MS)
+        {
+            return DRVUART1_ERR_TX_TIMEOUT;
+        }
+    }
+    return DRVUART1_OK;
+}
+
 bool DrvUart1_RxReady(void)
 {
     return UART1_ReceiverIsReady();

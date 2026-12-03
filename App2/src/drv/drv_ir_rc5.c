@@ -217,4 +217,22 @@ bool DrvIrRc5_GetCommand(uint8_t* cmd, bool* toggle)
     return ready;
 }
 
+bool DrvIrRc5_HasCommand(void)
+{
+    return s_cmdReady;   /* én bool-læsning er atomar */
+}
+
+void DrvIrRc5_SetReceiverEnabled(bool enabled)
+{
+    if (enabled)
+    {
+        (void)IR_RC5_Get();   /* CN kører i mismatch-tilstand: læs porten, så kun en ny flanke tæller */
+        IR_RC5_InterruptEnable();
+    }
+    else
+    {
+        IR_RC5_InterruptDisable();
+    }
+}
+
 #endif /* UNIT_TEST */

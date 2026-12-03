@@ -14,3 +14,4 @@
 void    MockDrvIrRc5_Reset(void);                             /* tom kø, tællere = 0 */
 void    MockDrvIrRc5_QueueCommand(uint8_t cmd, bool toggle);  /* leveres af næste GetCommand */
 uint8_t MockDrvIrRc5_GetInitCount(void);                      /* antal DrvIrRc5_Init siden Reset */
+bool    MockDrvIrRc5_IsReceiverEnabled(void);                 /* CN-tilstand: Init og SetReceiverEnabled */

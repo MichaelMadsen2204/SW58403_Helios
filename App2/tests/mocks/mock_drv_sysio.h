@@ -67,3 +67,12 @@ uint32_t MockDrvSysio_GetAcSampleDelayCount(void);       /* antal DrvSysio_AcSam
 uint32_t MockDrvSysio_GetAcSampleDelayLastUs(void);      /* argumentet i seneste kald */
 uint32_t MockDrvSysio_GetSoftwareResetCount(void);
 uint32_t MockDrvSysio_GetBootloaderResetCount(void);
+
+/* Standby (FR-120). Opvågning fra IDLE simuleres: efter n IdleWait-kald bliver IdleWoken sand
+ * (n = 0: aldrig, så løkken styres af andre kilder). IdleArm rydder vækket som på target. */
+void     MockDrvSysio_SetIdleWakeAfterWaits(uint32_t n);
+uint32_t MockDrvSysio_GetDeepSleepCount(void);
+uint32_t MockDrvSysio_GetIdleArmCount(void);
+uint32_t MockDrvSysio_GetIdleWaitCount(void);
+uint32_t MockDrvSysio_GetIdleDisarmCount(void);
+bool     MockDrvSysio_IsIdleArmed(void);

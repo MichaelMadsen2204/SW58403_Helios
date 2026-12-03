@@ -48,6 +48,13 @@ void DrvIrRc5_Init(void);
  * gyldig frame (system 16) er klar siden sidste kald; ellers false. */
 bool DrvIrRc5_GetCommand(uint8_t* cmd, bool* toggle);
 
+/* Sand, når en afkodet frame venter (uden at hente den). Vækkekilde i IDLE (FR-120). */
+bool DrvIrRc5_HasCommand(void);
+
+/* CN på IR_RC5 til eller fra (FR-120, 1.0 On_Off_Control.c:1140, :1165): fra før deep sleep, så et
+ * ventende CN-flag ikke forhindrer den, og til i IDLE og vågen tilstand. Init slår den til. */
+void DrvIrRc5_SetReceiverEnabled(bool enabled);
+
 /* Suspendér eller genoptag sample-afkodningen i CN-ISR'en under I²C (bus-guard, §9.12). Tæller
  * dybde, så balancerede, nestede kald er sikre. En frame under suspension tabes; fjernbetjeningen
  * gentager. */

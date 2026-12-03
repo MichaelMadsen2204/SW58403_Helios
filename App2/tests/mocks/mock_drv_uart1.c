@@ -22,6 +22,7 @@ static size_t   s_txLen;
 static size_t   s_txDropped;
 static bool     s_txStalled;
 static uint32_t s_txTimeouts;
+static uint32_t s_drainCount;
 
 void MockDrvUart1_Reset(void)
 {
@@ -31,6 +32,7 @@ void MockDrvUart1_Reset(void)
     s_txDropped  = 0u;
     s_txStalled  = false;
     s_txTimeouts = 0u;
+    s_drainCount = 0u;
     memset(s_tx, 0, sizeof(s_tx));
 }
 
@@ -111,4 +113,12 @@ uint8_t DrvUart1_RxReadByte(void)
     uint8_t b = s_rxFifo[0].byte;
     RxPop();
     return b;
+}
+
+uint32_t MockDrvUart1_GetDrainCount(void) { return s_drainCount; }
+
+DrvUart1_Status_t DrvUart1_DrainTx(void)
+{
+    s_drainCount++;
+    return s_txStalled ? DRVUART1_ERR_TX_TIMEOUT : DRVUART1_OK;
 }

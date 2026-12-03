@@ -49,6 +49,20 @@ void SvcSystem_SetIrSource(bool front);
  * Kaldes én gang i APP_Initialize, før første I²C2-transfer. */
 void SvcSystem_InitControlBus(void);
 
+/* --- Standby (FR-120). Valget mellem deep sleep og IDLE og løkken ligger i app_boot. ---
+ * UART1 drænes før sleep, så den sidste linje (fx "#0:00;") er ude (PRD §4.1). */
+
+/* Deep sleep, vækkes af INT0. Opvågning er et reset. Vender kun tilbage, hvis MCU'en ikke kom i
+ * deep sleep. */
+void SvcSystem_EnterDeepSleep(void);
+
+/* IDLE i trin: Arm (dræn UART1, INT0 på link-slip, CN på knappen), Wait (én IDLE), Woken (INT0 eller
+ * knappen har fyret siden Arm), Disarm. */
+void SvcSystem_IdleArm(void);
+void SvcSystem_IdleWait(void);
+bool SvcSystem_IdleWoken(void);
+void SvcSystem_IdleDisarm(void);
+
 /* Software-reset (FR-108: match på fejlskærmen). Returnerer ikke på target. */
 void SvcSystem_SoftwareReset(void);
 

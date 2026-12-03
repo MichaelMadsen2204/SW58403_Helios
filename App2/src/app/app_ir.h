@@ -42,6 +42,12 @@ void AppIr_Init(void);
  */
 AppIrcmd_Action_t AppIr_Tick(const AppIrcmd_Context_t* ctx);
 
+/* IR-modtagerens CN til eller fra (FR-120): fra før deep sleep, til i IDLE og vågen. */
+void AppIr_SetReceiverEnabled(bool enabled);
+
+/* Sand, når en afkodet frame venter (vækkekilde i IDLE). Henter den ikke. */
+bool AppIr_HasPendingFrame(void);
+
 /*
  * Behandl én afkodet frame (kommando 0–127 og togglebit) i tilstanden ctx.
  * Rækkefølge: gating (FR-703, en blokeret frame rører ingen tilstand) → toggle/hold (FR-702)

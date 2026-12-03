@@ -9,11 +9,13 @@
 #include "cfg/cfg_product.h"
 #include "mock_drv_sysio.h"
 #include "mock_drv_i2c2.h"
+#include "mock_drv_uart1.h"
 
 void setUp(void)
 {
     MockDrvSysio_Reset();
     MockDrvI2C2_Reset();
+    MockDrvUart1_Reset();
 }
 
 void tearDown(void) {}
@@ -195,6 +197,43 @@ void test_InitControlBus_InitsI2c2OnceWithoutTransfer(void)
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C2_GetCount());
 }
 
+/* ===================== Standby (FR-120) ===================== */
+
+void test_EnterDeepSleep_DrainsUartThenSleeps(void)
+{
+    SvcSystem_EnterDeepSleep();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvUart1_GetDrainCount());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetDeepSleepCount());
+}
+
+void test_EnterDeepSleep_DeadTx_StillSleeps(void)
+{
+    MockDrvUart1_SetTxStalled(true);
+    SvcSystem_EnterDeepSleep();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetDeepSleepCount());
+}
+
+void test_IdleArm_DrainsUartThenArms(void)
+{
+    SvcSystem_IdleArm();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvUart1_GetDrainCount());
+    TEST_ASSERT_TRUE(MockDrvSysio_IsIdleArmed());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetDeepSleepCount());
+}
+
+void test_Idle_WaitWokenDisarm_PassThrough(void)
+{
+    MockDrvSysio_SetIdleWakeAfterWaits(2u);
+    SvcSystem_IdleArm();
+    SvcSystem_IdleWait();
+    TEST_ASSERT_FALSE(SvcSystem_IdleWoken());
+    SvcSystem_IdleWait();
+    TEST_ASSERT_TRUE(SvcSystem_IdleWoken());
+    SvcSystem_IdleDisarm();
+    TEST_ASSERT_FALSE(MockDrvSysio_IsIdleArmed());
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvSysio_GetIdleWaitCount());
+}
+
 void test_SoftwareReset_CallsDriverOnce(void)
 {
     SvcSystem_SoftwareReset();
@@ -233,6 +272,10 @@ int main(void)
     RUN_TEST(test_Inputs_PassThroughDriverLevels);
     RUN_TEST(test_SetIrSource_WritesIrSourcePin);
     RUN_TEST(test_InitControlBus_InitsI2c2OnceWithoutTransfer);
+    RUN_TEST(test_EnterDeepSleep_DrainsUartThenSleeps);
+    RUN_TEST(test_EnterDeepSleep_DeadTx_StillSleeps);
+    RUN_TEST(test_IdleArm_DrainsUartThenArms);
+    RUN_TEST(test_Idle_WaitWokenDisarm_PassThrough);
     RUN_TEST(test_SoftwareReset_CallsDriverOnce);
     RUN_TEST(test_ResetToBootloader_CallsDriverOnce);
     return UNITY_END();

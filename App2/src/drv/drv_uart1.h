@@ -34,6 +34,14 @@ typedef enum
  * returnerer ERR_TX_TIMEOUT, hvis byten opgives. Blokerer aldrig ud over timeouten. */
 DrvUart1_Status_t DrvUart1_PutByte(uint8_t b);
 
+/* Maks. ventetid på, at TX-FIFO'en og skifteregistret er tømt før sleep (FR-120). 8 bytes i FIFO'en
+ * tager ca. 0,7 ms ved 115200 baud, så grænsen nås kun med død TX-hardware. */
+#define DRV_UART1_DRAIN_TIMEOUT_MS     5u
+
+/* Vent, til alt sendt er ude af linjen (TRMT), højst DRV_UART1_DRAIN_TIMEOUT_MS. Undtagelse fra
+ * NFR-011, som PRD §4.1 nævner: kun før sleep. Returnerer DRVUART1_ERR_TX_TIMEOUT ved timeout. */
+DrvUart1_Status_t DrvUart1_DrainTx(void);
+
 /* RX-primitiver. Ingen af dem venter på hardware (CONVENTIONS §4). plib'ens UART1_Read er forbudt,
  * for den venter ubundet på URXDA.
  *   - RxReady:            ren statuslæsning (U1STA.URXDA): mindst én byte i hardware-FIFO'en.

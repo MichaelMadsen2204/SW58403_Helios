@@ -26,7 +26,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
   Alt er bevist på host (CI på ubuntu). App2 target-bygger grønt med XC32 4.60 og alle moduler i
   projektet (`feat/app2-target-build`, 2026-12-02), men intet kalder dem endnu. Target-driverne
-  `drv_time`, `drv_sysio`, `drv_uart1` og IR-ISR'en er skrevet (2026-12-03). På
+  `drv_time`, `drv_sysio`, `drv_uart1`, IR-ISR'en, `drv_i2c2` og `drv_eeprom` er skrevet og
+  target-bygget (2026-12-03), men ikke kaldt endnu. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
 - Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
@@ -72,12 +73,29 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    2. Gjort: `drv_time` og `drv_sysio` (`90c4b88`)
    3. Gjort: `drv_uart1` (`bcdf402`)
    4. Gjort: `drv_ir_rc5`'s sampling i CN-ISR'en (`e19d5aa`, PRD §9.20, ingen timer)
-   5. **Næste:** kompositionsroden i `app.c`. Linkerfejlene viser, hvad der ellers mangler (fx
-      `drv_mbexp`/`drv_i2c2`). Ejerskabet af touch-reset (RH6) skal afgøres: både
-      `DrvSysio_SetTouchReset` og MCC's `drv_touch_controller.c` styrer pinnen
+   5. Kompositionsroden, delt i tre (besluttet 2026-12-03):
+      - 5a. Gjort: `drv_i2c2` og `drv_eeprom` fra D333 (`82b7406`). `DrvI2C2_Init()` skal kaldes i
+        `APP_Initialize` før første transfer (MCC-004, se loggen)
+      - 5b. **Næste:** `app.c` med kun #18's skive:
+        - init: `DrvDbglog_Init`, `[BOOT]`-banner, `DrvI2C2_Init` + `DrvI2C2_SetBusGuard(DrvIrRc5_SuspendDecode)`,
+          `SvcSettings_Init`, `SvcPower_Init`, `AppCore_Init`, `AppBoot_Init` + `BeginAfterReset`,
+          `AppLink12v_Init`, `AppIr_Init`, `DrvIrRc5_Init`, `AppTestcmd_Init`, `AppUartcmd_Init(deps)`
+        - tick: `AppLink12v_Tick` → IR-frames (`DrvIrRc5_GetCommand` → `AppIr_HandleFrame` med
+          `AppIr_PowerFromSvc`) → `AppBoot_Tick(irPowerOn)` → ved ON: `AppCore_AcCheck`, ved
+          MATCH/SEED `AppCore_IncrementBootCount` og `SvcPower_RequestOn` → `SvcPower_Tick` →
+          `AppCore_Tick` → `AppTestcmd_Tick`
+        - `#0:01;` i ON7, `#0:00;` i OFF3 (svc_power.h's tabel). Sluk med knap, IR og link-flanke
+        - sleep midlertidigt udeladt: efter STOPPING → STANDBY kaldes `AppBoot_BeginAfterIdle`, og
+          enheden bliver vågen. Markeres `gæld: #18`
+        - audio, DAC, GUI, USB og green bias venter til #19–#23. Linkerfejlene viser, hvad
+          der ellers trækkes ind (fx `drv_mbexp`)
+      - 5c. Sleep efter FR-120: deep sleep (INT0) og IDLE (CN på knap og IR)
    6. bænk: knap, IR og UART-linjerne
 
-   Kompositionsroden i `app.c` mangler helt. Kontrakterne står i headerne (`gæld: #18`/`#19`):
+   Åbent: ejerskabet af touch-reset (RH6). Både `DrvSysio_SetTouchReset` og MCC's
+   `drv_touch_controller.c` styrer pinnen. Det bliver først aktuelt, når GUI'en kører (ON2).
+
+   Kontrakter fra headerne til senere (`gæld: #18`/`#19`):
    - `SetReady(true)` og straks derefter `SetInput`
    - `GuiBridge_Init` før registreringerne
    - `AppCore_IncrementBootCount` før `SvcPower_RequestOn`
@@ -118,6 +136,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-03 (#18 skridt 5a: drv_i2c2 og drv_eeprom)
+
+- Skridt 5 er delt i 5a (I²C2 og EEPROM), 5b (`app.c`) og 5c (sleep). Første kompositionsrod
+  holder enheden vågen i standby, så tænd/sluk og UART-linjerne kan bænktestes før sleep.
+- `drv_i2c2.c` fra D333 med timeout, 9-clock bus-clear (RA2/RA3), bus-guard og recovery.
+  Bus-tællere og registerdump (E11/E12, `$I:02;`) venter til #19. `drv_eeprom.c` er 1:1 fra D333.
+  Commit `82b7406`.
+- **MCC-004 i App2:** MCC har `DRV_I2C`-instanser på I2C1, I2C2 og I2C3, men kun touch (I2C1)
+  bruger `DRV_I2C`. Instansen på I2C2 registrerer sin handler i PLIB'ens callback-slot, og den
+  læser `transferObj->clientHandle` gennem NULL, når en direkte PLIB-transfer afsluttes. Ny
+  `DrvI2C2_Init()` registrerer en tom callback (1.0 gør det samme, `On_Off_Control.c:554`).
+  `I2C2_Initialize` rører ikke callbacken, så BusClear er sikker. Samme fælde venter på I2C3 (#19).
+- **MPLAB X 6.25:** To filer tilføjet i `configurations.xml` i hånden blev ikke kompileret,
+  heller ikke efter genåbning og Clean and Build. Makefilerne blev ikke genereret igen. Først
+  remove + add i IDE'en virkede. Filer føjes til projektet i IDE'en. Forslag om at udvide MCC-010
+  med det er ikke taget stilling til.
+- Target-bygget grønt, 0 warnings i egen kode, `.reset` = `0xBD000200`. MCC-warnings 667 → 701,
+  fordi `drv_i2c2.c` inkluderer `definitions.h` (34 pr. fil).
 
 ### 2026-12-03 (#18 skridt 2–4: target-drivere)
 

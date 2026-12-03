@@ -258,6 +258,14 @@ for koden. Modulopdelingen er vejledende. Forskelle fra [D333] står i klammer.
 
   - Alle kilder er dækket. `avenir48` mangler Æ, Ø, Å og `! ' ^ _ ~`, men viser kun store
     bogstaver, cifre og `%`.
+  - **Inputnavnenes tegnsæt er tastaturets** (beslutning 2026-12-02, #10): A–Z, 0–9, mellemrum,
+    `. + ! ' # % & / ( ) = ? ~ < > $ ; : , - _ ^` samt Å, Æ og Ø (`Screen_Qwerty_Keypad.c:32-37`).
+    - Tegnsættet står i én tabel i `cfg/`, som både tastaturet og valideringen bruger. `svc`
+      afhænger ikke af `gui`.
+    - Et navn valideres ved load mod tabellen. Et ugyldigt navn bliver til defaultnavnet.
+      Valideringen fanger korrupt EEPROM (0xFF, afbrudt skrivning), ikke tastaturet. Fyldbyten
+      efter et kort navn accepteres stadig.
+    - Fontene til inputnavne skal have alle tastaturets tegn (#21).
 - **GUI-001 (vedvarende valg-indikation, beslutning 2026-11-27):** Alle vælgerknapper bruger
   én teknik, som [D333]. Knappen er ikke toggleable. Valget vises ved at skifte released-image
   (valgt eller ikke valgt) ud fra modellens værdi, og det valgte valg i en eksklusiv vælger er
@@ -876,16 +884,17 @@ er tilsluttet, uden at se på lock.
 - FR-106 har derfor ingen fejl-triggere fra legacy.
 
 **Krav til 2.0.** Mekanismen er [D333]'s `drv_es9039`, `drv_ak4118`, `drv_u26`, `svc_dac` og
-`app_audio_ctrl` (§8). Registersekvenserne er legacy's, som [D333] har kopieret 1:1. Inputs,
-tabeller og tider er Helios' egne.
+`app_audio_ctrl` (§8). Registersekvenserne er [D333]'s, som næsten er legacy's. Hvor de to er
+uenige, gælder listen under FR-400. Inputs, tabeller og tider er Helios' egne.
 
 - **FR-203 (DAC-sekvens ved digitalt skift):** Sekvensen er en del af transition-mute'en
   (FR-202) og blokerer aldrig (NFR-011).
   1. DAC-kanalen mutes (register 86 = 0xFF), og ventetiden på 75 + 100 ms er tilstande.
-  2. **USB (input 7):** receiver = I2S, S/PDIF-valg = 0x04 og format = I2S-PCM.
+  2. **USB (input 7):** receiver = I2S, S/PDIF-valg = 0x04, format = I2S-PCM og BCK normal
+     (register 58 = 0x01), så et afbrudt S/PDIF-skift ikke efterlader BCK inverteret.
   3. **S/PDIF (input 8–11):** receiver = S/PDIF, register 89 = `(inp − 2) · 16 + 4`,
-     format = S/PDIF, DIR register 3 = `0x48 + inp − 8`, register 89 igen og
-     BCK-invert-toggle (2 × 5 ms) og 30 ms.
+     format = S/PDIF, DIR register 3 = `0x48 + inp − 8` og BCK-invert-toggle (2 × 5 ms) og
+     30 ms. Register 89 skrives én gang, som [D333]. Legacy skriver det igen.
   4. Kanalen efterlades mutet. Den unmutes kun i `svc_mute` (§9.13, FR-404).
 
   En fejlet skrivning prøves igen efter §9.19.
@@ -898,6 +907,17 @@ tabeller og tider er Helios' egne.
 
   Init blokerer i ca. 800 ms med watchdog-strobe under ventetiden, som [D333]. Det er en
   undtagelse fra NFR-011.
+
+  **Hvor [D333] og legacy er uenige** (beslutning 2026-12-02, #15):
+  - **Register 83 (volume-down-rate) = 0x01** som legacy (`Dac_Control.c:212`). [D333] skriver
+    0xFF, og forskellen i mute-rampen kan høres.
+  - **Edge-registeret 0x60 på DAC-modulets expander skrives ikke**, som [D333]. Legacy sætter
+    any-change på alle porte (`Dac_Control.c:1011-1016`).
+  - **Register 89 skrives én gang** ved S/PDIF-skift (FR-203), som [D333].
+  - **Init sætter kun I2S**, som [D333]. Legacy's `dacSetup()` sætter både S/PDIF og I2S
+    (`:214-216`).
+  - **Ny i 2.0:** Init skriver også register 58 = 0x01 (BCK normal). Det gør hverken [D333] eller
+    legacy (review af PR #43).
 - **FR-401 (PCM-filter):**
   - Filter 1–7 skrives til register 88 efter tabellen i §4.6. En ugyldig værdi giver
     filter 4.
@@ -1414,7 +1434,7 @@ beholder deres indstillinger. Auto Standby er den eneste nye byte.
 | 0x0F | reserveret. 1.0's defaults skriver 0 | 0 | |
 | 0x10–0x15 | level match for input 1–6 (0–8) | 0 | FR-860 |
 | 0x16–0x1F | reserveret. 1.0's defaults skriver 0 | 0 | |
-| 0x20–0x77 | 11 inputnavne à 8 B, `0x20 + 8 × (n − 1)` | default-navne | §4.10 |
+| 0x20–0x77 | 11 inputnavne à 8 B, `0x20 + 8 × (n − 1)` | default-navne. Valideres ved load mod tastaturets tegnsæt (GUI-002) | §4.10 |
 | 0x78–0x7F | ledig, aldrig skrevet af 1.0 | | |
 | 0x80–0x83 | serienummer, ét ciffer pr. byte | | §4.10 |
 | 0x84–0x85 | boot-tæller, 16 bit LE | | §9.40 |
@@ -1747,6 +1767,7 @@ FR-830's 10 koder kan ikke ligge i én byte. Derfor vælger `vv` en side:
   E13 sammen med E11 og en kvitteret E31, som skærmen ikke viser. Visningsreglerne host-testes i
   `app_health` (FR-830).
 - `$C:02;` til `$C:99;` kvitteres kun med `#C:vv;`, som `$6` og `$8`.
+- Kan fejlbyten ikke hentes, svares `uart health error` (§9.50).
 
 ---
 
@@ -2384,6 +2405,9 @@ adfærd, er markeret **(adfærd)**.
     FR-1200. HIL-003 kræver dem. 1.0 har ingen af dem.
     - **`$C:00;`** og **`$C:01;`** svarer `#C:xx;` med FR-830's fejlflag som bitmaske i to sider
       (§6). [D333]'s `$C` svarer med effekttrinnets fejlbyte, som Helios ikke har.
+      - Kan `app_health` ikke give fejlbyten, svares `uart health error` i stedet for en
+        kvittering, som ellers ville ligne en gyldig maske (beslutning 2026-12-02, #11.2). Teksten
+        følger 1.0's `uart …`-form som §9.64. Vejen kan kun nås ved en programmeringsfejl.
     - **`$E:00;`** sletter hele EEPROM'en til 0xFF, så første boot kan testes ([D333] §9.15). Der
       kræves en power-cycle bagefter. Som i [D333] sendes kvitteringen efter sletningen, og den
       efterfølges af én resultatlinje: `EEPROM erased to 0xFF - power-cycle now` eller

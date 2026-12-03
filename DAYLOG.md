@@ -25,9 +25,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #17 | GUI-modeller og `gui_bridge` uden Legato, `app_display` | #42 | `ef7cec4` |
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
   Alt er bevist på host (CI på ubuntu). App2 target-bygger grønt med XC32 4.60 og alle moduler i
-  projektet (`feat/app2-target-build`, 2026-12-02), men intet kalder dem endnu. Target-driverne
-  `drv_time`, `drv_sysio`, `drv_uart1`, IR-ISR'en, `drv_i2c2` og `drv_eeprom` er skrevet og
-  target-bygget (2026-12-03), men ikke kaldt endnu. På
+  projektet (`feat/app2-target-build`, 2026-12-02). Target-driverne `drv_time`, `drv_sysio`,
+  `drv_uart1`, IR-ISR'en, `drv_i2c2` og `drv_eeprom` er skrevet (2026-12-03). Kompositionsroden
+  `app.c` med #18's skive (tænd/sluk, AC-check, `[BOOT]`, `#0:01;`/`#0:00;`) er target-bygget
+  (2026-12-03, `.reset` = `0xBD000200`), men endnu ikke prøvet på bænken. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
 - Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
@@ -44,7 +45,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      fyldbyten efter korte navne skal stadig accepteres
    - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
      0–7 er rettet, og PR #47 er flettet (`87b5a76`). Fund 8 og 9 står under punkt 8 nedenfor
-   - #16: `cfg/cfg_version.h` med `binFileName` og `firmwareVersion`; App2's postbuild læser den
+   - #16: `cfg/cfg_version.h` findes (2026-12-03). Mangler: App2's postbuild skal læse den
 2. **PRD-branch til main:**
    - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
    - §9.41-rækken "startLvl, maxLvl" → FR-303 (max 20–84)
@@ -76,21 +77,16 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    5. Kompositionsroden, delt i tre (besluttet 2026-12-03):
       - 5a. Gjort: `drv_i2c2` og `drv_eeprom` fra D333 (`82b7406`). `DrvI2C2_Init()` skal kaldes i
         `APP_Initialize` før første transfer (MCC-004, se loggen)
-      - 5b. **Næste:** `app.c` med kun #18's skive:
-        - init: `DrvDbglog_Init`, `[BOOT]`-banner, `DrvI2C2_Init` + `DrvI2C2_SetBusGuard(DrvIrRc5_SuspendDecode)`,
-          `SvcSettings_Init`, `SvcPower_Init`, `AppCore_Init`, `AppBoot_Init` + `BeginAfterReset`,
-          `AppLink12v_Init`, `AppIr_Init`, `DrvIrRc5_Init`, `AppTestcmd_Init`, `AppUartcmd_Init(deps)`
-        - tick: `AppLink12v_Tick` → IR-frames (`DrvIrRc5_GetCommand` → `AppIr_HandleFrame` med
-          `AppIr_PowerFromSvc`) → `AppBoot_Tick(irPowerOn)` → ved ON: `AppCore_AcCheck`, ved
-          MATCH/SEED `AppCore_IncrementBootCount` og `SvcPower_RequestOn` → `SvcPower_Tick` →
-          `AppCore_Tick` → `AppTestcmd_Tick`
-        - `#0:01;` i ON7, `#0:00;` i OFF3 (svc_power.h's tabel). Sluk med knap, IR og link-flanke
-        - sleep midlertidigt udeladt: efter STOPPING → STANDBY kaldes `AppBoot_BeginAfterIdle`, og
-          enheden bliver vågen. Markeres `gæld: #18`
-        - audio, DAC, GUI, USB og green bias venter til #19–#23. Linkerfejlene viser, hvad
-          der ellers trækkes ind (fx `drv_mbexp`)
+      - 5b. Gjort i tre commits (se loggen 2026-12-03, "#18 skridt 5b"): `svc_system` ejer IR-kilden og
+        I²C2-init (`3643dda`), `app_ir` ejer `drv_ir_rc5` og bus-guarden (`cb86d1f`), og `app.c` +
+        `cfg/cfg_version.h` (5b-3). `AppUartcmd` venter til #19 (besluttet 2026-12-03)
       - 5c. Sleep efter FR-120: deep sleep (INT0) og IDLE (CN på knap og IR)
-   6. bænk: knap, IR og UART-linjerne
+   6. **Næste:** bænk på 5b. Flash App2 bag BTL 1.0, og se på UART1 (115200):
+      - `[BOOT] Helios 2.0  build …` ved reset
+      - tænd med knap, IR 12/123 og 12V-link: `#0:01;` ca. 25 s efter (ON7)
+      - sluk med knap, IR 12/124 og link-flanke: `#0:00;` ca. 0,7 s efter (OFF3)
+      - IR fra front- og bagpanel efter `irSource` i EEPROM
+      - Overvej Arduino som knap-, IR- og linkkilde med UART-oraklet (BNK-01/02)
 
    Åbent: ejerskabet af touch-reset (RH6). Både `DrvSysio_SetTouchReset` og MCC's
    `drv_touch_controller.c` styrer pinnen. Det bliver først aktuelt, når GUI'en kører (ON2).
@@ -136,6 +132,30 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-03 (#18 skridt 5b: kompositionsroden)
+
+- `check_layering` forbyder Drv-kald fra `app.c`, også `DrvX_Init()` (§1, 0.41). Driverkaldene i
+  planen fra 5a er derfor flyttet til modulerne, som i D333:
+  - `svc_system`: `SvcSystem_InitControlBus` (`DrvI2C2_Init`, MCC-004) og `SvcSystem_SetIrSource`
+    (ny `DrvSysio_SetIrSource`, Set = front som 1.0). Commit `3643dda`
+  - `app_ir`: `AppIr_Init` starter `drv_ir_rc5` og wirer bus-guarden på I²C2 (markører 0.27 og
+    0.26). Ny `AppIr_Tick(ctx)` henter en frame. Guarden på I²C3 følger med `drv_i2c3` (#19).
+    Commit `cb86d1f`
+- `app.c` (5b-3):
+  - `[BOOT]`-linjen skrives i init
+  - EEPROM-læsningen (settings → IR-kilde) og `AppBoot_BeginAfterReset` ligger i første tick, som i
+    D333, fordi I²C2 kræver interrupts
+  - Knappens sluk-debounce ligger i `app.c`, fordi `svc_power.h` kræver, at kalderen debouncer
+  - Statuslinjerne sendes ved trinskift: `#0:01;` ved ON7 og `#0:00;` ved OFF3
+  - Både SLEEP-beslutningen og STOPPING → STANDBY kalder `BeginAfterIdle` (`gæld: #18`, 5c)
+  - AC-fejl giver en `[BOOT]`-linje med udfaldet og ingen tænding. Skærmen hører til #21
+- Besluttet: `AppUartcmd` initialiseres først i #19. Deps-tabellen skal være komplet, og stubs ville
+  give falske kvitteringer. `cfg/cfg_version.h` er oprettet med 1.0's navne (`binFileName`,
+  `firmwareVersion` = "2.0"). Postbuild-delen af #16 venter.
+- Target-bygget kan køre fra kommandolinjen med MPLAB's genererede makefiler (`make -f
+  nbproject/Makefile-default.mk CONF=default build` med `gnuBins` på PATH). Det gik grønt,
+  `.reset` = `0xBD000200`. CI er grøn for 5b-1 og 5b-2.
 
 ### 2026-12-03 (#18 skridt 5a: drv_i2c2 og drv_eeprom)
 

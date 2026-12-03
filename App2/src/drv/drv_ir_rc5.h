@@ -9,9 +9,9 @@
  *   - Tiderne er Helios 1.0's (TIM-23): første sample 1333 µs efter flanken, derefter hver
  *     889 µs. D333 bruger 448 / 910 µs, afstemt efter D333's modtager.
  *
- * API'et nedenfor er D333's. Kun kernen er implementeret indtil videre; Init, GetCommand og
- * SuspendDecode (ISR-sampling og bus-guarden, §9.12) implementeres med target-wiringen i #18
- * og bevises på Helios' modtager (BNK-11, #25). App-tests bruger tests/mocks/mock_drv_ir_rc5.
+ * API'et nedenfor er D333's. Init, GetCommand og SuspendDecode (ISR-sampling og bus-guarden,
+ * §9.12) er target-only (#18) og bevises på Helios' modtager (BNK-11, #25). App-tests bruger
+ * tests/mocks/mock_drv_ir_rc5.
  * Headeren må ikke inkludere Harmony.
  */
 #pragma once
@@ -41,16 +41,16 @@
 #define DRV_IR_RC5_T_HALFBIT_US  889u
 
 /* Init: registrér CN-interrupt-callback på IR_RC5 og nulstil afkoder-tilstanden. Afkodningen er
- * aktiv fra Init; gating (FR-703) sker i app_ir. Implementeres i #18. */
+ * aktiv fra Init; gating (FR-703) sker i app_ir. */
 void DrvIrRc5_Init(void);
 
 /* Hent seneste afkodede frame. Returnerer true og udfylder cmd (0–127) og toggle, hvis en ny
- * gyldig frame (system 16) er klar siden sidste kald; ellers false. Implementeres i #18. */
+ * gyldig frame (system 16) er klar siden sidste kald; ellers false. */
 bool DrvIrRc5_GetCommand(uint8_t* cmd, bool* toggle);
 
 /* Suspendér eller genoptag sample-afkodningen i CN-ISR'en under I²C (bus-guard, §9.12). Tæller
  * dybde, så balancerede, nestede kald er sikre. En frame under suspension tabes; fjernbetjeningen
- * gentager. Implementeres i #18. */
+ * gentager. */
 void DrvIrRc5_SuspendDecode(bool suspend);
 
 /* ===== Host-testet kerne — ingen produktionskaldere uden for modulet ===== */

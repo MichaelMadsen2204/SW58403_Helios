@@ -2,8 +2,9 @@
  * drv_ir_rc5.c — RC5/RC5X IR-dekoder (se drv_ir_rc5.h).
  *
  * Kernen er D333's DrvIrRc5_DecodeHalfBits 1:1 (bit-ekstraktionen er legacy irDecodeRc5).
- * Sample-skemaet er Helios 1.0's (TIM-23) og ligger her som funktion, så target-ISR'en (#18)
- * og host-testens tolerance-simulering bruger samme skema.
+ * Sample-skemaet er Helios 1.0's (TIM-23) og ligger her som funktion, så CN-ISR'en nedenfor og
+ * host-testens tolerance-simulering bruger samme skema. Target-delen står bag #ifndef UNIT_TEST
+ * (CONVENTIONS §11); host-bygget tester kun kernen.
  */
 #include "drv_ir_rc5.h"
 
@@ -81,3 +82,139 @@ uint32_t DrvIrRc5_SampleTimeUs(uint8_t halfBit)
     return DRV_IR_RC5_T_OFFSET_US +
            ((uint32_t)(halfBit - DRV_IR_RC5_FIRST_SAMPLED_HALFBIT) * DRV_IR_RC5_T_HALFBIT_US);
 }
+
+/* ===== Target-only: sampling i CN-ISR'en og Harmony-binding (#18) ===================== */
+#ifndef UNIT_TEST
+
+#include "definitions.h"   /* Harmony: IR_RC5_*, GPIO_PinInterruptCallbackRegister, CORETIMER_*, SYS_INT_* */
+
+#define DRVIR_US_PER_S          1000000u
+/* Efter sidste sample (midt i halvbit 27) går pinnen i hvile senest ved halvbittens slutning,
+ * 444 µs senere. 1000 µs giver margin til modtagerens flankeforsinkelse. */
+#define DRVIR_TAIL_TIMEOUT_US   1000u
+#define DRVIR_SUSPEND_MAX       0xFFu
+
+static volatile bool    s_cmdReady;
+static volatile uint8_t s_cmd;
+static volatile bool    s_toggle;
+static volatile uint8_t s_suspendDepth;   /* > 0: spring afkodningen over (I²C kører, §9.12) */
+
+/*
+ * Blokerende sampling af én frame. Kaldes på den faldende flanke midt i S1 (pinnen er lav).
+ *
+ * // CONVENTION-EXCEPTION: timing-kritisk RC-5-sampling (CONVENTIONS §4, "timing-kritisk synkron
+ * sampling"; PRD §9.20). Afbrydelser er slået fra under hele framen, så samplene ikke skrider af
+ * preemption. Kravene:
+ *   1. Bundet: alle 26 samples ligger på faste tider fra flanken (DrvIrRc5_SampleTimeUs), den
+ *      sidste 1333 + 25 × 889 = 23558 µs efter. Halen venter højst DRVIR_TAIL_TIMEOUT_US. I alt
+ *      højst ca. 24,6 ms.
+ *   2. WDT: 24,6 ms mod DMT-perioden (regnet som 10 s, CONVENTIONS §4) giver en margin > 400×.
+ *   3. SYS_INT_Restore på den eneste exit-vej.
+ *   4. Wrap-sikker: alle ventetider er usignerede differencer fra t0 på CORETIMER (75 MHz, wrap
+ *      efter ca. 57 s), sammenlignet med en grænse langt under wrap.
+ *   5. Denne markør.
+ * Forskel fra [D333] (re-synk på S2 og kædede 910 µs-delays): skemaet regnes absolut fra flanken
+ * med Helios 1.0's tider (TIM-23), så loop-overhead ikke summerer op hen over framen. Tiderne
+ * bevises på Helios' modtager (BNK-11, #25).
+ */
+static void DrvIrRc5_SampleAndDecode(void)
+{
+    uint8_t hb[DRV_IR_RC5_HALFBITS];
+    hb[0] = (uint8_t)DRV_IR_RC5_IDLE_LEVEL;            /* S1, første halvbit: hvile */
+    hb[1] = (uint8_t)(DRV_IR_RC5_IDLE_LEVEL ^ 1u);     /* S1, anden halvbit: den lave, vi ramte */
+
+    bool     intState   = SYS_INT_Disable();
+    uint32_t t0         = CORETIMER_CounterGet();
+    uint32_t ticksPerUs = CORETIMER_FrequencyGet() / DRVIR_US_PER_S;
+
+    for (uint8_t k = DRV_IR_RC5_FIRST_SAMPLED_HALFBIT; k < DRV_IR_RC5_HALFBITS; ++k)
+    {
+        uint32_t due = DrvIrRc5_SampleTimeUs(k) * ticksPerUs;
+        while ((uint32_t)(CORETIMER_CounterGet() - t0) < due)
+        {
+            /* vent til sample-tidspunktet */
+        }
+        hb[k] = (uint8_t)((IR_RC5_Get() != 0u) ? 1u : 0u);
+    }
+
+    /* Hale: vent på hvile, så framens sidste flanke falder, mens afbrydelser er slået fra. Det
+     * CN-interrupt, den efterlader, ser derefter en høj pin og afkoder ikke en falsk frame. */
+    uint32_t tailStart = CORETIMER_CounterGet();
+    uint32_t tailLim   = DRVIR_TAIL_TIMEOUT_US * ticksPerUs;
+    while ((IR_RC5_Get() != DRV_IR_RC5_IDLE_LEVEL) &&
+           ((uint32_t)(CORETIMER_CounterGet() - tailStart) < tailLim))
+    {
+        /* vent på hvile, bundet */
+    }
+
+    SYS_INT_Restore(intState);
+
+    uint8_t c = 0u;
+    bool    t = false;
+    if (DrvIrRc5_DecodeHalfBits(hb, DRV_IR_RC5_HALFBITS, &c, &t))
+    {
+        s_cmd      = c;
+        s_toggle   = t;
+        s_cmdReady = true;
+    }
+}
+
+/* CN-interrupt på IR_RC5 (RH3). CN fyrer på begge flanker; kun den faldende (pinnen er lav)
+ * starter en afkodning, og kun når ingen I²C-transfer har suspenderet den (§9.12). Gatingen
+ * (FR-703) sker i app_ir på de afkodede kommandoer. */
+static void DrvIrRc5_EdgeIsr(GPIO_PIN pin, uintptr_t context)
+{
+    (void)pin;
+    (void)context;
+
+    if ((s_suspendDepth == 0u) && (IR_RC5_Get() != DRV_IR_RC5_IDLE_LEVEL))
+    {
+        DrvIrRc5_SampleAndDecode();
+    }
+}
+
+void DrvIrRc5_Init(void)
+{
+    s_cmdReady     = false;
+    s_suspendDepth = 0u;
+    (void)GPIO_PinInterruptCallbackRegister(IR_RC5_PIN, DrvIrRc5_EdgeIsr, (uintptr_t)0);   /* ingen-fejlsti: false kun ved ugyldig pin, og pinnen er MCC's egen */
+    IR_RC5_InterruptEnable();
+}
+
+void DrvIrRc5_SuspendDecode(bool suspend)
+{
+    /* Kun fra main-loop-kontekst (bus-guarden). ISR'en læser kun s_suspendDepth, og en
+     * uint8_t-læsning er atomar. Dybden tæller, så nestede kald er balancerede. */
+    if (suspend)
+    {
+        if (s_suspendDepth < DRVIR_SUSPEND_MAX) { s_suspendDepth++; }
+    }
+    else if (s_suspendDepth > 0u)
+    {
+        s_suspendDepth--;
+    }
+}
+
+bool DrvIrRc5_GetCommand(uint8_t* cmd, bool* toggle)
+{
+    if ((cmd == NULL) || (toggle == NULL))
+    {
+        return false;
+    }
+
+    /* Kritisk sektion: ISR'en kan skrive en ny frame mellem læsningen af flaget og af cmd/toggle,
+     * og så hører kommando og toggle til hver sin frame (CONVENTIONS §4, tjeklisten). */
+    bool ready    = false;
+    bool intState = SYS_INT_Disable();
+    if (s_cmdReady)
+    {
+        *cmd       = s_cmd;
+        *toggle    = s_toggle;
+        s_cmdReady = false;
+        ready      = true;
+    }
+    SYS_INT_Restore(intState);
+    return ready;
+}
+
+#endif /* UNIT_TEST */

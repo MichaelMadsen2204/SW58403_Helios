@@ -110,10 +110,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - UART-RX-overløb (§9.49)
    - ventetiderne efter mute, 3 og 15 ms fra D333 (§9.11)
    - 12V-blokering i IDLE (BNK-02)
-5. **Oprydning:**
-   - de lokale worktrees under `.claude/worktrees/`
-   - den lokale branch `tmp-17-final`, som skal slettes i hånden, fordi hooken blokerer sletning
-   - `backup/*`-branches på origin fra 2026-12-02
+5. **Oprydning** (det meste er gjort 2026-12-03, se loggen). Tilbage:
+   - i hånden, fordi hooken blokerer `-D`: `tmp-17-final` og 7 lokale `backup/app2-*`
+   - mappen `D:/mplab/Helios_pr29`, hvor en CMake-`tmp` er låst (Defender?)
+   - 21 flettede feat/docs-branches lokalt og på origin (PR #28–#49), udskudt
 6. **Forslag til D333:**
    - §9.35, §9.36 og §9.62
    - nyt i dag:
@@ -138,6 +138,16 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-03 (Oprydning)
+
+- Fjernet: 7 agent-worktrees under `.claude/worktrees/` og deres `worktree-agent-*`-branches, alle
+  0 commits uden for main, samt worktree'en `D:/mplab/Helios_pr29` (`ddf5a60`, i main).
+- Slettet: de 24 `backup/*`-branches på origin (fra før rebase og squash 2026-12-02, PR #36–#43
+  er flettet).
+- `tmp-17-final` (`c451c8b`) er kontrolleret. Det er #17 fra før review-rettelserne, og den har
+  intet, som main mangler. Den kan slettes.
+- `.gitignore`: `/.claude/worktrees/` og `**/build log/` (gemte MPLAB-byglogs).
 
 ### 2026-12-03 (#18 skridt 5c: standby efter FR-120)
 

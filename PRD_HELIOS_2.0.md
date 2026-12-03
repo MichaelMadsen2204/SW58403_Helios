@@ -108,13 +108,16 @@ for koden. Modulopdelingen er vejledende. Forskelle fra [D333] står i klammer.
 | Lag | Indhold i Helios 2.0 (vejledende modulopdeling) |
 |---|---|
 | **GUI** | Én fil pr. skærm (`gui_<skærm>.c`, skærmkataloget i §4.10) og `gui_bridge.c`. Laget læser tilstand fra Application Layer og kalder aldrig services eller drivere. `touch_bridge.c` er appens `SYS_INP`-lytter (NFR-015) |
-| **Application** | `app_core` (runtime-flow, AC-check, watchdog, bootloader-aktivering FR-1100), `app_audio_ctrl` (policy for mute, volumen og input, lock-gate), `app_error` (fejlfiltrering og shutdown-policy), `app_health` (SYSTEM ERROR, FR-830), `app_display` (backlight-politik), `app_standby` (Auto Standby, FR-815, FR-816), `app_settings` (indstillinger fra GUI'en), `app_ir` og `app_commands` (IR-dispatch og kommando-mapping), `app_testcmd` og `app_uartcmd` (UART-testinterface, §4.12), `app_usbcmd` (USB-servicestick, §4.14) |
+| **Application** | `app_core` (runtime-flow, AC-check, watchdog, bootloader-aktivering FR-1100), `app_audio_ctrl` (policy for mute, volumen og input, lock-gate), `app_health` (fejlfiltrering og SYSTEM ERROR, FR-830), `app_display` (backlight-politik), `app_standby` (Auto Standby, FR-815, FR-816), `app_settings` (indstillinger fra GUI'en), `app_ir` og `app_commands` (IR-dispatch og kommando-mapping), `app_testcmd` og `app_uartcmd` (UART-testinterface, §4.12), `app_usbcmd` (USB-servicestick, §4.14) |
 | **Configuration** | `cfg_product` (Helios' konstanter, tabeller og FW-streng) [ingen produktvarianter som D333/G40], `cfg_settings` (RAM-kopi af brugerindstillingerne) |
 | **Service** | `svc_power` (on/off-sekvenser), `svc_volume` (relæ-volumen med make-before-break), `svc_input`, `svc_mute`, `svc_dac` (DAC-modulet), `svc_iostatus` [D333 `svc_ampstatus` uden effekttrinnets fejlbit FR-500/501: poll af `drv_mbexp` på `IO_EXP_INT`, hjerteslag (E13) samt DAC-status og modul-detektion via `drv_dacexp`], `svc_system` (AC-variant), `svc_backlight`, `svc_settings` (EEPROM-layout), `svc_usb` [også VBUS-overvågning, FR-1304] |
 | **Hardware** | `drv_i2c2`, `drv_i2c3`, `drv_mbexp` [mainboardets PCAL6524 på 0x23, U26 i Helios' diagram; rollen hedder `drv_u21` i D333], `drv_dacexp` [DAC-modulets PCAL6524 på 0x20; `drv_u26` i D333], `drv_es9039`, `drv_ak4118`, `drv_volctl` [to expandere, U16 og U20], `drv_eeprom`, `drv_ir_rc5`, `drv_backlight`, `drv_uart1`, `drv_uart_test`, `drv_dbglog`, `drv_usbmsd`, `drv_ddr` (DDR2-genkalibrering efter start af USB-PHY'en, USBH-010), `drv_ddr_memtest` (§9.50), `drv_btlversion`, `drv_sysio` (system-GPIO'er og reset-årsag), `drv_time` (`NowMs()`, NFR-014), [ny: `drv_adc` til `USB_VBUS_ANA` RE4, FR-1304] |
 
 - **Udgår** [Helios har dem ikke]: `app_fan`, `svc_fan` og `drv_u13` (blæser), effekttrinnets fejlbit
   i `svc_ampstatus` og `drv_u21` (erstattes af `drv_mbexp`).
+- **`app_error` udgår** (beslutning 2026-12-02, #14.1). [D333]'s version handler kun om
+  effekttrinnet. Helios har ingen temperatur- eller DC/HF-skærm, og I²C-fejl vises som koder på
+  SYSTEM ERROR-skærmen (FR-830), som i [D333].
 - **Navne (§11.5, beslutning 2026-11-27):** Expanderdriverne hedder efter funktion, så navnene ikke
   kan forveksles på tværs af produkter. Hver fil nævner komponentnummeret i diagrammet i sin
   kommentar.
@@ -184,7 +187,8 @@ for koden. Modulopdelingen er vejledende. Forskelle fra [D333] står i klammer.
   driverens egen kode-buffer.
 - **NFR-011:** Ingen blokerende delays i normal drift. Ventetider er state-machine-tilstande
   med sammenligning af tidsstempler. Undtagelser markeres `// CONVENTION-EXCEPTION:` og står
-  her. Område 2: sleep-kaldet og UART-drænet før sleep (§4.1). Område 4: DAC-init i ON5
+  her. Område 2: sleep-kaldet og UART-drænet før sleep (§4.1) samt AC-målingen (≈800 µs,
+  FR-108, §9.4; beslutning 2026-12-02, #13.2). Område 4: DAC-init i ON5
   (FR-400). Område 5: IR-bit-sampling i CN-ISR'en (§9.20), som [D333].
 - **NFR-012:** Alle I²C-transaktioner har eksplicit timeout og returnerer en statuskode
   (I2C-001/005; legacy: #3).
@@ -312,7 +316,10 @@ standby.
 - **Opvågning fra deep sleep er et reset.** Hele boot-stien køres, og `initAmp()` afgør,
   hvad der skal ske (`:588-630`):
   1. 12V-linket er aktivt (to samples med 50 ms imellem): ON.
-  2. Vækkekilden er ikke `DSINT0` (fx første nettilslutning): tilbage i sleep.
+  2. Vækkekilden er ikke `DSINT0` (fx første nettilslutning): OFF-sekvensen og sleep
+     (`:600-607`). `wakeUp()` kaldes dog én gang før (`:630`), så det er et øjebliksbillede:
+     knappen og 12V-linket tjekkes med 20 ms debounce, og IR polles kun, hvis IR-linjen er lav
+     i netop det øjeblik. Noise-guarden når ikke at virke.
   3. Ellers kaldes `wakeUp()`, som leder efter en gyldig årsag: IR-kode `KeyOnOff`
      (poll i 500 ms), knap (20 ms debounce) eller 12V-link (20 ms debounce, kun hvis det
      ikke er blokeret). En noise-guard sender enheden tilbage i sleep, hvis der ikke er
@@ -421,7 +428,15 @@ tidsstempler, ikke `SYS_TIME`-callbacks. Trin, rækkefølge og tider er Helios' 
   `AC_RESULT` og `AC_RESET` (§9.4).
   - **Venstre forsyning mangler:** `leftPowerMissingScreen`.
   - **Spændingen afviger fra settingen:** `wrongAcVoltageScreen`.
-  - **I begge fejltilfælde:**
+  - **Settingen kan ikke læses** (EEPROM-fejl): `wrongAcVoltageScreen`, `SP_RELAY` sættes ikke,
+    og der tændes ikke (beslutning 2026-12-02, #13.4). Hverken [D333]'s DEGRADED eller legacys
+    HIGH.
+    - Gentjekket læser settingen igen hver gang. Der laves reset, når den kan læses og matcher
+      eller er uprogrammeret (`0xFF`).
+    - Kommer venstre forsyning, mens settingen stadig ikke kan læses, skiftes der fra
+      `leftPowerMissingScreen` til fejlen for ulæselig setting. Er settingen læsbar, men matcher
+      den ikke, bliver det en almindelig mismatch, og EEPROM læses ikke mere.
+  - **I alle fejltilfælde:**
     - Displayet tændes direkte, uden tænd-sekvensen, så de analoge trin aldrig tændes.
     - ON/STBY-LED'en skifter hvert 1000 ms.
     - Der gentjekkes hvert 200 ms, og der laves et software-reset ved match.
@@ -433,11 +448,12 @@ tidsstempler, ikke `SYS_TIME`-callbacks. Trin, rækkefølge og tider er Helios' 
 - **FR-120 (standby, Helios-specifik):**
   - **Efter OFF:** deep sleep, vækkes af INT0.
   - **Efter en manuel sluk med aktivt 12V-link:** IDLE, vækkes af CN på knap og IR.
-  - **Efter opvågning fra deep sleep** træffes boot-beslutningen som i legacy:
+  - **Efter opvågning fra deep sleep** træffes boot-beslutningen:
     - 12V-linket er aktivt: ON.
-    - Vækkekilden er ikke `DSINT0`: tilbage i sleep.
     - Ellers søges der en gyldig årsag (IR `KeyOnOff`, knap eller 12V-link) inden for
-      noise-guarden på 500 ms, som evalueres i hvert tick (§9.6).
+      noise-guarden på 500 ms, som evalueres i hvert tick (§9.6). Det gælder uanset vækkekilden,
+      også uden `DSINT0` (beslutning 2026-12-02, #13.3). Legacy tager uden `DSINT0` kun et
+      øjebliksbillede (§4.1).
   - **Opvågning fra IDLE** behandles i main-loopet. ISR'en sætter kun et flag (NFR-010).
 - **FR-121 (politik for 12V-linket):**
   - Et aktivt link (debounced) tænder, hvis det ikke er blokeret.
@@ -1744,7 +1760,7 @@ op er Helios-specifikke.
 | TST-50 | `app_health`: latch, undertrykkelse, højst 5 koder, kvittering og navigation. Skal også dække `_Static_assert` for `T_bus` | FR-830 |
 | TST-51 | Boot-beslutning efter opvågning fra deep sleep, med noise-guarden på 500 ms | FR-120, §9.6 |
 | TST-52 | 12V-linket: tænd, faldende flanke og blokering efter en manuel sluk | FR-121 |
-| TST-53 | AC-kontrol: majoritet af samples og begge fejlskærme | FR-108, §9.4 |
+| TST-53 | AC-kontrol: majoritet af samples, begge fejlskærme og ulæselig setting med gentjek | FR-108, §9.4 |
 | TST-54 | Green bias | FR-410 |
 | TST-55 | DAC-modul: init, filtre, status, Fs-visning, moduldetektion og retry med eskalering til E31 | FR-400–403, FR-406, FR-407, §9.19 |
 | TST-56 | Servicestick: parsing af kommandofilen, kvittering og afviste linjer | FR-1300–1303, §9.55–9.58 |
@@ -2432,6 +2448,9 @@ adfærd, er markeret **(adfærd)**.
         ikke afklaret.
     - **2.0:** Værdien gemmes og slår igennem ved næste tænding (FR-108, FR-111). Kvitteringen siger
       `ACTION: Power-cycle required`, og firmwaren resetter aldrig selv.
+    - **Undtagelse (accepteret, review af PR #47):** På fejlskærmen for ulæselig setting (FR-108)
+      læser gentjekket EEPROM igen. Indtil første gentjek, hvor settingen kan læses, giver en
+      stick-VOLTAGE, der matcher nettet, derfor et selv-reset (`app_usbcmd.c`, med test).
     - **Synlig adfærd:** På mismatch-skærmen skal netstikket tages, før den rettede værdi virker. I
       1.0 skete det af sig selv. I RUNNING ændrer en stick aldrig noget midt i musikken.
 54. **Kvitteringen viser det gemte** (beslutning 2026-11-27, §4.14), som [D333] FR-1301 og

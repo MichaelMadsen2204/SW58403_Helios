@@ -27,8 +27,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   Alt er bevist på host (CI på ubuntu). App2 target-bygger grønt med XC32 4.60 og alle moduler i
   projektet (`feat/app2-target-build`, 2026-12-02). Target-driverne `drv_time`, `drv_sysio`,
   `drv_uart1`, IR-ISR'en, `drv_i2c2` og `drv_eeprom` er skrevet (2026-12-03). Kompositionsroden
-  `app.c` med #18's skive (tænd/sluk, AC-check, `[BOOT]`, `#0:01;`/`#0:00;`) er target-bygget
-  (2026-12-03, `.reset` = `0xBD000200`), men endnu ikke prøvet på bænken. På
+  `app.c` med #18's skive (tænd/sluk, AC-check, `[BOOT]`, `#0:01;`/`#0:00;`, standby i deep sleep og
+  IDLE) er target-bygget (2026-12-03, `.reset` = `0xBD000200`), men endnu ikke prøvet på bænken. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
 - Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
@@ -80,12 +80,18 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
       - 5b. Gjort i tre commits (se loggen 2026-12-03, "#18 skridt 5b"): `svc_system` ejer IR-kilden og
         I²C2-init (`3643dda`), `app_ir` ejer `drv_ir_rc5` og bus-guarden (`cb86d1f`), og `app.c` +
         `cfg/cfg_version.h` (5b-3). `AppUartcmd` venter til #19 (besluttet 2026-12-03)
-      - 5c. Sleep efter FR-120: deep sleep (INT0) og IDLE (CN på knap og IR)
-   6. **Næste:** bænk på 5b. Flash App2 bag BTL 1.0, og se på UART1 (115200):
+      - 5c. Gjort: standby efter FR-120 (`dfbc422`, se loggen 2026-12-03, "#18 skridt 5c")
+   6. **Næste:** bænk på 5b og 5c. Flash App2 bag BTL 1.0, og se på UART1 (115200):
       - `[BOOT] Helios 2.0  build …` ved reset
       - tænd med knap, IR 12/123 og 12V-link: `#0:01;` ca. 25 s efter (ON7)
       - sluk med knap, IR 12/124 og link-flanke: `#0:00;` ca. 0,7 s efter (OFF3)
       - IR fra front- og bagpanel efter `irSource` i EEPROM
+      - `[STBY] deep sleep` efter sluk og 500 ms efter boot uden årsag. Kort tryk på knappen vækker
+        (reset). Tjek, om et kort tryk når at blive set af søgningen efter boot-tiden
+      - Manuel sluk med aktivt link: `[STBY] idle (link blokeret)`. Knap og IR vækker
+        (`[STBY] vaagen`). Slip linket: INT0 på stigende flanke skal vække (antagelse om
+        AND-gaten, mål INT0-niveauet med alle tre inaktive), og derefter deep sleep
+      - strømforbrug i deep sleep og IDLE (BNK-02)
       - Overvej Arduino som knap-, IR- og linkkilde med UART-oraklet (BNK-01/02)
 
    Åbent: ejerskabet af touch-reset (RH6). Både `DrvSysio_SetTouchReset` og MCC's
@@ -133,6 +139,22 @@ Noter:
 
 ## Log
 
+### 2026-12-03 (#18 skridt 5c: standby efter FR-120)
+
+- Deep sleep efter OFF4 og efter boot-beslutningen SLEEP. INT0 vækker på faldende flanke, og
+  opvågningen er et reset. IR-modtagerens CN slås fra før sleep, som 1.0 (`On_Off_Control.c:1140`).
+- IDLE, når linket er blokeret af en manuel sluk og stadig er aktivt (FR-120, 1.0 `:1155`). Knappens
+  CN og IR vækker. **Besluttet:** INT0 på stigende flanke i IDLE, så det ses, når linket slippes.
+  Ellers ville blokeringen stå, til knappen eller IR vækker. Det bygger på en antagelse om
+  AND-gatens niveauer, som skal bekræftes på bænken.
+- IDLE vækkes af alle interrupts (core timer, TMR2 når baglyset kører). `AppBoot_EnterStandby` går
+  derfor i IDLE igen, indtil INT0, knappens CN eller en afkodet IR-frame har sat et flag (NFR-010).
+  Framen ligger klar til `app_ir`, så IR 12 tænder direkte.
+- UART1 drænes før sleep med `DrvUart1_DrainTx` (bundet 5 ms, PRD §4.1's undtagelse).
+- `[STBY]`-linjer viser deep sleep, idle og opvågning til bænken.
+- Kendt risiko: Efter et deep-sleep-reset skal knappen stadig være trykket i 20 ms, når søgningen
+  starter (beslutningen på #13.3). Et meget kort tryk kan gå tabt. Det afgøres på bænken.
+- Host-bygget og vagterne er grønne, og target-bygget gik grønt med `.reset` = `0xBD000200`.
 ### 2026-12-03 (#18 skridt 5b: kompositionsroden)
 
 - `check_layering` forbyder Drv-kald fra `app.c`, også `DrvX_Init()` (§1, 0.41). Driverkaldene i

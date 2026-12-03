@@ -30,15 +30,27 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   `app.c` med #18's skive (tænd/sluk, AC-check, `[BOOT]`, `#0:01;`/`#0:00;`, standby i deep sleep og
   IDLE) er target-bygget (2026-12-03, `.reset` = `0xBD000200`), men endnu ikke prøvet på bænken. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
-- Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
+- ⚠️ **Standby har kendte fejl (#51, fra review 2026-12-03, ikke rettet):** deep sleep med aktivt,
+  ikke-blokeret link hænger, IDLE kan tabe en flanke, og der er en race før `wait`. Skal løses før
+  BNK-02.
+- Åbne issues: HITL #18–#26, #51 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
-  #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). Der er ingen åbne PR'er.
+  #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). **Åben PR: #50** (PRD-rettelser).
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
 
 ## Næste skridt
+
+0. **I morgen (2026-12-04, hjemme, ingen bænk), i denne rækkefølge:**
+   1. Gennemlæs og flet PR #50 (punkt 2).
+   2. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1). Hjemme-pc'en kan køre hele
+      host-suiten lokalt.
+   3. Forbered bænken: en Arduino-sketch og et script til BNK-01/02 (knap, IR og 12V-link som
+      stimulus, UART-oraklet som facit), så 5b/5c og #51 kan testes automatisk.
+   Andre muligheder uden bænk: #51 med TDD (rettelsen af `test_StandbyMode_ActiveUnblockedLink_IsDeepSleep`
+   og en egen sleep-primitiv), #19 (target-byg kun med XC32 4.60), punkt 8 og #2.
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
@@ -62,7 +74,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
         I²C2-init (`3643dda`), `app_ir` ejer `drv_ir_rc5` og bus-guarden (`cb86d1f`), og `app.c` +
         `cfg/cfg_version.h` (5b-3). `AppUartcmd` venter til #19 (besluttet 2026-12-03)
       - 5c. Gjort: standby efter FR-120 (`dfbc422`, se loggen 2026-12-03, "#18 skridt 5c")
-   6. **Næste:** bænk på 5b og 5c. Flash App2 bag BTL 1.0, og se på UART1 (115200):
+   6. **Næste:** bænk på 5b og 5c, når #51 er løst (standby kan ellers hænge med aktivt link).
+      Flash App2 bag BTL 1.0, og se på UART1 (115200):
       - `[BOOT] Helios 2.0  build …` ved reset
       - tænd med knap, IR 12/123 og 12V-link: `#0:01;` ca. 25 s efter (ON7)
       - sluk med knap, IR 12/124 og link-flanke: `#0:00;` ca. 0,7 s efter (OFF3)
@@ -119,6 +132,39 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-03 (Sessionsafslutning, fuld, `feat/app2-target-build`)
+
+- **Gjort i sessionen:** oprydning (se nedenfor), PRD-rettelserne i PR #50 og firmware-review af
+  de 20 kildefiler fra #18 mod main.
+- **Review:** 1 🔴, 7 🟡 og 9 🟢.
+  - **Rettet (hurtige rettelser, kun host-byg):**
+    - `SVCPOWER_STEP_OFF_STATUS` eksporteres fra `svc_power.h` og erstatter `APP_OFF_STEP_STATUS 3u`
+    - `gæld: #19` på de fire EEPROM-traces ved boot i `app.c` (PRD §6: ingen kode, tvivl → gæld)
+    - §1-markør i `DrvUart1_DrainTx`
+    - kommentarer: `drv_time.c` (core timer 75 MHz, wrap ~57 s), `drv_i2c2.h` (`app_ir` binder
+      guarden), `svc_power.h` (OFF4 ejer ikke længere IR/INT0)
+  - **Afventer verifikation:** target-byg i MPLAB med XC32 4.60 (`app.c`, `drv_*`) og CI for
+    host-suiten. Lokalt er der konfigureret og bygget grønt, men ctest blokeres af Defender (HOST-001).
+  - **Kræver eftertanke → #51:** deep sleep med aktivt link (🔴), IDLE-armering, race før `wait`,
+    DMT i IDLE og PRD §4.1.
+  - **Noteret, ikke issue:**
+    - navnene i `cfg_version.h` (`binFileName`/`firmwareVersion`) bryder §2. Hænger sammen med #16's
+      postbuild
+    - navngivning af getters (`IdleWoken`, `StandbyMode`, `RxErrorGetAndClear`)
+    - svc_system som ejer af I²C2-init, som bør begrundes i headeren
+    - IR-ISR'ens 24,6 ms mod UART-RX-overløb, som bør stå ved markøren (§9.49, bænkpunkt)
+    - `drv_eeprom` mapper BUSY/BUS til NACK (D333)
+  - **Konventionshuller** (forslag til CONVENTIONS, punkt 8):
+    - makronavne, som et byg-værktøj parser
+    - armering af kantudløste wake-kilder før sleep, som kan blive en fælles erfaring
+    - DMT i lavstrømstilstande
+- **Ordbog:** fire nye begreber: budget pr. expander, tastaturets tegnsæt, ulæselig
+  spændingssetting og øjebliksbillede. Én slutning fra agenten er rettet mod 1.0-koden.
+- **Præcisering:** Svaret på #13.3 i tabellen 2026-12-02 ("Følg 1.0: søg … i 500 ms") er beslutningen
+  for 2.0. 1.0 søger kun i 500 ms med DSINT0. Uden DSINT0 tager 1.0 et øjebliksbillede (PRD §4.1).
+- **Manuelt, i morgen:** `git branch -D tmp-17-final`, de 7 lokale `backup/*` og mappen
+  `D:/mplab/Helios_pr29`.
 
 ### 2026-12-03 (PRD-rettelser, PR #50)
 

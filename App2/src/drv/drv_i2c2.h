@@ -60,7 +60,7 @@ DrvI2C2_Status_t DrvI2C2_WriteRead(uint16_t address, const uint8_t *txData, size
 /*
  * Bus-guard (D333 #97, PRD §9.12): kaldes med busy = true lige før al I²C2-hardwareaktivitet
  * (transfer eller recovery) og med busy = false lige efter. Kaldene er balancerede og kan nestes,
- * så hooken skal tælle dybde. Kompositionsroden binder den til DrvIrRc5_SuspendDecode, så IR-ISR'en
+ * så hooken skal tælle dybde. app_ir binder den til DrvIrRc5_SuspendDecode, så IR-ISR'en
  * ikke slår interrupts fra midt i en interrupt-drevet transfer.
  */
 typedef void (*DrvI2C2_BusGuardFn_t)(bool busy);

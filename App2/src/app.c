@@ -40,9 +40,6 @@
 /* Plads til "#0:01;\r\n" og et tal i en logtekst. */
 #define APP_SHORT_LINE_CAP    16u
 
-/* OFF3 i svc_power.h's tabel: "#0:00;" sendes ved indgangen (FR-1201). */
-#define APP_OFF_STEP_STATUS   3u
-
 static SvcDebounce_t    s_offButton;     /* sluk med knappen, debounced af kalderen (TIM-55) */
 static bool             s_firstTick;     /* EEPROM og boot-beslutning venter til interrupts er tændt */
 static bool             s_bootHandled;   /* boot-beslutningen ON er udført (AC-check og tænd) */
@@ -96,7 +93,7 @@ static void ApplySettingsAtBoot(void)
     }
     else
     {
-        DrvDbglog_Puts("[BOOT] indstillinger ikke laest (EEPROM), IR-kilde = front\r\n");
+        DrvDbglog_Puts("[BOOT] indstillinger ikke laest (EEPROM), IR-kilde = front\r\n");   /* gæld: #19 */
     }
 }
 
@@ -129,7 +126,7 @@ static void StartIfAcOk(void)
     {
         if (!ac.seedSaved)
         {
-            DrvDbglog_Puts("[BOOT] spaendingssetting ikke gemt (EEPROM)\r\n");
+            DrvDbglog_Puts("[BOOT] spaendingssetting ikke gemt (EEPROM)\r\n");   /* gæld: #19 */
         }
     }
     else if (ac.verdict != APPCORE_AC_MATCH)
@@ -141,7 +138,7 @@ static void StartIfAcOk(void)
     /* Kontrakt fra #16 (app_core.h): én gang pr. godkendt tænding, lige før RequestOn. */
     if (AppCore_IncrementBootCount() != APPCORE_OK)
     {
-        DrvDbglog_Puts("[BOOT] boot-taeller ikke opdateret (EEPROM)\r\n");
+        DrvDbglog_Puts("[BOOT] boot-taeller ikke opdateret (EEPROM)\r\n");   /* gæld: #19 */
     }
     SvcPower_RequestOn();
 }
@@ -179,7 +176,7 @@ static void TrackPowerSteps(void)
     {
         SendPowerStatus(true);    /* ON7 */
     }
-    else if ((state == SVCPOWER_STOPPING) && (step == APP_OFF_STEP_STATUS))
+    else if ((state == SVCPOWER_STOPPING) && (step == SVCPOWER_STEP_OFF_STATUS))
     {
         SendPowerStatus(false);   /* OFF3 */
     }
@@ -203,7 +200,7 @@ void APP_Initialize(void)
     SvcSystem_InitControlBus();      /* MCC-004: før første I²C2-transfer */
     if (SvcSettings_Init() != SVCSETTINGS_OK)
     {
-        DrvDbglog_Puts("[BOOT] EEPROM-driver ikke klar\r\n");
+        DrvDbglog_Puts("[BOOT] EEPROM-driver ikke klar\r\n");   /* gæld: #19 */
     }
     SvcSystem_SetIrSource(true);     /* front, til indstillingerne er læst (1.0 initAmp) */
     SvcPower_Init();

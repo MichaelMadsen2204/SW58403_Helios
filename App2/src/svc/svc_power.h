@@ -14,7 +14,7 @@
  *        (kalder SvcPower_SetPhonoStabilization)  ON6  backlight fader ud
  *   ON7  skærm, unmute, setInput, "#0:01;"        ON8  setDisplayIntensity
  *   OFF1 mute + output-mute, gem (§9.8, ShouldSaveOnOff), backlight 0
- *   OFF3 "#0:00;", USB-kommandotilstand ryddes    OFF4 IR fra, INT0-flag ryddes
+ *   OFF3 "#0:00;", USB-kommandotilstand ryddes    OFF4 (IR og INT0 ejes af app_boot/drv_sysio)
  *   STOPPING → STANDBY: sleep efter FR-120 (app_core).
  * AC-checket (FR-108, SP_RELAY) ligger i app_core (AppCore_AcCheck, #13). Ved match kalder
  * kompositionsroden SvcPower_RequestOn(), efter boot-beslutningen i app_boot.
@@ -60,6 +60,8 @@
 #define SVCPOWER_STEP_RUN_FIRST    7u
 /* Trinnet, hvorfra brugeren må styre volumen, input, mute m.m. (ON8; §9.22, #7). */
 #define SVCPOWER_STEP_USER_CONTROL 8u
+/* OFF-trinnet, hvor "#0:00;" sendes ved indgangen (OFF3, FR-1201). */
+#define SVCPOWER_STEP_OFF_STATUS   3u
 
 typedef enum
 {

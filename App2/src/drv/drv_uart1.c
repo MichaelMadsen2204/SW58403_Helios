@@ -36,6 +36,7 @@ DrvUart1_Status_t DrvUart1_PutByte(uint8_t b)
 
 DrvUart1_Status_t DrvUart1_DrainTx(void)
 {
+    /* jf. CONVENTIONS §1: rå SYS_TIME-poll til en lokal timeout, som PutByte. */
     uint32_t t0 = SYS_TIME_CounterGet();
     while (!UART1_TransmitComplete())
     {

@@ -134,7 +134,7 @@ static void EnterOffStep(uint8_t n)
             s_stepDurMs = SVCPOWER_T_OFF2_MS;
             break;
 
-        case 3u:  /* OFF3: flag ryddes, "#0:00;", USB-kommandotilstand = App */
+        case SVCPOWER_STEP_OFF_STATUS:  /* OFF3: flag ryddes, "#0:00;", USB-kommandotilstand = App */
             s_stepDurMs = SVCPOWER_T_OFF3_MS;
             break;
 

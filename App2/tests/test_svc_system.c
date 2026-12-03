@@ -8,10 +8,12 @@
 #include "svc/svc_system.h"
 #include "cfg/cfg_product.h"
 #include "mock_drv_sysio.h"
+#include "mock_drv_i2c2.h"
 
 void setUp(void)
 {
     MockDrvSysio_Reset();
+    MockDrvI2C2_Reset();
 }
 
 void tearDown(void) {}
@@ -177,6 +179,22 @@ void test_Inputs_PassThroughDriverLevels(void)
     TEST_ASSERT_FALSE(SvcSystem_IsBootloaderRequested());
 }
 
+void test_SetIrSource_WritesIrSourcePin(void)
+{
+    SvcSystem_SetIrSource(true);
+    TEST_ASSERT_TRUE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_IR_SOURCE));
+    SvcSystem_SetIrSource(false);
+    TEST_ASSERT_FALSE(MockDrvSysio_GetLevel(MOCKDRVSYSIO_PIN_IR_SOURCE));
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvSysio_GetWriteCount(MOCKDRVSYSIO_PIN_IR_SOURCE));
+}
+
+void test_InitControlBus_InitsI2c2OnceWithoutTransfer(void)
+{
+    SvcSystem_InitControlBus();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C2_GetInitCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C2_GetCount());
+}
+
 void test_SoftwareReset_CallsDriverOnce(void)
 {
     SvcSystem_SoftwareReset();
@@ -213,6 +231,8 @@ int main(void)
     RUN_TEST(test_ApplyVoltageRelay_High_ClearsRelay);
     RUN_TEST(test_SetStatusLed_WritesOnStbyLed);
     RUN_TEST(test_Inputs_PassThroughDriverLevels);
+    RUN_TEST(test_SetIrSource_WritesIrSourcePin);
+    RUN_TEST(test_InitControlBus_InitsI2c2OnceWithoutTransfer);
     RUN_TEST(test_SoftwareReset_CallsDriverOnce);
     RUN_TEST(test_ResetToBootloader_CallsDriverOnce);
     return UNITY_END();

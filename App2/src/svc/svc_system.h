@@ -41,6 +41,14 @@ bool SvcSystem_IsLink12VActive(void);
 bool SvcSystem_IsOnOffButtonPressed(void);
 bool SvcSystem_IsBootloaderRequested(void);   /* RA5 aktiv */
 
+/* IR-modtageren: true = frontpanelet, false = bagpanelet (FR-705, IR_SOURCE). Kompositionsroden
+ * sætter den ved opstart ud fra irSource (beslutningen på #8). */
+void SvcSystem_SetIrSource(bool front);
+
+/* Kontrolbussen I²C2 (EEPROM, DAC-modulet): registrér driverens PLIB-callback (MCC-004, #18 5a).
+ * Kaldes én gang i APP_Initialize, før første I²C2-transfer. */
+void SvcSystem_InitControlBus(void);
+
 /* Software-reset (FR-108: match på fejlskærmen). Returnerer ikke på target. */
 void SvcSystem_SoftwareReset(void);
 

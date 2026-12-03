@@ -130,6 +130,7 @@ void DrvSysio_SetDispOnStby(bool on)       { Record(MOCKDRVSYSIO_PIN_DISP_ON_STB
 void DrvSysio_SetOnStbyLed(bool on)        { Record(MOCKDRVSYSIO_PIN_ONSTBY_LED, on); }
 void DrvSysio_SetGadLogo(bool on)          { Record(MOCKDRVSYSIO_PIN_GAD_LOGO, on); }
 void DrvSysio_SetSpRelay(bool on)          { Record(MOCKDRVSYSIO_PIN_SP_RELAY, on); }
+void DrvSysio_SetIrSource(bool front)      { Record(MOCKDRVSYSIO_PIN_IR_SOURCE, front); }
 
 bool DrvSysio_GetAcResult(void)            { return SampleRead(&s_acResult); }
 bool DrvSysio_GetAcReset(void)             { return SampleRead(&s_acReset); }

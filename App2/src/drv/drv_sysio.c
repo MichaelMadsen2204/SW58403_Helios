@@ -10,6 +10,7 @@
  *  - DRV_TOUCH_PIN_RESET: aktiv lav. Set slipper touch-controlleren, Clear holder den i reset
  *    (MCC's drv_touch_controller.c: Assert = Clear).
  *  - SP_RELAY: Set = LOW-net (ac_check.c: VoltageLow => SP_RELAY_Set).
+ *  - IR_SOURCE: Set = frontpanelets modtager (Screen_IR_Source_Setup.c:19, On_Off_Control.c:625).
  *  - AC_RESULT: 1 = LOW-net (ac_check.h:40-41).
  *  - AC_RESET: aktiv høj, 1 = venstre forsyning til stede (ac_check.h:45).
  *  - ON_OFF_BUTTON: aktiv høj, 1 = trykket (On_Off_Control.c:274).
@@ -57,6 +58,11 @@ void DrvSysio_SetGadLogo(bool on)
 void DrvSysio_SetSpRelay(bool on)
 {
     if (on) { SP_RELAY_Set(); } else { SP_RELAY_Clear(); }
+}
+
+void DrvSysio_SetIrSource(bool front)
+{
+    if (front) { IR_SOURCE_Set(); } else { IR_SOURCE_Clear(); }
 }
 
 /* --- Indgange (logisk niveau) --- */

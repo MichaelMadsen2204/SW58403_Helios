@@ -7,6 +7,7 @@
  */
 #include "svc_system.h"
 #include "drv/drv_sysio.h"
+#include "drv/drv_i2c2.h"
 #include "cfg/cfg_product.h"
 
 /* Antal sande samples ud af SVCSYSTEM_AC_SAMPLE_COUNT fra en AC-indgang. */
@@ -58,5 +59,7 @@ void SvcSystem_SetStatusLed(bool on)        { DrvSysio_SetOnStbyLed(on); }
 bool SvcSystem_IsLink12VActive(void)        { return DrvSysio_GetLink12V(); }
 bool SvcSystem_IsOnOffButtonPressed(void)   { return DrvSysio_GetOnOffButton(); }
 bool SvcSystem_IsBootloaderRequested(void)  { return DrvSysio_GetActivateBootloader(); }
+void SvcSystem_SetIrSource(bool front)      { DrvSysio_SetIrSource(front); }
+void SvcSystem_InitControlBus(void)         { DrvI2C2_Init(); }
 void SvcSystem_SoftwareReset(void)          { DrvSysio_SoftwareReset(); }
 void SvcSystem_ResetToBootloader(void)      { DrvSysio_ResetToBootloader(); }

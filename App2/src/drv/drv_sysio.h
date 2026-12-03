@@ -28,6 +28,7 @@ void DrvSysio_SetDispOnStby(bool on);        /* GLCD_DISP_ON_STBY: true = displa
 void DrvSysio_SetOnStbyLed(bool on);         /* ONSTBY_LED: true = tændt */
 void DrvSysio_SetGadLogo(bool on);           /* GAD_LOGO: true = logo tændt */
 void DrvSysio_SetSpRelay(bool on);           /* SP_RELAY: true = LOW-net (ac_check.c set_relay_for) */
+void DrvSysio_SetIrSource(bool front);       /* IR_SOURCE (RH11): true = frontpanelets modtager */
 
 /* --- Indgange (logisk niveau) --- */
 bool DrvSysio_GetAcResult(void);             /* AC_RESULT: true ⇒ LOW-net (ac_check.h:43-49) */

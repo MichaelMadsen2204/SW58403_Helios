@@ -34,5 +34,6 @@ void MockDrvI2C2_FailOnNthCall(uint32_t n, DrvI2C2_Status_t status);
 /* Bytes som WriteRead leverer (også ved fejl, så testen kan se, at de ikke bruges). */
 void MockDrvI2C2_SetReadData(const uint8_t *data, size_t len);
 
+uint32_t               MockDrvI2C2_GetInitCount(void);   /* antal DrvI2C2_Init siden Reset */
 uint32_t               MockDrvI2C2_GetCount(void);
 MockDrvI2C2_Transfer_t MockDrvI2C2_Get(uint32_t i);   /* 0-baseret */

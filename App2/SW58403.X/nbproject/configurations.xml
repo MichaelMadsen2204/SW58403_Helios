@@ -930,6 +930,7 @@
         <itemPath>../src/drv/drv_sysio.c</itemPath>
         <itemPath>../src/drv/drv_time.c</itemPath>
         <itemPath>../src/drv/drv_uart_test.c</itemPath>
+        <itemPath>../src/drv/drv_uart1.c</itemPath>
       </logicalFolder>
       <logicalFolder name="f4" displayName="gui" projectFiles="true">
         <itemPath>../src/gui/gui_action_timeout.c</itemPath>

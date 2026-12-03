@@ -25,7 +25,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   | #17 | GUI-modeller og `gui_bridge` uden Legato, `app_display` | #42 | `ef7cec4` |
   | #15 | DAC-modul (ES9039, AK4118, expander), `svc_iostatus`, green bias | #43 | `b1082d9` |
   Alt er bevist på host (CI på ubuntu). App2 target-bygger grønt med XC32 4.60 og alle moduler i
-  projektet (`feat/app2-target-build`, 2026-12-02), men intet kalder dem endnu. På
+  projektet (`feat/app2-target-build`, 2026-12-02), men intet kalder dem endnu. Target-driverne
+  `drv_time`, `drv_sysio`, `drv_uart1` og IR-ISR'en er skrevet (2026-12-03). På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
 - Åbne issues: HITL #18–#26 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
@@ -68,10 +69,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 3. **Target: #18 (power, IR og UART med orakel) er i gang på `feat/app2-target-build`.**
    Plan med byg mellem hvert skridt:
    1. Gjort: `-Wall -Wextra`, 0 warnings i egen kode
-   2. **Næste:** `drv_time` og `drv_sysio`, portet fra D333 med Helios' pins
-   3. `drv_uart1` under `drv_uart_test`/`drv_dbglog`
-   4. `drv_ir_rc5`'s timer-ISR
-   5. kompositionsroden i `app.c`. Linkerfejlene viser, hvad der ellers mangler (fx `drv_mbexp`/`drv_i2c2`)
+   2. Gjort: `drv_time` og `drv_sysio` (`90c4b88`)
+   3. Gjort: `drv_uart1` (`bcdf402`)
+   4. Gjort: `drv_ir_rc5`'s sampling i CN-ISR'en (`e19d5aa`, PRD §9.20, ingen timer)
+   5. **Næste:** kompositionsroden i `app.c`. Linkerfejlene viser, hvad der ellers mangler (fx
+      `drv_mbexp`/`drv_i2c2`). Ejerskabet af touch-reset (RH6) skal afgøres: både
+      `DrvSysio_SetTouchReset` og MCC's `drv_touch_controller.c` styrer pinnen
    6. bænk: knap, IR og UART-linjerne
 
    Kompositionsroden i `app.c` mangler helt. Kontrakterne står i headerne (`gæld: #18`/`#19`):
@@ -115,6 +118,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-03 (#18 skridt 2–4: target-drivere)
+
+- `drv_time.c` (`SYS_TIME_Counter64Get`, MCC-006) og `drv_sysio.c` med Helios' pins og 1.0's
+  polariteter: ON_OFF_BUTTON og AC_RESET aktiv høj, AC_RESULT/SP_RELAY 1 = LOW-net, LINK_12V,
+  ACTIVATE_BOOTLOADER, IO_EXP_INT og touch-reset aktiv lav. BTL-triggeren matcher BTL 1.0's
+  `bootloader_common.h`. `SoftwareReset` slutter i `for (;;)`. Commit `90c4b88`.
+- `drv_uart1.c` 1:1 fra D333 (`bcdf402`). MCC giver ca. 115031 baud (PBCLK2 75 MHz, BRGH=1,
+  U1BRG=162), som 1.0. MCC's `stdio/xc32_monitor.c` sender `printf` til den ubundne `UART1_Write`.
+  Egen kode bruger ikke stdio. En vagt som D333's `check_uart_contract.py` kunne håndhæve det.
+- IR: PRD'en har valgt sampling i CN-ISR'en (§4.9, §9.20), ikke en timer. Samplene ligger på 1.0's
+  tider (1333/889 µs), regnet absolut fra flanken, ikke med D333's re-synk (448/910). En bundet hale
+  (≤ 1 ms) venter på hvile, før interrupts slås til igen, så sidste flanke ikke starter en falsk
+  afkodning. Højst ca. 24,6 ms uden interrupts. `GetCommand` læser i en kritisk sektion. Begge
+  afvigelser fra D333 bevises på bænken (BNK-11). Commit `e19d5aa`.
+- Alle tre trin bygget grønt i MPLAB med XC32 4.60, 0 warnings i egen kode og `.reset` = `0xBD000200`.
+  Warnings i MCC-koden steg fra 530 til 667, fordi hver ny driver inkluderer `definitions.h`.
+- Ikke ordnet: `App2/build log/` er ikke ignoreret, og `configurations.xml` giver en
+  CRLF→LF-advarsel ved `git add`.
 
 ### 2026-12-02 (Første target-byg af App2, #18 skridt 1)
 

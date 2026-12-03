@@ -1628,6 +1628,8 @@ filnavne, titel og etiketter er Helios 1.0's.
 **FR-1301 (kommandosæt og validering, §9.55):**
 - **Kommandoerne** er `FW`, `VOLTAGE=HIGH|LOW` (FR-111) og `BOOT`. `=` og `:` gælder begge, og der
   skelnes ikke mellem store og små bogstaver. Der er ingen `SN:` og ingen `ERROR` (§9.58).
+  1.0's skabelon virker: mellemrum som skilletegn, tom `FW:`/`BOOT=` og kommentarlinjer med `#`
+  eller `;`, som ignoreres uanset længde (§9.55).
 - **Hele filen parses, før noget udføres.** Det, der afviser hele filen uden EEPROM-skrivning, er:
   - en ugyldig, for lang (over 64 tegn) eller ikke-printbar linje,
   - en UTF-8-BOM,
@@ -1635,7 +1637,7 @@ filnavne, titel og etiketter er Helios 1.0's.
 - Forudsigelige afvisninger afgøres før første skrivning, og udførelsen stopper ved første
   skrivefejl (§9.54).
 - **VOLTAGE** skrives kun ved en ændring og slår igennem ved næste tænding. Firmwaren resetter
-  aldrig selv (§9.53). Der er ingen EEPROM-sletning eller fabriksreset via stick.
+  aldrig selv, undtagen på fejlskærmen for ulæselig setting (§9.53). Der er ingen EEPROM-sletning eller fabriksreset via stick.
 
 **FR-1302 (kvitteringen `584_ACK.RTF`, §9.56, §9.57):**
 - **Den gamle kvittering** fjernes ved hvert behandlet mount, før kommandofilen læses. Den nye skrives
@@ -2520,14 +2522,22 @@ adfærd, er markeret **(adfærd)**.
     - **2.0:** Som [D333] FR-1301, uden Helios' ekstra stavemåder:
       - Kommandoerne er `FW`, `VOLTAGE=HIGH|LOW` og `BOOT`. `=` og `:` gælder begge, og der skelnes
         ikke mellem store og små bogstaver. `ERROR` kommer ikke med (§9.58).
+      - **1.0's skabelon virker** (#16, `app_usbcmd.c`):
+        - Uden `=` eller `:` skiller første mellemrum eller tab, så `VOLTAGE LOW` gælder, som i
+          1.0's `parse_kv` (`app_usb_cmd.c:87-96`). Linje, nøgle og værdi trimmes for mellemrum og
+          tab.
+        - `FW` og `BOOT` gælder også med tom værdi (`FW:`, `BOOT=`). En værdi efter dem er en fejl.
+        - Linjer, der starter med `#` eller `;`, er kommentarer, som i 1.0 (`:87`). De ignoreres
+          uanset længde og tæller med i linjenumrene.
       - Hele filen parses, før noget udføres. Én ugyldig, for lang (over 64 tegn) eller
         ikke-printbar linje afviser hele filen med `ERROR: Invalid command at line <n>: <linje>`.
       - Modstridende VOLTAGE afvises. En tom fil giver `No commands found`. En fil over 1 KB afvises
         uden udførelse.
       - En UTF-8-BOM afvises synligt som en ugyldig linje 1.
       - Tomme linjer ignoreres, men tæller med i linjenumrene.
-    - **Synlig adfærd:** En fil med `VOLT`, `1`, `0`, små bogstaver i 1.0's forstand eller en ukendt
-      linje afvises nu synligt i kvitteringen, hvor 1.0 enten udførte den eller sprang den over.
+    - **Synlig adfærd:** En fil med `VOLT`, `1`, `0` eller en ukendt linje afvises nu synligt i
+      kvitteringen, hvor 1.0 enten udførte den eller sprang den over. Små bogstaver i nøglen, som 1.0
+      afviste tavst, accepteres nu.
       Servicevejledningen skal kun bruge `VOLTAGE=HIGH` og `VOLTAGE=LOW`.
 56. **(adfærd) Kvitteringen får [D333]'s ramme med 1.0's tekster** (beslutning 2026-11-27, §4.14),
     FR-1302 og SVC-007.

@@ -46,28 +46,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
      0–7 er rettet, og PR #47 er flettet (`87b5a76`). Fund 8 og 9 står under punkt 8 nedenfor
    - #16: `cfg/cfg_version.h` findes (2026-12-03). Mangler: App2's postbuild skal læse den
-2. **PRD-branch til main:**
-   - 0x0E (FR-1000-tabellen, FR-815, §9.41 og §4.11)
-   - §9.41-rækken "startLvl, maxLvl" → FR-303 (max 20–84)
-   - §9.55 (1.0's kommentarlinjer, mellemrum og tom `FW:` accepteres nu)
-   - `uart health error` i UART-afsnittet
-   - NFR-011: AC-målingen (≈800 µs) som navngiven undtagelse
-   - FR-120: søgning i 500 ms også uden DSINT0 (beslutningen på #13.3; 1.0 tager kun et
-     øjebliksbillede uden DSINT0)
-   - §9.53: en stick-VOLTAGE på fejlskærmen for ulæselig setting kan give selv-reset, før
-     gentjekket har læst EEPROM igen (accepteret, review af PR #47, punkt 3)
-   - §4.1 (:315): legacy-beskrivelsen af initAmp (uden DSINT0 kun et øjebliksbillede)
-   - FR-108: ulæselig spændingssetting giver fejlskærm
-   - `app_error` ud af lagtabellen (§3) og #14
-   - FR-830: budgettet bag E21/E22 = `svc_volume`'s genforsøg af failsafe hvert 500 ms, 10 forsøg
-     (≥ 4,5 s), en fejl tæller højst én gang pr. 500 ms, og kun volumenskrivninger til U16/U20 tæller.
-     Afvigelser fra D333 #235:
-     - forsøgene er genforsøg af failsafe under drift, ikke init-forsøg
-     - en død kanal er låst til Init
-     - kendt begrænsning: er begge døde, vises kun E21
-   - FR-881: fade ind i ON3 og ud i ON6 (1.0)
-   - §4.6: reg 83 = 0x01, edge-reg 0x60 skrives ikke, reg 89 én gang, init kun I2S, reg 58 = 0x01
-   - GUI-002: navnevalidering = tastaturets tegnsæt, og navnefonten skal have dem alle
+2. **PRD-rettelserne ligger i PR #50** (`docs/prd-rettelser-2`, 4 commits, se loggen 2026-12-03).
+   Mangler: Michaels gennemlæsning og fletning. Bagefter skal kommentaren i
+   `App2/src/app/app_uartcmd.c:76-77` ("ikke i PRD'en endnu") rettes på en kodebranch.
 3. **Target: #18 (power, IR og UART med orakel) er i gang på `feat/app2-target-build`.**
    Plan med byg mellem hvert skridt:
    1. Gjort: `-Wall -Wextra`, 0 warnings i egen kode
@@ -138,6 +119,23 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-03 (PRD-rettelser, PR #50)
+
+- Branch `docs/prd-rettelser-2` fra main, 4 commits, PR #50 åbnet. Hvert punkt er tjekket mod
+  1.0-koden eller App2 på main:
+  - A (`ed5ddd1`): FR-120, §4.1, FR-108, TST-53, §9.53, NFR-011 og `app_error`
+  - B (`485aa43`): FR-830 E21/E22 og FR-881
+  - C (`dde9568`): §4.6/FR-203/FR-400, `uart health error` og GUI-002/§4.11
+  - D (`702ab91`): §9.55 og FR-1301
+- 0x0E og startLvl/maxLvl → FR-303 var allerede rettet i PR #28. De stod tilbage på listen.
+- **Fund i 1.0:**
+  - Begge baglysfades ligger i ON-sekvensen, ind i ON3 og ud i ON6. Der er ingen fade ved OFF.
+  - Uden DSINT0 kalder `initAmp()` `wakeUp()` én gang (`:630`) før sleep. Det er
+    øjebliksbilledet.
+  - Edge-registeret 0x60 ligger på DAC-modulets expander (`Dac_Control.c:1011`).
+- **Til Michael:** §9.55's "Synlig adfærd" sagde, at små bogstaver afvises. Det er rettet til, at
+  de nu accepteres, fordi det er sådan, 2.0-reglen og koden virker.
 
 ### 2026-12-03 (Oprydning)
 

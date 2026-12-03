@@ -11,6 +11,10 @@
  */
 #pragma once
 
+/* --- Fritekst-kontakten (§9.44) ---
+ * Tændt ved boot og ikke persistent, ellers kan [BOOT]-linjen aldrig ses (HIL-003). `$D` skifter. */
+#define CFG_PRODUCT_DBGLOG_DEFAULT     true
+
 /* --- Inputs (FR-200, PRD §4.9) ---
  * 1–5 analoge, 6 phono (kun med phono-modul), 7 USB (kun med DAC-modul, DSD mulig), 8–11 S/PDIF
  * (kun med DAC-modul). 1.0: screen_Action.c:473-484 (maxInp), Dac_Control.c:139, :357 og :916. */

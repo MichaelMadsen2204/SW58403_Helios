@@ -1,151 +1,261 @@
-/*******************************************************************************
-  MPLAB Harmony Application Source File
-
-  Company:
-    Microchip Technology Inc.
-
-  File Name:
-    app.c
-
-  Summary:
-    This file contains the source code for the MPLAB Harmony application.
-
-  Description:
-    This file contains the source code for the MPLAB Harmony application.  It
-    implements the logic of the application's state machine and it may call
-    API routines of other MPLAB Harmony modules in the system, such as drivers,
-    system services, and middleware.  However, it does not call any of the
-    system interfaces (such as the "Initialize" and "Tasks" functions) of any of
-    the modules in the system or make any assumptions about when those functions
-    are called.  That is the responsibility of the configuration-specific system
-    files.
- *******************************************************************************/
-
-// *****************************************************************************
-// *****************************************************************************
-// Section: Included Files
-// *****************************************************************************
-// *****************************************************************************
-
+/*
+ * app.c — kompositionsroden for Helios 2.0 (PRD §3, CONVENTIONS §1).
+ *
+ * Wirer modulerne sammen og driver deres tick. Logikken bor i modulerne. Her står kun
+ * rækkefølgen og overførslen af tilstand mellem dem. Mønstret er [D333]'s app.c (SW_U3_REBUILD
+ * @ fe1787d). Trinene og tiderne er Helios 1.0's (PRD §4.1).
+ *
+ * #18 (denne udgave): tænd og sluk med knap, IR og 12V-link, AC-check, boot-tæller, [BOOT] og
+ * statuslinjerne #0:01; (ON7) og #0:00; (OFF3) på UART1 (FR-1201, FR-1202).
+ * Udeladt og markeret gæld:
+ *   - sleep efter FR-120 (#18 5c). Indtil da forbliver enheden vågen i standby og søger videre
+ *     efter en tænd-årsag (AppBoot_BeginAfterIdle).
+ *   - audio, volumen, input, DAC, GUI, USB, green bias og app-delene af ON-trinene (#19–#23).
+ *   - UART-kommandoerne `$x:vv;` (app_uartcmd) kommer med #19, hvor deps-tabellen kan udfyldes
+ *     med rigtige funktioner. Vinduet i app_testcmd er lukket indtil da.
+ *
+ * Alle funktioner er main-loop only.
+ */
 #include "app.h"
 
-// *****************************************************************************
-// *****************************************************************************
-// Section: Global Data Definitions
-// *****************************************************************************
-// *****************************************************************************
+#include "cfg/cfg_product.h"
+#include "cfg/cfg_settings.h"
+#include "cfg/cfg_version.h"
+#include "drv/drv_dbglog.h"
+#include "drv/drv_time.h"
+#include "svc/svc_debounce.h"
+#include "svc/svc_power.h"
+#include "svc/svc_settings.h"
+#include "svc/svc_system.h"
+#include "app/app_boot.h"
+#include "app/app_core.h"
+#include "app/app_ir.h"
+#include "app/app_ircmd.h"
+#include "app/app_link12v.h"
+#include "app/app_testcmd.h"
+#include "app/app_uartfmt.h"
 
-// *****************************************************************************
-/* Application Data
+/* Plads til "[BOOT] Helios 2.0  build Dec  3 2026 12:00:00\r\n" med god margin. */
+#define APP_BOOT_LINE_CAP     80u
+/* Plads til "#0:01;\r\n" og et tal i en logtekst. */
+#define APP_SHORT_LINE_CAP    16u
 
-  Summary:
-    Holds application data
+/* OFF3 i svc_power.h's tabel: "#0:00;" sendes ved indgangen (FR-1201). */
+#define APP_OFF_STEP_STATUS   3u
 
-  Description:
-    This structure holds the application's data.
+static SvcDebounce_t    s_offButton;     /* sluk med knappen, debounced af kalderen (TIM-55) */
+static bool             s_firstTick;     /* EEPROM og boot-beslutning venter til interrupts er tændt */
+static bool             s_bootHandled;   /* boot-beslutningen ON er udført (AC-check og tænd) */
+static SvcPower_State_t s_prevState;
+static uint8_t          s_prevStep;
 
-  Remarks:
-    This structure should be initialized by the APP_Initialize function.
-
-    Application strings and buffers are be defined outside this structure.
-*/
-
-APP_DATA appData;
-
-// *****************************************************************************
-// *****************************************************************************
-// Section: Application Callback Functions
-// *****************************************************************************
-// *****************************************************************************
-
-/* TODO:  Add any necessary callback functions.
-*/
-
-// *****************************************************************************
-// *****************************************************************************
-// Section: Application Local Functions
-// *****************************************************************************
-// *****************************************************************************
-
-
-/* TODO:  Add any necessary local functions.
-*/
-
-
-// *****************************************************************************
-// *****************************************************************************
-// Section: Application Initialization and State Machine Functions
-// *****************************************************************************
-// *****************************************************************************
-
-/*******************************************************************************
-  Function:
-    void APP_Initialize ( void )
-
-  Remarks:
-    See prototype in app.h.
- */
-
-void APP_Initialize ( void )
+/* FR-1202: [BOOT]-linjen gennem fritekst-kontakten. */
+static void LogBootLine(void)
 {
-    /* Place the App state machine in its initial state. */
-    appData.state = APP_STATE_INIT;
+    char line[APP_BOOT_LINE_CAP];
 
-
-
-    /* TODO: Initialize your application's state machine and other
-     * parameters.
-     */
-}
-
-
-/******************************************************************************
-  Function:
-    void APP_Tasks ( void )
-
-  Remarks:
-    See prototype in app.h.
- */
-
-void APP_Tasks ( void )
-{
-
-    /* Check the application's current state. */
-    switch ( appData.state )
+    if (AppUartfmt_FormatBootLine(line, sizeof line, firmwareVersion, __DATE__, __TIME__) != 0u)
     {
-        /* Application's initial state. */
-        case APP_STATE_INIT:
-        {
-            bool appInitialized = true;
-
-
-            if (appInitialized)
-            {
-
-                appData.state = APP_STATE_SERVICE_TASKS;
-            }
-            break;
-        }
-
-        case APP_STATE_SERVICE_TASKS:
-        {
-
-            break;
-        }
-
-        /* TODO: implement your application state machine.*/
-
-
-        /* The default state should never be executed. */
-        default:
-        {
-            /* TODO: Handle error in application's state machine. */
-            break;
-        }
+        DrvDbglog_Puts(line);
     }
 }
 
+/* "[BOOT] <tekst> <n>\r\n" gennem fritekst-kontakten. */
+static void LogBootNumber(const char* text, uint32_t n)
+{
+    char num[APP_SHORT_LINE_CAP];
 
-/*******************************************************************************
- End of File
- */
+    DrvDbglog_Puts("[BOOT] ");
+    DrvDbglog_Puts(text);
+    if (DrvDbglog_FormatU32(num, sizeof num, n) != 0u)
+    {
+        DrvDbglog_Puts(" ");
+        DrvDbglog_Puts(num);
+    }
+    DrvDbglog_Puts("\r\n");
+}
+
+/* FR-1201: statuslinjen uden om fritekst-kontakten. */
+static void SendPowerStatus(bool on)
+{
+    char status[APP_SHORT_LINE_CAP];
+
+    if (AppUartfmt_FormatPowerStatus(status, sizeof status, on) != 0u)
+    {
+        AppTestcmd_SendStatus(status);
+    }
+}
+
+/* FR-705 (beslutning på #8): IR_SOURCE efter irSource. Ved læsefejl beholdes front fra Init, som
+ * 1.0's initAmp (On_Off_Control.c:558, :625). */
+static void ApplySettingsAtBoot(void)
+{
+    if (SvcSettings_Load() == SVCSETTINGS_OK)
+    {
+        SvcSystem_SetIrSource(CfgSettings_GetAll()->irSource == CFG_SETTINGS_IR_FRONT);
+    }
+    else
+    {
+        DrvDbglog_Puts("[BOOT] indstillinger ikke laest (EEPROM), IR-kilde = front\r\n");
+    }
+}
+
+/* IR's øjebliksbillede. Kun power er rigtig i #18. Resten er neutrale værdier, så kun 12, 123 og
+ * 124 giver en handling, der udføres her. gæld: #19 (skærm, display, input, volumen, mute, DSD). */
+static AppIrcmd_Context_t IrContext(void)
+{
+    AppIrcmd_Context_t ctx;
+
+    ctx.power        = AppIr_PowerFromSvc();
+    ctx.screen       = APPIRCMD_SCREEN_ACTION;
+    ctx.display      = APPIRCMD_DISPLAY_ON;
+    ctx.curInp       = APPIRCMD_INPUT_MIN;
+    ctx.maxInp       = APPIRCMD_INPUT_MIN;
+    ctx.phonoPresent = false;
+    ctx.curLvl       = 0u;
+    ctx.avInput      = false;
+    ctx.inputMuted   = false;
+    ctx.dsdActive    = false;
+    return ctx;
+}
+
+/* Boot-beslutningen ON (app_boot.h): AC-checket, og ved MATCH eller SEED boot-tælleren og tænd.
+ * Ved en AC-fejl tændes der ikke. app_core blinker og gentjekker, og fejlskærmen kommer med #21. */
+static void StartIfAcOk(void)
+{
+    AppCore_AcResult_t ac = AppCore_AcCheck();
+
+    if (ac.verdict == APPCORE_AC_SEED)
+    {
+        if (!ac.seedSaved)
+        {
+            DrvDbglog_Puts("[BOOT] spaendingssetting ikke gemt (EEPROM)\r\n");
+        }
+    }
+    else if (ac.verdict != APPCORE_AC_MATCH)
+    {
+        LogBootNumber("AC-fejl, ingen taending, udfald", (uint32_t)ac.verdict);
+        return;
+    }
+
+    /* Kontrakt fra #16 (app_core.h): én gang pr. godkendt tænding, lige før RequestOn. */
+    if (AppCore_IncrementBootCount() != APPCORE_OK)
+    {
+        DrvDbglog_Puts("[BOOT] boot-taeller ikke opdateret (EEPROM)\r\n");
+    }
+    SvcPower_RequestOn();
+}
+
+/* Overgange i svc_power: statuslinjerne og en ny boot-søgning efter sluk. */
+static void TrackPowerSteps(void)
+{
+    SvcPower_State_t state = SvcPower_GetState();
+    uint8_t          step  = SvcPower_GetStep();
+
+    if ((state == s_prevState) && (step == s_prevStep))
+    {
+        return;
+    }
+
+    if ((state == SVCPOWER_RUNNING) && (step == SVCPOWER_STEP_RUN_FIRST))
+    {
+        SendPowerStatus(true);    /* ON7 */
+    }
+    else if ((state == SVCPOWER_STOPPING) && (step == APP_OFF_STEP_STATUS))
+    {
+        SendPowerStatus(false);   /* OFF3 */
+    }
+    else if ((state == SVCPOWER_STANDBY) && (s_prevState == SVCPOWER_STOPPING))
+    {
+        /* gæld: #18 (5c): sleep efter FR-120. Indtil da forbliver enheden vågen og søger videre
+           efter en tænd-årsag. AppLink12v_WantsOn holder blokeringen efter en manuel sluk. */
+        AppBoot_BeginAfterIdle();
+        s_bootHandled = false;
+    }
+
+    s_prevState = state;
+    s_prevStep  = step;
+}
+
+void APP_Initialize(void)
+{
+    /* --- Tværgående diagnostik (§9.44): kontakten er tændt ved boot, ellers ses [BOOT] aldrig. */
+    DrvDbglog_Init(CFG_PRODUCT_DBGLOG_DEFAULT);
+    LogBootLine();
+
+    /* --- Service Layer --- */
+    SvcSystem_InitControlBus();      /* MCC-004: før første I²C2-transfer */
+    if (SvcSettings_Init() != SVCSETTINGS_OK)
+    {
+        DrvDbglog_Puts("[BOOT] EEPROM-driver ikke klar\r\n");
+    }
+    SvcSystem_SetIrSource(true);     /* front, til indstillingerne er læst (1.0 initAmp) */
+    SvcPower_Init();
+
+    /* --- Application Layer --- */
+    AppCore_Init();
+    AppLink12v_Init();
+    AppBoot_Init();
+    AppIr_Init();                    /* starter IR-ISR'en og wirer bus-guarden (interrupts er slukket) */
+    AppTestcmd_Init();
+
+    SvcDebounce_Init(&s_offButton, SVCDEBOUNCE_T_BUTTON_MS, 0u, SVCDEBOUNCE_EDGE_RISING, false,
+                     DrvTime_NowMs());
+    s_firstTick   = true;
+    s_bootHandled = false;
+    s_prevState   = SvcPower_GetState();
+    s_prevStep    = SvcPower_GetStep();
+}
+
+void APP_Tasks(void)
+{
+    /* Første tick: interrupts er tændt, så I²C2-EEPROM'en kan læses (som [D333] app.c:450). */
+    if (s_firstTick)
+    {
+        s_firstTick = false;
+        ApplySettingsAtBoot();
+        AppBoot_BeginAfterReset();
+    }
+
+    AppLink12v_Tick();               /* før app_boot (app_boot.h). Faldende flanke slukker (LINK) */
+
+    AppIrcmd_Context_t ctx = IrContext();
+    AppIrcmd_Action_t  ir  = AppIr_Tick(&ctx);
+    if (ir.kind == APPIRCMD_ACT_POWER_OFF)
+    {
+        SvcPower_RequestOff(SVCPOWER_OFF_IR);
+    }
+    /* Øvrige IR-handlinger udføres ikke endnu. gæld: #19 */
+
+    AppBoot_Tick(ir.kind == APPIRCMD_ACT_POWER_ON);
+    if (!s_bootHandled)
+    {
+        AppBoot_Decision_t decision = AppBoot_GetDecision();
+        if (decision == APPBOOT_DECISION_ON)
+        {
+            s_bootHandled = true;
+            StartIfAcOk();
+        }
+        else if (decision == APPBOOT_DECISION_SLEEP)
+        {
+            /* gæld: #18 (5c): deep sleep eller IDLE efter FR-120. Indtil da: søg videre. */
+            AppBoot_BeginAfterIdle();
+        }
+        else
+        {
+            /* PENDING: beslutningen er i gang. */
+        }
+    }
+
+    /* Sluk med knappen. svc_power afviser den uden for ON4 og frem (FR-106, §9.22). */
+    if (SvcDebounce_Update(&s_offButton, SvcSystem_IsOnOffButtonPressed(), DrvTime_NowMs())
+        == SVCDEBOUNCE_RISING)
+    {
+        SvcPower_RequestOff(SVCPOWER_OFF_BUTTON);
+    }
+
+    SvcPower_Tick();
+    TrackPowerSteps();
+    AppCore_Tick();
+    AppTestcmd_Tick();
+}

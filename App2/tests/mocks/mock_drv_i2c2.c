@@ -12,10 +12,12 @@ static DrvI2C2_Status_t       s_failStatus;
 static uint8_t                s_readData[MOCK_DRVI2C2_DATA_MAX];
 static size_t                 s_readLen;
 static uint32_t               s_initCount;
+static DrvI2C2_BusGuardFn_t   s_busGuard;
 
 void MockDrvI2C2_Reset(void)
 {
     s_initCount   = 0u;
+    s_busGuard    = NULL;
     memset(s_log, 0, sizeof s_log);
     memset(s_readData, 0, sizeof s_readData);
     s_count       = 0u;
@@ -45,7 +47,10 @@ void MockDrvI2C2_SetReadData(const uint8_t *data, size_t len)
 uint32_t MockDrvI2C2_GetInitCount(void) { return s_initCount; }
 uint32_t MockDrvI2C2_GetCount(void) { return s_count; }
 
+DrvI2C2_BusGuardFn_t MockDrvI2C2_GetBusGuard(void) { return s_busGuard; }
+
 void DrvI2C2_Init(void) { s_initCount++; }
+void DrvI2C2_SetBusGuard(DrvI2C2_BusGuardFn_t guard) { s_busGuard = guard; }
 
 MockDrvI2C2_Transfer_t MockDrvI2C2_Get(uint32_t i)
 {

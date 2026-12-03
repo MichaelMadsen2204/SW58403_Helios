@@ -15,6 +15,8 @@
 #include "svc/svc_power.h"
 #include "mock_drv_time.h"
 #include "mock_drv_sysio.h"
+#include "mock_drv_ir_rc5.h"
+#include "mock_drv_i2c2.h"
 
 #define T0_MS  1000u   /* starttid; ≠ 0, så et ændret tidsstempel kan ses */
 #define LVL    20u
@@ -30,6 +32,8 @@ void setUp(void)
 {
     MockDrvTime_Reset();
     MockDrvSysio_Reset();
+    MockDrvIrRc5_Reset();
+    MockDrvI2C2_Reset();
     SvcPower_Init();
     AppIr_Init();
 
@@ -365,6 +369,50 @@ void test_AppIr_On8_VolumeAccepted(void)
     TEST_ASSERT_EQUAL(APPIRCMD_ACT_VOL_UP, DeliverAt(APPIRCMD_CMD_VOL_UP, false, T0_MS));
 }
 
+/* ============================ Driver-ejerskab og Tick (#18, §1 0.26/0.27) ============================ */
+
+void test_Init_StartsIrDriverOnce(void)
+{
+    /* setUp har kaldt AppIr_Init én gang. */
+    TEST_ASSERT_EQUAL_UINT8(1u, MockDrvIrRc5_GetInitCount());
+}
+
+void test_Init_WiresI2c2BusGuardToIrSuspend(void)
+{
+    TEST_ASSERT_TRUE(MockDrvI2C2_GetBusGuard() == DrvIrRc5_SuspendDecode);
+}
+
+void test_Init_DoesNotTransferOnI2c2(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C2_GetCount());
+}
+
+void test_Tick_NoFrame_ReturnsNoneAndTouchesNothing(void)
+{
+    MockDrvTime_SetMs(T0_MS);
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_NONE, AppIr_Tick(&s_ctx).kind);
+    TEST_ASSERT_FALSE(AppIr_HasAccepted());
+}
+
+void test_Tick_Frame_IsHandledLikeHandleFrame(void)
+{
+    MockDrvTime_SetMs(T0_MS);
+    MockDrvIrRc5_QueueCommand(APPIRCMD_CMD_MUTE, false);
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_MUTE_TOGGLE, AppIr_Tick(&s_ctx).kind);
+    TEST_ASSERT_EQUAL_UINT32(T0_MS, AppIr_GetLastAcceptMs());
+
+    /* Framen er hentet: næste Tick har ingen. */
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_NONE, AppIr_Tick(&s_ctx).kind);
+}
+
+void test_Tick_StandbyOnOff_GivesPowerOn(void)
+{
+    s_ctx.power = APPIRCMD_POWER_STANDBY;
+    MockDrvTime_SetMs(T0_MS);
+    MockDrvIrRc5_QueueCommand(APPIRCMD_CMD_ON_OFF, false);
+    TEST_ASSERT_EQUAL(APPIRCMD_ACT_POWER_ON, AppIr_Tick(&s_ctx).kind);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -394,5 +442,11 @@ int main(void)
     RUN_TEST(test_AppIr_PowerFromSvc_OffDuringStartupIsStopping);
     RUN_TEST(test_AppIr_On7_VolumeBlockedButPowerOffAccepted);
     RUN_TEST(test_AppIr_On8_VolumeAccepted);
+    RUN_TEST(test_Init_StartsIrDriverOnce);
+    RUN_TEST(test_Init_WiresI2c2BusGuardToIrSuspend);
+    RUN_TEST(test_Init_DoesNotTransferOnI2c2);
+    RUN_TEST(test_Tick_NoFrame_ReturnsNoneAndTouchesNothing);
+    RUN_TEST(test_Tick_Frame_IsHandledLikeHandleFrame);
+    RUN_TEST(test_Tick_StandbyOnOff_GivesPowerOn);
     return UNITY_END();
 }

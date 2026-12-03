@@ -14,8 +14,9 @@
  *   - Wake-guard (FR-707): har en frame kun tændt et slukket display, sluges frames med samme
  *     toggle, indtil der kommer et nyt tryk.
  *
- * Kalderen henter frames fra drv_ir_rc5 (target-wiring i #18) og udfører handlingen. Alle
- * funktioner er main-loop only.
+ * app_ir er drv_ir_rc5's eneste forbruger (CONVENTIONS §1, 0.27, som D333): Init starter driveren
+ * og wirer dens dekode-suspendering som bus-guard i drv_i2c2 (0.26), og Tick henter frames.
+ * Kalderen udfører handlingen. Alle funktioner er main-loop only.
  */
 #pragma once
 
@@ -27,8 +28,19 @@
 /* Hold på volumen: første gentagelse tidligst så længe efter sidste accept (TIM-66, §9.25). */
 #define APPIR_REPEAT_DELAY_MS   200u
 
-/* Nulstil toggle-, hold- og accept-tilstanden. */
+/*
+ * Nulstil toggle-, hold- og accept-tilstanden, start drv_ir_rc5 (CN-ISR'en) og wire
+ * DrvIrRc5_SuspendDecode som bus-guard i drv_i2c2. Kaldes fra APP_Initialize, hvor interrupts
+ * endnu ikke er tændt, så ingen I²C2-transfer kan være i gang, før guarden er wiret.
+ * I²C3 (volumenbussen) får samme guard, når drv_i2c3 kommer (gæld: #19).
+ */
 void AppIr_Init(void);
+
+/*
+ * Hent én afkodet frame fra drv_ir_rc5 og behandl den med AppIr_HandleFrame i tilstanden ctx.
+ * Returnerer APPIRCMD_ACT_NONE, når der ingen ny frame er. Kaldes hvert main-loop-gennemløb.
+ */
+AppIrcmd_Action_t AppIr_Tick(const AppIrcmd_Context_t* ctx);
 
 /*
  * Behandl én afkodet frame (kommando 0–127 og togglebit) i tilstanden ctx.

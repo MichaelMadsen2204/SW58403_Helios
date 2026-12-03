@@ -10,6 +10,8 @@
  * legacy IR_control.c:734-788).
  */
 #include "app_ir.h"
+#include "drv/drv_ir_rc5.h"
+#include "drv/drv_i2c2.h"
 #include "drv/drv_time.h"
 #include "svc/svc_power.h"
 
@@ -34,6 +36,39 @@ void AppIr_Init(void)
     s_lastAcceptMs  = 0u;
     s_repeatRunning = false;
     s_wakeGuard     = false;
+
+    // CONVENTION-EXCEPTION: eksklusiv driver-ejerskab i App-laget (§1, 0.27, som D333 #264).
+    // app_ir er drv_ir_rc5's eneste forbruger (krav 1, håndhævet af check_layering), IR-pinnen
+    // deles ikke med en anden driver (krav 2), og driveren leverer færdigt afkodede RC-5-frames
+    // (krav 3). Toggle, hold og gating er applikationslogik, så et svc_ir ville kun sende videre
+    // (krav 4). Dækket af test_app_ir.c mod mock_drv_ir_rc5 (krav 5).
+    DrvIrRc5_Init();
+
+    /* Rækkefølge (0.26 krav 3, D333 #280): DrvIrRc5_Init tænder IR-ISR'en, før guarden er wiret.
+       Det er kun sikkert, fordi AppIr_Init kaldes fra APP_Initialize, hvor interrupts er slukket,
+       så ingen I²C2-transfer kan være i gang. Der må ikke startes en transfer mellem de to kald. */
+
+    /* D333 #97: en I²C2-transfer suspenderer IR-afkodningen, så ISR'ens blokerende sampling ikke
+       fryser en interruptdrevet transfer midt i en byte. drv_i2c2 kender ikke IR. */
+    // CONVENTION-EXCEPTION: peer-driver-wiring via App-laget (§1, 0.26, som D333 #264). drv_i2c2
+    // og drv_ir_rc5 kender ikke hinanden; App overdrager kun en funktionspeger og fortolker intet.
+    // Dækket af test_app_ir.c:test_Init_WiresI2c2BusGuardToIrSuspend.
+    DrvI2C2_SetBusGuard(DrvIrRc5_SuspendDecode);
+}
+
+AppIrcmd_Action_t AppIr_Tick(const AppIrcmd_Context_t* ctx)
+{
+    AppIrcmd_Action_t none = { APPIRCMD_ACT_NONE, 0u, false, false };
+    uint8_t cmd    = 0u;
+    bool    toggle = false;
+
+    // CONVENTION-EXCEPTION: eksklusiv driver-ejerskab i App-laget (§1, 0.27). Se begrundelsen
+    // ved DrvIrRc5_Init i AppIr_Init.
+    if (!DrvIrRc5_GetCommand(&cmd, &toggle))
+    {
+        return none;   /* ingen ny frame */
+    }
+    return AppIr_HandleFrame(cmd, toggle, ctx);
 }
 
 uint32_t AppIr_GetLastAcceptMs(void)

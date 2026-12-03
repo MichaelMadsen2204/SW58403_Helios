@@ -1,0 +1,112 @@
+/*
+ * drv_sysio.c — system-GPIO'er til power-sekvensen på target (se drv_sysio.h).
+ *
+ * Target-only: bygges kun i MPLAB-projektet. Host-tests linker tests/mocks/mock_drv_sysio.c.
+ * Mønstret er porteret fra [D333] `SW_U3_REBUILD/firmware/src/drv/drv_sysio.c` @ fe1787d, med
+ * Helios' pins fra App2's MCC-pintabel (plib_gpio.h).
+ *
+ * Polariteterne er Helios 1.0's (App/src, tag v1.0):
+ *  - DPS_RELAY_ON_OFF, SOFT_START_ON_OFF, GLCD_DISP_ON_STBY, ONSTBY_LED, GAD_LOGO: Set = til.
+ *  - DRV_TOUCH_PIN_RESET: aktiv lav. Set slipper touch-controlleren, Clear holder den i reset
+ *    (MCC's drv_touch_controller.c: Assert = Clear).
+ *  - SP_RELAY: Set = LOW-net (ac_check.c: VoltageLow => SP_RELAY_Set).
+ *  - AC_RESULT: 1 = LOW-net (ac_check.h:40-41).
+ *  - AC_RESET: aktiv høj, 1 = venstre forsyning til stede (ac_check.h:45).
+ *  - ON_OFF_BUTTON: aktiv høj, 1 = trykket (On_Off_Control.c:274).
+ *  - LINK_12V: aktiv lav (On_Off_Control.c:110).
+ *  - ACTIVATE_BOOTLOADER (RA5) og IO_EXP_INT: aktiv lav.
+ */
+#include "drv_sysio.h"
+
+#include "definitions.h"   /* Harmony: pin-makroer, CORETIMER_DelayUs, SYSKEY/RSWRST */
+#include <sys/kmem.h>      /* KVA0_TO_KVA1 */
+
+/* --- Udgange --- */
+
+void DrvSysio_SetDpsRelay(bool on)
+{
+    if (on) { DPS_RELAY_ON_OFF_Set(); } else { DPS_RELAY_ON_OFF_Clear(); }
+}
+
+void DrvSysio_SetSoftStart(bool on)
+{
+    if (on) { SOFT_START_ON_OFF_Set(); } else { SOFT_START_ON_OFF_Clear(); }
+}
+
+void DrvSysio_SetTouchReset(bool asserted)
+{
+    /* Aktiv lav: Clear holder touch-controlleren i reset. */
+    if (asserted) { DRV_TOUCH_PIN_RESET_Clear(); } else { DRV_TOUCH_PIN_RESET_Set(); }
+}
+
+void DrvSysio_SetDispOnStby(bool on)
+{
+    if (on) { GLCD_DISP_ON_STBY_Set(); } else { GLCD_DISP_ON_STBY_Clear(); }
+}
+
+void DrvSysio_SetOnStbyLed(bool on)
+{
+    if (on) { ONSTBY_LED_Set(); } else { ONSTBY_LED_Clear(); }
+}
+
+void DrvSysio_SetGadLogo(bool on)
+{
+    if (on) { GAD_LOGO_Set(); } else { GAD_LOGO_Clear(); }
+}
+
+void DrvSysio_SetSpRelay(bool on)
+{
+    if (on) { SP_RELAY_Set(); } else { SP_RELAY_Clear(); }
+}
+
+/* --- Indgange (logisk niveau) --- */
+
+bool DrvSysio_GetAcResult(void)           { return AC_RESULT_Get() != 0u; }
+bool DrvSysio_GetAcReset(void)            { return AC_RESET_Get() != 0u; }
+bool DrvSysio_GetLink12V(void)            { return LINK_12V_Get() == 0u; }            /* aktiv lav */
+bool DrvSysio_GetOnOffButton(void)        { return ON_OFF_BUTTON_Get() != 0u; }
+bool DrvSysio_GetActivateBootloader(void) { return ACTIVATE_BOOTLOADER_Get() == 0u; } /* aktiv lav */
+bool DrvSysio_GetIoExpInt(void)           { return IO_EXP_INT_Get() == 0u; }          /* aktiv lav */
+
+void DrvSysio_AcSampleDelayUs(uint32_t us)
+{
+    /* Blokerende, kun til AC-majoriteten (8 × 100 µs, NFR-011-undtagelse), som D333's svc_system. */
+    CORETIMER_DelayUs(us);
+}
+
+/* --- Systemhandlinger --- */
+
+#define DRVSYSIO_SYSKEY_LOCK      0x00000000UL
+#define DRVSYSIO_SYSKEY_UNLOCK1   0xAA996655UL
+#define DRVSYSIO_SYSKEY_UNLOCK2   0x556699AAUL
+
+/* KONTRAKT med BTL 1.0 (PRD §4.13): skal matche BTL/src/config/default/bootloader/
+ * bootloader_common.h (BTL_TRIGGER_RAM_START, BTL_TRIGGER_LEN = 16 B og mønstret i sram[0..3]).
+ * Et forkert mønster eller en forkert adresse får håndtrykket til at fejle tavst (#22). */
+#define DRVSYSIO_BTL_PATTERN      0x5048434DUL
+#define DRVSYSIO_BTL_RAM_START    KVA0_TO_KVA1(0x80000000UL)   /* ucachet alias, ingen cache-flush */
+#define DRVSYSIO_BTL_WORDS        4u
+
+void DrvSysio_SoftwareReset(void)
+{
+    /* SYSKEY-unlock og RSWRST, som 1.0's APP_SystemReset (App/src/config/default/user.h). */
+    SYSKEY = DRVSYSIO_SYSKEY_LOCK;
+    SYSKEY = DRVSYSIO_SYSKEY_UNLOCK1;
+    SYSKEY = DRVSYSIO_SYSKEY_UNLOCK2;
+    RSWRSTSET = _RSWRST_SWRST_MASK;
+    (void)RSWRST;   /* læsningen udløser resettet */
+    for (;;)
+    {
+        /* returnerer ikke: resettet kommer inden for få cykler */
+    }
+}
+
+void DrvSysio_ResetToBootloader(void)
+{
+    volatile uint32_t* ram = (volatile uint32_t*)DRVSYSIO_BTL_RAM_START;
+    for (uint32_t i = 0u; i < DRVSYSIO_BTL_WORDS; ++i)
+    {
+        ram[i] = DRVSYSIO_BTL_PATTERN;
+    }
+    DrvSysio_SoftwareReset();
+}

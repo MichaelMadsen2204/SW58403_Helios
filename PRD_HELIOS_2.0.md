@@ -1279,8 +1279,10 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
 - **FR-880 (skærmskift og baglys, Helios-specifik):** Ved skift til action eller simple view holdes
   baglyset uændret i `T_SCREENSWAP` (300 ms) efter `OnShow`. Først derefter sættes modens
   intensitet. Ved touch på simple view slukkes baglyset før skiftet.
-- **FR-881 (fade, Helios-specifik):** Ved ON og OFF fades baglyset ind og ud over 40 × 50 ms.
-  2.0 kører fade'en fra tick og blokerer ikke (§9.31).
+- **FR-881 (fade, Helios-specifik):** Baglyset fades ind i ON3 og ud i ON6, hver gang over
+  40 × 50 ms, som 1.0 (`On_Off_Control.c:919`, `:1059`; beslutning 2026-12-02, #17.1). Begge
+  ligger i ON-sekvensen, og der er ingen fade ved OFF. 2.0 kører fade'en fra tick og blokerer
+  ikke (§9.31).
 - **FR-882 (menu):** Når menuen åbnes, stoppes display-timerne, og baglyset sættes til 100 %.
   Mute og genskrivning af niveauet følger FR-314. Når menuen forlades, vises action.
 - **FR-815 (`autoStandby`-menuskærm):** Følger [D333] FR-815.
@@ -1344,8 +1346,20 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
     OK-læsning. Hjerteslaget er TIM-80 (1000 ms) som [D333]'s U21-hjerteslag, så E13 latcher efter
     ca. 5 fejlede læsninger i træk. I 1.0 læses U26 kun ved moduldetektion
     og INT-poll (§4.6).
-  - **E21/E22:** Budgettet følger [D333] #235 pr. expander. En død expander eller en låst I2C3 låser
-    output-mute på U26 resten af tænd-cyklussen (§9.32).
+  - **E21/E22:** Et budget pr. expander i `svc_volume` (beslutning 2026-12-02, #14.2). En død
+    expander eller en låst I2C3 låser output-mute på U26 resten af tænd-cyklussen (§9.32).
+    - Kun volumenskrivningerne til U16 og U20 tæller. Audio-sekvensernes skrivninger
+      (input-relæer, −6 dB, output-mute) går til U26 på I2C2 og dækkes af E11–E13 (#12.1).
+    - En fejlet failsafe prøves igen hvert 500 ms (`CFG_HEALTH_EXPANDER_RETRY_MS`). En fejl
+      tæller højst én gang pr. 500 ms, så `T_bus` < budgettet, selvom brugeren drejer hurtigt
+      (`_Static_assert`).
+    - Tællingen nulstilles, når kanalens sidste skrivning i en sekvens lykkes. Ved forsøg nr. 10
+      er expanderen død, tidligst 4,5 s efter første fejl. Derefter stopper genforsøgene, og kun
+      `Init` rydder.
+    - **Afvigelser fra [D333] #235:** Forsøgene er genforsøg af failsafe under drift og ikke
+      init-forsøg. En død kanal er låst til `Init`.
+    - **Kendt begrænsning:** Er både U16 og U20 døde, vises kun E21, fordi sekvensen skriver U16
+      først og afbrydes (accepteret, review af PR #46).
   - **Undertrykkelse:** E13 vises ikke, når E11/E12 er sat. E21/E22 vises ikke, når E23/E24 er sat.
     Begge regler kræver, at `T_bus` er mindre end det andet kriterium (`_Static_assert`, som
     [D333]).

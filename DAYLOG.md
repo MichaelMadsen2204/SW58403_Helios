@@ -30,10 +30,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   `app.c` med #18's skive (tænd/sluk, AC-check, `[BOOT]`, `#0:01;`/`#0:00;`, standby i deep sleep og
   IDLE) er target-bygget (2026-12-03, `.reset` = `0xBD000200`), men endnu ikke prøvet på bænken. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
-- ⚠️ **Standby (#51) er delvist rettet (2026-12-04, kun host):** fund 1 (deep sleep med aktivt,
-  ikke-blokeret link, også før debounce) og fund 2 (IDLE med et link, der allerede er sluppet) er
-  rettet i `4aee8ef` og `c14cd77`. **Racen før `wait` (fund 3) er ikke rettet** og skal løses før
-  BNK-02. Fund 4 (DMT i IDLE) venter på NFR-013.
+- **Standby (#51) er rettet i koden, men ikke prøvet på bænken (2026-12-04):** fund 1 (`4aee8ef`) og
+  fund 2 (`c14cd77`) er bevist på host. Fund 3 (racen før `wait`) har fået et loft på 10 ms med et
+  periodisk gentjek i IDLE (`e1c8fac`, target-only). A+B+C er target-bygget med XC32 4.60, og
+  `.reset` = `0xBD000200`. Fund 4 (DMT i IDLE) venter på NFR-013.
 - Åbne issues: HITL #18–#26, #51 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
@@ -46,17 +46,15 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 ## Næste skridt
 
 0. **Næste session:**
-   1. **#51 skive C (racen før `wait`):** `DrvSysio_IdleWaitUnless(bool (*wakePending)(void))`,
-      som hæver CPU-prioriteten til 7, tjekker `s_idleWake` og callback'et (`AppIr_HasPendingFrame`)
-      og kun kører `POWER_LowPowerModeEnter(IDLE)`, når intet er vågent. Bagefter sænkes
-      prioriteten. MCC's `POWER_LowPowerModeEnter` rører ikke interrupts (`plib_power.c:74-113`).
-      **Tjek først i PIC32 FRM (power-saving)**, at et aktiveret interrupt med prioritet ≤ CPU's
-      vækker fra IDLE og fortsætter efter `WAIT` uden at hoppe til ISR'en. Host-testen kan kun
-      vise, at løkken bruger funktionen. Selve racen bevises på BNK-02.
-   2. Target-byg A+B+C med XC32 4.60 og tjek `.reset`. Tjek CI på `4aee8ef` og `c14cd77`.
+   1. **Flet `origin/main` ind** på `feat/app2-target-build` (PR #50, 6 commits), og ret derefter
+      `App2/src/app/app_uartcmd.c:76-77` (punkt 5 nedenfor).
+   2. Tag stilling til `Docs/` (FRM-PDF'en `61130F.pdf`, ikke i git): commit, ignorér eller flyt.
    3. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1).
    4. Forbered bænken: en Arduino-sketch og et script til BNK-01/02 (knap, IR og 12V-link som
-      stimulus, UART-oraklet som facit), så 5b/5c og #51 kan testes automatisk.
+      stimulus, UART-oraklet som facit), så 5b/5c og #51 kan testes automatisk. Med #51 fund 3:
+      RC5-frames i tilfældig fase mod IDLE med blokeret link, ca. 1000 forsøg. Tiden fra frame til
+      `[STBY] vaagen` må ikke overstige ca. 10 ms + debounce. Mål også strømmen i IDLE med og uden
+      gentjekket.
    5. Ret `App2/src/app/app_uartcmd.c:76-77` ("ikke i PRD'en endnu"), nu da PR #50 er flettet.
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
@@ -114,7 +112,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 5. **Oprydning** (det meste er gjort 2026-12-03, se loggen). Tilbage:
    - i hånden, fordi hooken blokerer `-D`: `tmp-17-final` og 7 lokale `backup/app2-*`
    - mappen `D:/mplab/Helios_pr29`, hvor en CMake-`tmp` er låst (Defender?)
-   - 21 flettede feat/docs-branches lokalt og på origin (PR #28–#49), udskudt
+   - Gjort 2026-12-04: alle 23 flettede branches er slettet på origin, og `docs/prd-2.0` og
+     `docs/prd-rettelser-2` er slettet lokalt hjemme. På arbejds-pc'en mangler `git fetch --prune`
+     og sletning af de lokale kopier (`git branch -vv`, se efter `: gone]`)
 6. **Forslag til D333:**
    - §9.35, §9.36 og §9.62
    - nyt i dag:
@@ -139,6 +139,27 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (#51 skive C, branch-oprydning, hjemme)
+
+- **FRM afviste planen for skive C.** PIC32 FRM DS61130F §10.3.3 og §10.4.1 siger: "If the assigned
+  priority for the interrupt is less than or equal to the current CPU priority, the CPU will remain
+  halted and the device enters or remains in an idle mode." Med IPL hævet til 7 ville `WAIT` hænge.
+  `di`+`wait` blev valgt fra, fordi FRM ikke beskriver det, og det er implementeringsafhængigt i MIPS.
+  PDF'en ligger i `Docs/61130F.pdf`, som ikke er i git.
+- **Racen i dag var ikke uendelig:** den eneste periodiske vækning i IDLE var SYS_TIME's
+  core-timer-compare på halv periode, ca. 2³¹ / 75 MHz ≈ 28,6 s. TMR2 startes aldrig, og touch-timeren
+  er en enkelt timer efter reset. Tallet er udledt af koden og ikke målt.
+- **Skive C (`e1c8fac`, besluttet 2026-12-04):** `DrvSysio_IdleArm` registrerer en tom, periodisk
+  SYS_TIME-callback på 10 ms, og `IdleDisarm` sletter den. Løkken i `app_boot.c` tjekker flagene ved
+  hver vækning. Michaels krav var, at standbyforbruget ikke må stige. Deep sleep er uændret, og i IDLE
+  skønnes tillægget til titals µA (bekræftes på BNK-02). Fejler registreringen, gælder det gamle loft.
+- **Target-byg A+B+C:** XC32 4.60 og MPLAB X v6.25 (makefiler genereret med v6.25's
+  `prjMakefilesGenerator.bat`). Grønt, 0 warnings i egen kode, `.reset` = `0xBD000200`. Generatoren
+  ændrer kun linjeskift i `configurations.xml`, og den ændring er sat tilbage.
+- **Branches:** De 23 branches på origin, som var flettet ind i `origin/main`, er slettet, ligesom
+  `docs/prd-2.0` og `docs/prd-rettelser-2` lokalt. Kun `main` og `feat/app2-target-build` er
+  tilbage. `PRD_HELIOS_2.0.md` er selve PRD'en og bliver.
 
 ### 2026-12-04 (PR #50 flettet, #51 skive A og B, hjemme)
 

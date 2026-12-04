@@ -52,6 +52,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   `0xBD000200`. Skive A2 er også på branchen: `SvcVolume_InitExpanders` sætter indeks 0 og
   portretning på begge kanaler og bruger budgettet pr. expander. Intet i `app.c` kalder volumen
   endnu (skive C), og intet er prøvet på bænken.
+- **Robusthedsregel (Michael, 2026-12-04):** en enkelt fejllæsning må ikke give SYSTEM ERROR eller
+  anden mærkbar følge, hvis et nyt forsøg kunne have løst den. `drv_volctl` og `DrvEeprom_Read` har
+  derfor tre forsøg. SYSTEM ERROR-koderne havde allerede tids- eller forsøgskriterier (se loggen).
 - **#54 er afklaret i et prøvebyg, men ikke prøvet på bænken (2026-12-04):** ingen buffer mister sin
   placering under XC32 v6.00, for de ydre objekter er selv `coherent` og ligger i kseg1 i begge
   compilere. BTL bygger med `-Wall -Werror` og 0 advarsler, når undtagelserne holdes til genereret
@@ -158,7 +161,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - A. Gjort: `drv_i2c3`, `drv_volctl.c`, bus-guard for I²C3 og `SvcSystem_InitVolumeBus` (se loggen)
    - A2. Gjort: `SvcVolume_InitExpanders` (som D333 #211 og #235, besluttet af Michael 2026-12-04, se
      loggen)
-   - **B. Næste:** `drv_mbexp.c` oven på I²C2 (U26, Helios 1.0's registre, AI-bitten efter §9.62)
+   - **B. Næste:** `drv_mbexp.c` oven på I²C2 (U26, Helios 1.0's registre, AI-bitten efter §9.62).
+     Forslaget er fremlagt for Michael 2026-12-04 (se loggen, "Robusthed"), men ikke bekræftet i sin
+     helhed. Afgjort af robusthedsreglen: tre forsøg ved forbigående fejl, som D333's `drv_u21`.
+     Headeren mangler `DrvMbexp_Init` (1.0's `u26InitIoExp`). `SetPickup` venter til FR-850
    - C. Wiring i `app.c`: `svc_volume`, `svc_mute`, `svc_input`, `app_audio_ctrl` og IR-handlingerne.
      Kontrakt fra A2: ved hver tænding `SvcVolume_Init()` og derefter `SvcVolume_InitExpanders()`,
      når U16/U20 har forsyning. Lyden aktiveres først ved `SVCVOLUME_OK`, eller når en kanal er død
@@ -209,7 +215,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - #2 lukkes med henvisning til ADR'en, når PR #52 er flettet.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
-     dokumenteres, når `drv_eeprom` får timeouts.
+     dokumenteres, når `drv_eeprom` får timeouts. Fra 2026-12-04 har læsningen tre forsøg pr. chunk,
+     så loftet er ca. 147 ms pr. chunk, når bussen hænger (få ms, når EEPROM'en blot NACK'er). Vurdér,
+     om gentjekkets kadence på 200 ms skal op, så main-loopet ikke sulter ved en hængende I²C2.
    - Konventionshuller til CONVENTIONS:
      - NFR-011-tidsundtagelser i cooperative ticks (format og vagt)
      - periodiske blokerende transaktioner i en fejltilstand
@@ -223,6 +231,36 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Robusthed: gentagelse i `drv_volctl` og `DrvEeprom_Read`, HjemmePc)
+
+- **Regel (Michael):** en enkelt fejllæsning må ikke give SYSTEM ERROR, hvis et nyt forsøg kunne
+  have løst den.
+- **Gennemgang af SYSTEM ERROR-koderne (kode læst):** ingen udløses af én fejl. E11/E12 og E23/E24
+  kræver 2 s uden bus-OK (`CFG_HEALTH_T_BUS_MS`), E13 kræver 5 s uden en OK-læsning af U26, E21/E22
+  kræver 10 forsøg over 4,5 s (også init fra skive A2), og E31 kræver 10 forsøg med 500 ms imellem.
+- **To steder havde en enkelt fejl alligevel en mærkbar følge:**
+  - `drv_volctl` prøvede ikke igen (mit valg i skive A, mod D333). Én forbigående fejl afbrød
+    sekvensen, kørte relæerne til indeks 0 og droppede brugerens anmodning. Nu har hver skrivning
+    `DRV_VOLCTL_WRITE_ATTEMPTS` = 3 forsøg ved BUSY, TIMEOUT og BUS, som D333 #190. NACK prøves ikke
+    igen. D333's status `NOTSENT` er ikke taget med.
+  - `DrvEeprom_Read` havde ingen gentagelse, og `app.c` læser indstillingerne én gang ved boot. Én
+    fejl gav IR-kilde front og ingen gemte indstillinger i hele tænd-cyklussen. Nu har hver chunk
+    `DRV_EEPROM_READ_ATTEMPTS` = 3 forsøg, også ved NACK (EEPROM'en NACK'er under sin skrivecyklus).
+    Det dækker også AC-checket, boot-tælleren og SN. Det er en afvigelse fra D333's `drv_eeprom`.
+- **Pris:** ved en hængende I²C2 blokerer en læsning op til ca. 147 ms pr. chunk mod 49 ms før (se
+  Næste skridt punkt 8).
+- **TDD:** `test_drv_volctl` har 11 tests (3 nye om gentagelse), og `test_drv_eeprom` er ny med 6
+  tests mod `mock_drv_i2c2`. Syv tests var røde af den rigtige grund, før koden blev skrevet.
+- **Bevist:** host-suiten lokalt 54 af 54. Target-byg med XC32 4.60: `make exit 0`, ingen advarsler
+  i egen kode, `.reset` = `0xBD000200`. **Ikke bevist:** intet er kørt på hardware.
+- **Forslag til `drv_mbexp` (skive B), fremlagt men ikke bekræftet:** `DrvMbexp_Init` med 1.0's
+  værdier (`0x84`: `00 00 0C`, `0x8C`: `00 07 00`, `0xCC`: `00 04 00`, `0xD4`: `FF FB FF`, `0x62`:
+  `20`), hver Set skriver kun sin egen byte (`0x04` eller `0x06`, uden AI), timeout 25 ms (D333 #60)
+  og host-test mod `mock_drv_i2c2`. At `0x20` i `0x62` er faldende kant på P1_2, er efter
+  hukommelsen og skal slås op i PCAL6524-databladet.
+- **Mulig tilføjelse til CONVENTIONS §6 (afventer Michael):** reglen ovenfor som krav til enhver
+  læsning, hvis fejl har en følge ud over selve kaldet.
 
 ### 2026-12-04 (#19 skive A2: `SvcVolume_InitExpanders`, HjemmePc)
 
@@ -264,8 +302,8 @@ Noter:
     derefter portretningen på `0x8C` (D333 #211, AI-bitten efter §9.62). 1.0 skriver kun
     portretningen, og til `0x0C` uden AI-bit (`u16InitIoExp`, `u20InitIoExp`).
   - Ny status `DRVVOLCTL_ERR_PARAM` for en ugyldig kanal.
-  - Driveren prøver ikke igen ved en fejl, modsat D333's. Budgettet pr. expander ligger i
-    `svc_volume` (#14.2). Det er mit valg og ikke afklaret med Michael.
+  - Driveren prøvede oprindeligt ikke igen ved en fejl. Det er omgjort samme dag efter Michaels
+    robusthedsregel (se posten "Robusthed" ovenfor).
 - **Wiring:** `app_ir` sætter `DrvIrRc5_SuspendDecode` som guard på I²C3 (D333 #201), og `app.c`
   kalder `SvcSystem_InitVolumeBus` i `APP_Initialize`. TDD: rød på linket (`SvcSystem_InitVolumeBus`)
   og derefter på `test_Init_WiresI2c3BusGuardToIrSuspend`, før koden blev skrevet.

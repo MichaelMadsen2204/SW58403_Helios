@@ -1,14 +1,17 @@
 /*
  * drv_eeprom.c — 24LC04B EEPROM-driveren (I²C2) på target (se drv_eeprom.h).
  *
- * Porteret 1:1 fra [D333] `SW_U3_REBUILD/firmware/src/drv/drv_eeprom.c` @ fe1787d. Layoutet står
- * i headeren og er Helios 1.0's. Driveren kender kun drv_i2c2's blokerende API, ikke Harmony.
+ * Porteret fra [D333] `SW_U3_REBUILD/firmware/src/drv/drv_eeprom.c` @ fe1787d. Afvigelse: læsevejen
+ * prøver hver chunk igen (DRV_EEPROM_READ_ATTEMPTS), for i Helios læses indstillingerne én gang ved
+ * boot. Layoutet står i headeren og er Helios 1.0's. Driveren kender kun drv_i2c2's blokerende API, ikke Harmony.
  * ACK-pollen (den interne skrivecyklus) er et bundet genforsøg af en tom word-adresse-skrivning.
  *
  * Loft (CONVENTIONS §4): én I²C-transaktion koster højst ca. 49 ms (RecoverIfBusy ca. 12 ms +
  * DRV_EEPROM_I2C_TIMEOUT_MS + BusClear ca. 12 ms). Én side er skrivning + ACK-poll, hvor kun NACK
  * fortsætter, dvs. højst ca. 138 ms. DrvEeprom_Write har ét fælles budget på
  * DRV_EEPROM_WRITE_RETRIES − 1 ekstra forsøg for hele kaldet: loft (sider + 2) × 138 ms.
+ * DrvEeprom_Read: højst DRV_EEPROM_READ_ATTEMPTS transaktioner pr. chunk, dvs. ca. 147 ms pr. chunk,
+ * når bussen hænger. En EEPROM, der blot NACK'er, svarer straks, så dér er loftet få ms.
  */
 #include "drv_eeprom.h"
 #include "drv_i2c2.h"
@@ -105,8 +108,17 @@ DrvEeprom_Status_t DrvEeprom_Read(uint16_t addr, void *dst, size_t len)
         size_t   chunk    = (len < toBound) ? len : (size_t)toBound;
         uint8_t  wordAddr = (uint8_t)(addr & 0xFFu);
 
-        DrvI2C2_Status_t s = DrvI2C2_WriteRead(dev, &wordAddr, 1u, out, chunk,
-                                               DRV_EEPROM_I2C_TIMEOUT_MS);
+        /* Læsningen er absolut (word-adressen sendes hver gang), så et nyt forsøg er sikkert.
+           Også NACK prøves igen: EEPROM'en NACK'er under sin interne skrivecyklus. */
+        DrvI2C2_Status_t s = DRVI2C2_ERR_BUSY;
+        for (uint8_t attempt = 0u; attempt < DRV_EEPROM_READ_ATTEMPTS; attempt++)
+        {
+            s = DrvI2C2_WriteRead(dev, &wordAddr, 1u, out, chunk, DRV_EEPROM_I2C_TIMEOUT_MS);
+            if ((s == DRVI2C2_OK) || (s == DRVI2C2_ERR_PARAM))
+            {
+                break;
+            }
+        }
         if (s != DRVI2C2_OK)
         {
             return DrvEeprom_MapI2c(s);

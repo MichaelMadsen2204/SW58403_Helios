@@ -93,6 +93,10 @@ add_unity_test(test_svc_volume tests/test_svc_volume.c ${SRC_DIR}/svc/svc_volume
 add_unity_test(test_drv_volctl tests/test_drv_volctl.c ${SRC_DIR}/drv/drv_volctl.c
                ${MOCK_DIR}/mock_drv_i2c3.c)
 
+# EEPROM-driverens læsevej mod mock_drv_i2c2: bundet gentagelse pr. chunk (#19).
+add_unity_test(test_drv_eeprom tests/test_drv_eeprom.c ${SRC_DIR}/drv/drv_eeprom.c
+               ${MOCK_DIR}/mock_drv_i2c2.c)
+
 # Tryk-hold-gentagelse for volumen (#9, TST-02, FR-304).
 add_unity_test(test_app_volrepeat tests/test_app_volrepeat.c ${SRC_DIR}/app/app_volrepeat.c
                ${MOCK_DIR}/mock_drv_time.c)

@@ -47,16 +47,31 @@ void test_WriteRaw_Right_WritesToU20(void)
     AssertWrite(0u, 0x23u, 0x84u, 0xA1u, 0xB2u, 0xC3u);
 }
 
-/* Driveren prøver ikke igen: budgettet pr. expander ligger i svc_volume (#14.2). */
-void test_WriteRaw_Failure_GivesErrI2cAfterOneAttempt(void)
+/* En enkelt forbigående fejl må ikke afbryde sekvensen, når et nyt forsøg løser den (D333 #190). */
+void test_WriteRaw_TransientFailure_IsRetriedAndSucceeds(void)
 {
-    MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_TIMEOUT);
-    TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_WriteRaw(DRVVOLCTL_CH_LEFT, 1u, 2u, 3u));
-    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C3_GetCount());
+    MockDrvI2C3_FailOnNthCall(1u, DRVI2C3_ERR_TIMEOUT);
 
-    MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_NACK);
-    TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_WriteRaw(DRVVOLCTL_CH_RIGHT, 1u, 2u, 3u));
+    TEST_ASSERT_EQUAL(DRVVOLCTL_OK, DrvVolctl_WriteRaw(DRVVOLCTL_CH_LEFT, 0x11u, 0x22u, 0x33u));
     TEST_ASSERT_EQUAL_UINT32(2u, MockDrvI2C3_GetCount());
+    AssertWrite(1u, 0x22u, 0x84u, 0x11u, 0x22u, 0x33u);   /* samme absolutte skrivning igen */
+}
+
+void test_WriteRaw_PersistentTransientFailure_GivesErrI2cAfterThreeAttempts(void)
+{
+    MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_BUS);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_WriteRaw(DRVVOLCTL_CH_LEFT, 1u, 2u, 3u));
+    TEST_ASSERT_EQUAL_UINT32(DRV_VOLCTL_WRITE_ATTEMPTS, MockDrvI2C3_GetCount());
+}
+
+/* NACK er en forkert eller fraværende chip. Et nyt forsøg lykkes ikke og forlænger kun overlappet. */
+void test_WriteRaw_Nack_IsNotRetried(void)
+{
+    MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_NACK);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_WriteRaw(DRVVOLCTL_CH_RIGHT, 1u, 2u, 3u));
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C3_GetCount());
 }
 
 void test_WriteRaw_InvalidChannel_GivesErrParamWithoutTransfer(void)
@@ -95,9 +110,20 @@ void test_Init_OutputFails_DoesNotMakePinsOutputs(void)
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C3_GetCount());
 }
 
+/* Begge init-skrivninger har samme forsøg som WriteRaw. */
+void test_Init_TransientFailureOnOutput_IsRetried(void)
+{
+    MockDrvI2C3_FailOnNthCall(1u, DRVI2C3_ERR_TIMEOUT);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_OK, DrvVolctl_Init(DRVVOLCTL_CH_LEFT, 0x01u, 0x02u, 0x03u));
+    TEST_ASSERT_EQUAL_UINT32(3u, MockDrvI2C3_GetCount());
+    AssertWrite(1u, 0x22u, 0x84u, 0x01u, 0x02u, 0x03u);
+    AssertWrite(2u, 0x22u, 0x8Cu, 0x00u, 0x00u, 0x00u);
+}
+
 void test_Init_DirectionFails_GivesErrI2c(void)
 {
-    MockDrvI2C3_FailOnNthCall(2u, DRVI2C3_ERR_TIMEOUT);
+    MockDrvI2C3_FailOnNthCall(2u, DRVI2C3_ERR_NACK);
 
     TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_Init(DRVVOLCTL_CH_LEFT, 0x01u, 0x02u, 0x03u));
     TEST_ASSERT_EQUAL_UINT32(2u, MockDrvI2C3_GetCount());
@@ -114,11 +140,14 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_WriteRaw_Left_WritesThreeBytesToU16WithAi);
     RUN_TEST(test_WriteRaw_Right_WritesToU20);
-    RUN_TEST(test_WriteRaw_Failure_GivesErrI2cAfterOneAttempt);
+    RUN_TEST(test_WriteRaw_TransientFailure_IsRetriedAndSucceeds);
+    RUN_TEST(test_WriteRaw_PersistentTransientFailure_GivesErrI2cAfterThreeAttempts);
+    RUN_TEST(test_WriteRaw_Nack_IsNotRetried);
     RUN_TEST(test_WriteRaw_InvalidChannel_GivesErrParamWithoutTransfer);
     RUN_TEST(test_Init_WritesOutputBeforeDirection);
     RUN_TEST(test_Init_Right_UsesU20);
     RUN_TEST(test_Init_OutputFails_DoesNotMakePinsOutputs);
+    RUN_TEST(test_Init_TransientFailureOnOutput_IsRetried);
     RUN_TEST(test_Init_DirectionFails_GivesErrI2c);
     RUN_TEST(test_Init_InvalidChannel_GivesErrParamWithoutTransfer);
     return UNITY_END();

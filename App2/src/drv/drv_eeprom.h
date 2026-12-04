@@ -22,6 +22,11 @@
 #define DRV_EEPROM_BASE_ADDR7      0x50u   /* blok = base + ((addr >> 8) & 1) */
 #define DRV_EEPROM_PAGE_SIZE       16u
 #define DRV_EEPROM_BLOCK_SIZE      0x100u
+
+/* Forsøg pr. chunk i DrvEeprom_Read. En enkelt fejlet læsning må ikke få følger, når et nyt
+   forsøg løser den: indstillingerne læses én gang ved boot. NACK prøves også igen, for EEPROM'en
+   NACK'er under sin interne skrivecyklus. */
+#define DRV_EEPROM_READ_ATTEMPTS   3u
 #define DRV_EEPROM_SIZE            0x200u  /* 512 B */
 
 /* En slettet eller uprogrammeret celle læser 0xFF (hardware-sandhed). */

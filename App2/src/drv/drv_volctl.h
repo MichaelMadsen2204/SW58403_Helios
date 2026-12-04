@@ -19,6 +19,10 @@
 #define DRV_VOLCTL_REG_OUTPUT  0x84u   /* output-port 0 med autoincrement */
 #define DRV_VOLCTL_REG_CONFIG  0x8Cu   /* config-port 0 (0 = output) med autoincrement (§9.62) */
 
+/* Forsøg pr. skrivning ved en forbigående busfejl (BUSY, TIMEOUT, BUS), som [D333] #190. NACK
+   prøves ikke igen. Først når alle forsøg er brugt, får svc_volume en fejl at tælle i budgettet. */
+#define DRV_VOLCTL_WRITE_ATTEMPTS  3u
+
 typedef enum
 {
     DRVVOLCTL_CH_LEFT = 0,   /* U16 */

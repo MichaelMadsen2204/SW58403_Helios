@@ -5,10 +5,9 @@
  * host-testen test_drv_volctl (mod mock_drv_i2c3). Registrene og adresserne er Helios 1.0's
  * (Level_Control.c:10-11, :125), og init-rækkefølgen er [D333] #211.
  *
- * Driveren prøver ikke igen ved en fejl, modsat [D333]'s drv_volctl. I Helios ligger budgettet
- * pr. expander i svc_volume (#14.2), som selv gentager skrivningen og afgør, hvornår en kanal er
- * død. Et ekstra forsøg her ville forlænge den tid, begge relæsæt står sluttet under
- * make-before-break.
+ * En forbigående busfejl prøves igen her, som i [D333]'s drv_volctl (#190), så en enkelt fejl
+ * ikke afbryder sekvensen og kører relæerne til indeks 0. Først når forsøgene er brugt, får
+ * svc_volume en fejl, og den tæller i budgettet pr. expander (#14.2).
  */
 #include "drv_volctl.h"
 #include "drv_i2c3.h"
@@ -41,15 +40,23 @@ static bool DrvVolctl_Address(DrvVolctl_Channel_t ch, uint16_t *address)
 static DrvVolctl_Status_t DrvVolctl_WriteReg(uint16_t address, uint8_t reg, uint8_t b1, uint8_t b2,
                                              uint8_t b3)
 {
-    const uint8_t frame[DRV_VOLCTL_FRAME_LEN] = { reg, b1, b2, b3 };
+    const uint8_t    frame[DRV_VOLCTL_FRAME_LEN] = { reg, b1, b2, b3 };
+    DrvI2C3_Status_t s = DRVI2C3_ERR_BUSY;
 
-    /* Fejlklassen (transient eller permanent) bruges ikke: svc_volume tæller kun, om en
-       skrivning lykkedes, og udfaldet på relæerne er ukendt i begge tilfælde. */
-    if (DrvI2C3_Write(address, frame, sizeof frame, DRV_VOLCTL_I2C_TIMEOUT_MS) != DRVI2C3_OK)
+    /* Et nyt forsøg er sikkert, fordi skrivningen er absolut: de samme fire bytes sendes igen fra
+       registeradressen, så en delvist modtaget transfer rettes op (D333 #189). Kun forbigående
+       fejl prøves igen. En NACK er en forkert eller fraværende chip, og hvert spildt forsøg ville
+       forlænge den tid, begge relæsæt står sluttet under make-before-break. drv_i2c3 har ryddet
+       bussen efter en timeout, så næste forsøg starter rent. */
+    for (uint8_t attempt = 0u; attempt < DRV_VOLCTL_WRITE_ATTEMPTS; attempt++)
     {
-        return DRVVOLCTL_ERR_I2C;
+        s = DrvI2C3_Write(address, frame, sizeof frame, DRV_VOLCTL_I2C_TIMEOUT_MS);
+        if ((s == DRVI2C3_OK) || !DrvI2C3_IsTransient(s))
+        {
+            break;
+        }
     }
-    return DRVVOLCTL_OK;
+    return (s == DRVI2C3_OK) ? DRVVOLCTL_OK : DRVVOLCTL_ERR_I2C;
 }
 
 DrvVolctl_Status_t DrvVolctl_Init(DrvVolctl_Channel_t ch, uint8_t b1, uint8_t b2, uint8_t b3)

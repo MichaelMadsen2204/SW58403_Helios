@@ -36,6 +36,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   `.reset` = `0xBD000200`. Fund 4 (DMT i IDLE) venter på NFR-013.
 - **Reset-årsag (§4.12) er i koden (2026-12-04):** `[BOOT] reset RCON=0x… (<årsag>)` efter boot-linjen
   og `[WDT] watchdog-reboot` ved DMTO/WDTO. Bevist på host og target-bygget, men ikke prøvet på bænken.
+- **Bænkscriptet er klar (2026-12-04, `4256eb7`):** `tools/bench/uart/helios_bench.ps1` kører SYNC,
+  BNK-01a–d, BNK-02a–b og RACE med fremdriften i browseren. Det er kun afprøvet i simulering
+  (`-Simulate`), ikke mod hardware. `helios_rig.ino` kompilerer rent (arduino-cli 1.6.0, `arduino:avr`
+  1.8.8), men er ikke uploadet.
+- **#10's tegnsæt er færdigt (2026-12-04, `0cb3f08`):** navnevalideringen bruger tastaturtabellen i
+  `cfg/cfg_name_keyboard`. Host og CI er grønne, og target-bygget er grønt.
 - Åbne issues: HITL #18–#26, #51 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
@@ -48,22 +54,20 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 ## Næste skridt
 
 0. **Næste session:**
-   1. **Bænkscript** i `tools/bench/uart/` (PowerShell 7). Ét script ejer begge porte, både Mega'en
-      og Helios' FTDI (HIL-002), og kører BNK-01 (IR og link: `[BOOT]`, `#0:01;`, `#0:00;`), BNK-02
-      (deep sleep, IDLE med blokeret link, link slippes) og race-testen for #51 fund 3. Race-testen
-      kører i en løkke: vent på `[STBY] idle (link blokeret)`, send `Z`, og log `#Z` i en CSV med
-      seed'en. Den forudsætter, at linket er aktivt og der er slukket manuelt. Genbrug
-      `longrun_476.ps1` fra D333 (`tools/bench/uart/`) og følg HIL-002–006 og HIL-010. Knappen
-      automatiseres ikke (besluttet 2026-12-04).
-   2. Gjort 2026-12-04: **reset-årsag i `[BOOT]`** (se loggen). Tolkningen bevises på BNK-04
-      (RCON-baseline ved kendt POR og MCLR) og bruges derefter på BNK-02.
-   3. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1).
-   4. Arbejds-pc'en: `winget install --id ArduinoSA.CLI -e` og `arduino-cli core install arduino:avr`.
-   5. Byg riggen (se headeren i `helios_rig.ino`), og mål strømmen i IDLE med og uden gentjekket.
+   1. **Bænk (på arbejdet):** byg riggen (se headeren i `helios_rig.ino`), upload skitsen
+      (`arduino-cli upload --fqbn arduino:avr:mega -p <COM> tools/bench/arduino/helios_rig`), og flash
+      App2 bag BTL 1.0. Kør derefter `.\tools\bench\uart\helios_bench.ps1 -DutPort <FTDI> -RigPort <Mega>`.
+      Siden står på `http://localhost:8765/`. Start med `-Tests BNK-01a`, kør derefter det hele.
+      Mål strømmen i IDLE med og uden gentjekket.
+   2. Arbejds-pc'en: `winget install --id ArduinoSA.CLI -e` og `arduino-cli core install arduino:avr`.
+      Hjemme-pc'en har den allerede i `C:\Program Files\Arduino CLI\` (uden for PATH).
+   3. Gjort 2026-12-04: bænkscriptet, reset-årsag i `[BOOT]` og #10's tegnsæt (se loggen).
+      Reset-tolkningen bevises på BNK-04 (RCON-baseline ved kendt POR og MCLR).
+   4. Host-opgaver, hvis der ikke er bænk: App2's postbuild skal læse `cfg/cfg_version.h` (#16).
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
-   - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
-     fyldbyten efter korte navne skal stadig accepteres
+   - Gjort 2026-12-04: #10's navnevalidering bruger tastaturets tegnsæt fra `cfg/cfg_name_keyboard`
+     (`0cb3f08`), og fyldbytes efter første NUL accepteres stadig
    - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
      0–7 er rettet, og PR #47 er flettet (`87b5a76`). Fund 8 og 9 står under punkt 8 nedenfor
    - #16: `cfg/cfg_version.h` findes (2026-12-03). Mangler: App2's postbuild skal læse den
@@ -142,6 +146,31 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Bænkscript med browser-visning, #10's tegnsæt, hjemme)
+
+- **Bænkscript (`4256eb7`):**
+  - `tools/bench/uart/helios_bench.ps1` ejer helios_rig og Helios' FTDI (HIL-002) og bedømmer hvert
+    trin på UART-linjerne (HIL-003). En hændelse, der ikke er bestilt, er FEJL. Ved første fejl
+    stopper scriptet uden at røre apparatet.
+  - Fremdrift, trin, race-statistik og log står på `http://localhost:8765/`, serveret af scriptet
+    selv (`HttpListener`, kræver ikke administrator). Kørslen kan startes og stoppes fra siden eller
+    terminalen. Hver kørsel gemmer `report.html`, logs og CSV'er i `tools/bench/runs/` (ignoreret).
+  - Tests: SYNC, BNK-01a–d, BNK-02a–b og RACE. De starter og slutter alle i deep sleep.
+- **Valg i scriptet, som bænken skal bekræfte:**
+  - Ingen livsprøve, før #19 bringer `$8:00;`, så stilhed kan ikke skelnes fra en død FTDI.
+  - Fra deep sleep vækker den første IR-frame kun, så `r` sendes efter `[BOOT]`. Bænken viser, om én
+    frame er nok.
+  - IR 124 med aktivt link er den manuelle sluk til IDLE, så BNK-02b og RACE kører uden knap.
+  - Tidsvinduerne for `#0:01;` (25 ± 5 s) og `#0:00;` (700 ± 500 ms) giver kun en advarsel.
+- **Afprøvet i simulering (`-Simulate`):** 8/8 tests bestod, IR-tab blev gentaget og talt, og en
+  tvunget race-fejl stoppede kørslen med exit-kode 1. Ikke kørt mod hardware.
+- **Rig:** `helios_rig.ino` kompilerer rent med `--warnings all` (5,5 kB flash og 367 B RAM).
+- **#10's tegnsæt (`0cb3f08`):** tastaturlayoutet flytter fra `gui_name_edit` til
+  `cfg/cfg_name_keyboard` og er nu også `svc_settings`' validering. Små bogstaver, `@ { Ç` og
+  backspace giver default-navnet ved load, hvor intervallerne 0x20–0x7E/0xC5–0xD8 før godtog dem.
+  TDD: 4 røde tests med en tom tabel, derefter host 49/49 grønne og CI grøn. Target-bygget med
+  XC32 4.60, 0 warnings i egen kode og `.reset` = `0xBD000200`.
 
 ### 2026-12-04 (Reset-årsag i `[BOOT]`, hjemme)
 

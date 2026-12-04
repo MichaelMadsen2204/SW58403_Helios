@@ -144,13 +144,23 @@ AppBoot_Cause_t AppBoot_GetCause(void)
 
 AppBoot_Standby_t AppBoot_StandbyMode(void)
 {
+    if (AppLink12v_WantsOn())
+    {
+        return APPBOOT_STANDBY_AWAKE;
+    }
     return (AppLink12v_IsBlocked() && AppLink12v_IsActive()) ? APPBOOT_STANDBY_IDLE
                                                              : APPBOOT_STANDBY_DEEP_SLEEP;
 }
 
 void AppBoot_EnterStandby(void)
 {
-    if (AppBoot_StandbyMode() == APPBOOT_STANDBY_IDLE)
+    AppBoot_Standby_t mode = AppBoot_StandbyMode();
+
+    if (mode == APPBOOT_STANDBY_AWAKE)
+    {
+        /* Ingen sleep: søgningen nedenfor ser linket og tænder (FR-121). */
+    }
+    else if (mode == APPBOOT_STANDBY_IDLE)
     {
         AppIr_SetReceiverEnabled(true);
         SvcSystem_IdleArm();

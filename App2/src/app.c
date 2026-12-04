@@ -147,9 +147,15 @@ static void StartIfAcOk(void)
  * der ikke blev indtaget) er søgningen startet, og en ny beslutning kan udføres. */
 static void EnterStandby(void)
 {
-    if (AppBoot_StandbyMode() == APPBOOT_STANDBY_IDLE)
+    AppBoot_Standby_t mode = AppBoot_StandbyMode();
+
+    if (mode == APPBOOT_STANDBY_IDLE)
     {
         DrvDbglog_Puts("[STBY] idle (link blokeret)\r\n");
+    }
+    else if (mode == APPBOOT_STANDBY_AWAKE)
+    {
+        DrvDbglog_Puts("[STBY] ingen sleep (link aktivt)\r\n");
     }
     else
     {

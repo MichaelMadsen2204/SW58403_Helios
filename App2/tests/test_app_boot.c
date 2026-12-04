@@ -347,12 +347,12 @@ void test_StandbyMode_Default_IsDeepSleep(void)
     TEST_ASSERT_EQUAL_INT(APPBOOT_STANDBY_DEEP_SLEEP, AppBoot_StandbyMode());
 }
 
-void test_StandbyMode_ActiveUnblockedLink_IsDeepSleep(void)
+void test_StandbyMode_ActiveUnblockedLink_IsAwake(void)
 {
     MockDrvSysio_SetLink12V(true);
     LoopEveryMs(0u, SVCDEBOUNCE_T_LINK12V_RISE_MS + 1u);
     TEST_ASSERT_TRUE(AppLink12v_IsActive());
-    TEST_ASSERT_EQUAL_INT(APPBOOT_STANDBY_DEEP_SLEEP, AppBoot_StandbyMode());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_STANDBY_AWAKE, AppBoot_StandbyMode());
 }
 
 void test_StandbyMode_BlockedActiveLink_IsIdle(void)
@@ -367,6 +367,21 @@ void test_EnterStandby_DeepSleep_SleepsWithIrOff_NoIdle(void)
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetDeepSleepCount());
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetIdleArmCount());
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvUart1_GetDrainCount());
+}
+
+void test_EnterStandby_ActiveUnblockedLink_NoSleepAndOnByLink(void)
+{
+    /* #51 fund 1: INT0 er allerede lav, så deep sleep ville aldrig vågne på linket. Linket ønsker
+       ON (FR-121), så der søges i stedet, og søgningen tænder på linket. */
+    MockDrvSysio_SetLink12V(true);
+    LoopEveryMs(0u, SVCDEBOUNCE_T_LINK12V_RISE_MS + 1u);
+
+    AppBoot_EnterStandby();
+
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetDeepSleepCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetIdleArmCount());
+    LoopAt(SVCDEBOUNCE_T_LINK12V_RISE_MS + 2u, false);
+    AssertOn(APPBOOT_CAUSE_LINK);
 }
 
 void test_EnterStandby_DeepSleepReturns_AwakeAndSearching(void)
@@ -430,9 +445,10 @@ int main(void)
     RUN_TEST(test_BootIdle_LinkUnblockedAndActiveAgain_OnByLink);
     RUN_TEST(test_Boot_NewBegin_RestartsGuard);
     RUN_TEST(test_StandbyMode_Default_IsDeepSleep);
-    RUN_TEST(test_StandbyMode_ActiveUnblockedLink_IsDeepSleep);
+    RUN_TEST(test_StandbyMode_ActiveUnblockedLink_IsAwake);
     RUN_TEST(test_StandbyMode_BlockedActiveLink_IsIdle);
     RUN_TEST(test_EnterStandby_DeepSleep_SleepsWithIrOff_NoIdle);
+    RUN_TEST(test_EnterStandby_ActiveUnblockedLink_NoSleepAndOnByLink);
     RUN_TEST(test_EnterStandby_DeepSleepReturns_AwakeAndSearching);
     RUN_TEST(test_EnterStandby_Idle_WaitsUntilWokenThenSearches);
     RUN_TEST(test_EnterStandby_Idle_PendingIrFrameWakes);

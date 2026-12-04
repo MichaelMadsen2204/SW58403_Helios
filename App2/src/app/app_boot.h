@@ -69,15 +69,18 @@ typedef enum
 {
     APPBOOT_STANDBY_DEEP_SLEEP = 0,   /* normalt: INT0 vækker, opvågning er et reset */
     APPBOOT_STANDBY_IDLE,             /* manuel sluk med aktivt link: CN på knap og IR, INT0 på link-slip */
+    APPBOOT_STANDBY_AWAKE,            /* linket ønsker ON: ingen sleep, søgningen tænder (#51 fund 1) */
 } AppBoot_Standby_t;
 
 /* Hvilken standby FR-120 kræver nu: IDLE, når linket er blokeret af en manuel sluk og stadig er
- * aktivt (1.0 On_Off_Control.c:1155), ellers deep sleep. */
+ * aktivt (1.0 On_Off_Control.c:1155). AWAKE, når linket er aktivt og ikke blokeret: INT0 er
+ * allerede lav, så deep sleep ville aldrig vågne på linket (#51 fund 1). Ellers deep sleep. */
 AppBoot_Standby_t AppBoot_StandbyMode(void);
 
 /*
  * Gå i standby efter StandbyMode (kaldes, når beslutningen er SLEEP, eller svc_power er gået fra
  * STOPPING til STANDBY).
+ *  - Awake: ingen sleep. Søgningen startes straks, og linket tænder i første tick.
  *  - Deep sleep: IR-modtageren slås fra, så et ventende CN-flag ikke forhindrer sleep, og MCU'en går
  *    i deep sleep. På target vender kaldet ikke tilbage. Gør det alligevel, slås IR til igen, og
  *    søgningen startes, så enheden er vågen og kan tændes.

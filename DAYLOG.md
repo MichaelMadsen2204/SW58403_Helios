@@ -46,16 +46,18 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 ## Næste skridt
 
 0. **Næste session:**
-   1. **Flet `origin/main` ind** på `feat/app2-target-build` (PR #50, 6 commits), og ret derefter
-      `App2/src/app/app_uartcmd.c:76-77` (punkt 5 nedenfor).
-   2. Tag stilling til `Docs/` (FRM-PDF'en `61130F.pdf`, ikke i git): commit, ignorér eller flyt.
+   1. **Bænkscript** i `tools/bench/uart/` (PowerShell 7). Ét script ejer begge porte, både Mega'en
+      og Helios' FTDI (HIL-002), og kører BNK-01 (IR og link: `[BOOT]`, `#0:01;`, `#0:00;`), BNK-02
+      (deep sleep, IDLE med blokeret link, link slippes) og race-testen for #51 fund 3. Race-testen
+      kører i en løkke: vent på `[STBY] idle (link blokeret)`, send `Z`, og log `#Z` i en CSV med
+      seed'en. Den forudsætter, at linket er aktivt og der er slukket manuelt. Genbrug
+      `longrun_476.ps1` fra D333 (`tools/bench/uart/`) og følg HIL-002–006 og HIL-010. Knappen
+      automatiseres ikke (besluttet 2026-12-04).
+   2. **Reset-årsag i `[BOOT]`:** boot-linjen skelner ikke deep sleep fra POR og DMT-reset, og det
+      kræver BNK-02 (PRD l. 479). Host-TDD først.
    3. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1).
-   4. Forbered bænken: en Arduino-sketch og et script til BNK-01/02 (knap, IR og 12V-link som
-      stimulus, UART-oraklet som facit), så 5b/5c og #51 kan testes automatisk. Med #51 fund 3:
-      RC5-frames i tilfældig fase mod IDLE med blokeret link, ca. 1000 forsøg. Tiden fra frame til
-      `[STBY] vaagen` må ikke overstige ca. 10 ms + debounce. Mål også strømmen i IDLE med og uden
-      gentjekket.
-   5. Ret `App2/src/app/app_uartcmd.c:76-77` ("ikke i PRD'en endnu"), nu da PR #50 er flettet.
+   4. Arbejds-pc'en: `winget install --id ArduinoSA.CLI -e` og `arduino-cli core install arduino:avr`.
+   5. Byg riggen (se headeren i `helios_rig.ino`), og mål strømmen i IDLE med og uden gentjekket.
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
@@ -63,9 +65,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
      0–7 er rettet, og PR #47 er flettet (`87b5a76`). Fund 8 og 9 står under punkt 8 nedenfor
    - #16: `cfg/cfg_version.h` findes (2026-12-03). Mangler: App2's postbuild skal læse den
-2. **PRD-rettelserne ligger i PR #50** (`docs/prd-rettelser-2`, 4 commits, se loggen 2026-12-03).
-   Mangler: Michaels gennemlæsning og fletning. Bagefter skal kommentaren i
-   `App2/src/app/app_uartcmd.c:76-77` ("ikke i PRD'en endnu") rettes på en kodebranch.
+2. Gjort 2026-12-04: PR #50 er flettet til main og ind på `feat/app2-target-build` (`ff114bd`), og
+   kommentaren i `app_uartcmd.c` er rettet (`e988bea`).
 3. **Target: #18 (power, IR og UART med orakel) er i gang på `feat/app2-target-build`.**
    Plan med byg mellem hvert skridt:
    1. Gjort: `-Wall -Wextra`, 0 warnings i egen kode
@@ -139,6 +140,27 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (PR #50 ind på branchen, Docs/ ignoreret, bænkrig, hjemme)
+
+- **`origin/main` flettet ind** på `feat/app2-target-build` (`ff114bd`, uden konflikter, kun PRD'en).
+  Kommentaren til `uart health error` i `app_uartcmd.c` henviser nu til PRD §4.12 og §9.50,
+  beslutning #11.2 (`e988bea`).
+- **`Docs/` er ignoreret** (`a9617ed`). FRM-PDF'en `61130F.pdf` ligger kun på hjemme-pc'en og kan
+  hentes igen hos Microchip.
+- **Bænkrig `tools/bench/arduino/helios_rig/helios_rig.ino` (`772cb8f`, besluttet 2026-12-04):**
+  - Mega2560 med D333's RC5-kode og samme system, 0x10.
+  - To IR-LED'er (front på pin 5, bag på pin 6) deler bæreren på pin 9. Katoden vælger LED'en, og
+    en fravalgt LED står som INPUT.
+  - Link på pin 7, hvor 5 V er nok (Michael). Knappen automatiseres ikke.
+  - Race-forsøg `Z`: tilfældig ventetid 0–20 ms, kommando 21 (Monitor, vækker og gør intet).
+    Mega'en lytter på Helios TX via RX1 (pin 19, kun GND og RX) og måler med `micros()` fra framens
+    slutning til `[STBY] vaagen`. 3,3 V ligger tæt på AVR's VIH på 3,0 V, så en 74HCT-buffer
+    kommer ind, hvis lytningen er ustabil.
+  - Kompileret med arduino-cli 1.6.0 og arduino:avr 1.8.8, 0 warnings i sketchen. Ikke prøvet på
+    bænken.
+- **Hul fundet:** `[BOOT]` har ingen reset-årsag, men BNK-02 skal kunne skelne deep sleep fra POR og
+  DMT-reset.
 
 ### 2026-12-04 (#51 skive C, branch-oprydning, hjemme)
 

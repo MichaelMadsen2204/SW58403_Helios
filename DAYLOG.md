@@ -129,7 +129,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      - VOLTAGE uden read-back i servicesticken
      - reg 58 ved USB efter afbrudt S/PDIF
      - filterskift ved lukket gate
-7. **Forstudie for BTL 2.0 (#2):** Et separat spor, som ikke blokerer appen.
+7. **Forstudie for BTL 2.0 (#2):** ADR-udkastet ligger i kladde-PR #52 (`docs/btl2-forstudie`,
+   `adr/0001-btl-2.0-forstudie.md`). **Michael skal vælge** mellem de tre muligheder i afsnit 7.
+   Udkastet anbefaler at beholde BTL 1.0 i marken og lægge et selvtjek i app 2.0. Det valg kræver en
+   rettelse af PRD §4.13 og et nyt issue for selvtjekket.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
      dokumenteres, når `drv_eeprom` får timeouts.
@@ -146,6 +149,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Forstudie BTL 2.0, #2, hjemme)
+
+- **ADR-udkast i kladde-PR #52** (`docs/btl2-forstudie` fra main, `adr/0001-btl-2.0-forstudie.md`).
+  Mappen hedder `adr/`, fordi `/Docs/` er ignoreret, og Windows ikke skelner mellem `docs` og `Docs`.
+- **Michaels forudsætninger:** marken nås kun med USB-stick, og BTL 2.0 skulle løse afbrudt
+  flashning, forkert image, selvopdatering og synlig version.
+- **Målt (CLI-byg af BTL med XC32 4.60, hex 236 613 byte som release-filen):**
+  - 78 248 B kode: 12 968 B i nedre alias og 65 280 B i øvre. Ét panel rummer 61 184 B.
+  - `.dinit` (`0x9FC21FB8`) og `SYS_Initialize` (`0x9FC2D80C`) ligger i øvre panel, så BTL 1.0 kan
+    ikke starte appen, mens det panel er slettet.
+  - `-Os` afvises uden PRO-licens (prøvet på en kopi i scratchpad).
+- **Kode læst:** BTL-010 og BTL-011 er bekræftet i BTL 1.0. Hverken BTL eller app rører `NVMBWP`.
+- **Konklusion i udkastet:** To paneler med TSEQ/CSEQ er den rigtige mekanisme, men overgangen fra
+  BTL 1.0 har et vindue med død enhed ved strømsvigt. Afbrudt flashning kan i stedet fanges af et
+  selvtjek tidligt i app 2.0, som trigger BTL 1.0. Beslutningen er åben.
+- **Ikke gjort:** Intet er prøvet på bænken. Panel-reglerne er fra Microchips dokumentation. PRD'en
+  er ikke rettet.
+- CLI-bygget ændrede kun linjeskift i `BTL/.../configurations.xml`, og det er sat tilbage.
 
 ### 2026-12-04 (Bænkscript med browser-visning, #10's tegnsæt, hjemme)
 

@@ -42,6 +42,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   1.8.8), men er ikke uploadet.
 - **#10's tegnsæt er færdigt (2026-12-04, `0cb3f08`):** navnevalideringen bruger tastaturtabellen i
   `cfg/cfg_name_keyboard`. Host og CI er grønne, og target-bygget er grønt.
+- **#53 er linket, men ikke prøvet på bænken (2026-12-04):** BTL bygget med XC32 v6.00 `-Os` i
+  blandet tilstand (opstart, vektorer, ISR'er og C-bibliotek i MIPS32, resten microMIPS) fylder
+  52 009 B, så der er 9 175 B fri i ét panel. Config-ordene er byte for byte ens med BTL 1.0's.
+  Metoden ligger i `tools/btl2/` (`proevebyg.ps1`, `hexmap.py`).
 - Åbne issues: HITL #18–#26, #51, #53–#55 (BTL 2.0) samt #1–#3. PR #52 (ADR 0001) er en kladde. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
@@ -136,10 +140,15 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - Bænkpunkterne i ADR'ens afsnit 6 er oprettet som issues (HITL): #53 microMIPS i opstarten og
      `BOOTISA`, #54 `coherent` og `-Werror` under v6.00, #55 panelskiftet med TSEQ/CSEQ (afhænger af
      #53). Holder de ikke, er mulighed 2 (uden selvopdatering) udvejen.
-   - **Valgt som næste opgave hjemme (2026-12-04): #53.** Prøvebyg i blandet tilstand (opstart og
-     interrupts i MIPS32, resten microMIPS). Metode fra forstudiet: kopiér `BTL/` til scratchpad
-     efter et CLI-byg, ret `xc32\v4.60` til `xc32\v6.00` og flagene i kopiens `nbproject/*.mk`, fjern
-     `-Werror`, byg med `make`, og mål hex'ens adresseområder. Repoets `BTL/` røres ikke.
+   - **#53, gjort på pc'en 2026-12-04:** prøvebyg i blandet tilstand linker (52 009 B, 9 175 B fri),
+     og config-ordene er ens med BTL 1.0's (se loggen). Genskab med
+     `.\tools\btl2\proevebyg.ps1 -Variant B -WorkDir <mappe uden for repoet>` og mål med
+     `python tools\btl2\hexmap.py <ny hex> <BTL 1.0-hex>`. Repoets `BTL/` røres ikke.
+   - **#53, mangler på bænken (arbejdet):** programmér prøve-hex'en med PICkit på et apparat, se at
+     bootloaderen starter og installerer en app fra stick, og at samme app-`.bin` kører med
+     interrupts efter hoppet. Kan automatiseres med riggen: bootloaderens UART-tekst og App2's
+     `[BOOT]` og `#0:01;` er oraklet. Hex'en skal bygges igen på arbejds-pc'en (kræver XC32 v6.00
+     dér) eller flyttes med over, for den ligger ikke i git.
    - #2 lukkes med henvisning til ADR'en, når PR #52 er flettet.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
@@ -157,6 +166,32 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (#53: prøvebyg af BTL i blandet tilstand, hjemme)
+
+- **Målt (XC32 v6.00 `-Os`, kopi af `BTL/` uden for repoet, `tools/btl2/hexmap.py`):**
+  | Variant | Kode | Fri i ét panel (61 184 B) | Opstart, vektorer og ISR'er |
+  |---|---|---|---|
+  | A: alt i microMIPS | 49 531 B | 11 653 B | microMIPS |
+  | B: blandet tilstand | 52 009 B | 9 175 B (15 %) | MIPS32 |
+  Referencen (4.60 `-O2`) måler 78 248 B med samme script, som i forstudiet. Variant A er 0,9 KB
+  større end forstudiets 48 628 B. Årsagen er ikke isoleret, men bygget her har
+  `-minterlink-compressed` med.
+- **Config-ordene er byte for byte ens med BTL 1.0's i begge varianter** (24 byte i
+  `0x1FC0FFBC–0x1FC0FFF3`, sammenlignet med CLI-bygget af BTL 1.0).
+- **Variant A passer ikke til `BOOTISA = MIPS32`** (kode og ELF-symboler læst): DFP'ens `crt0.S` har
+  en reset-stub, der virker i begge ISA'er, men alle exception- og interruptvektorer bliver
+  microMIPS, og `crt0.S` sætter kun `ISAONEXC` for PIC32WK. At `BOOTISA = MIPS32` giver
+  `ISAONEXC = 0`, er fra databladet efter hukommelsen og ikke målt.
+- **Variant B:** der linkes uden `-mmicromips`, så `crt0`, vektorer og C-bibliotek er MIPS32.
+  `interrupts.c`, `exceptions.c` og `xc32_monitor.c` kompileres som MIPS32, resten som microMIPS
+  med `-minterlink-compressed`. `xc32_monitor.c` skal med, fordi bibliotekets `__fwrite_min` hopper
+  direkte til `write`, og linkeren afviser hop mellem ISA'er. MIPS32-biblioteket koster ca. 2,5 KB.
+- **Hoppet til appen (kode læst):** `run_Application` er microMIPS og kalder appen gennem en
+  funktionspointer med lige adresse, så CPU'en skifter til MIPS32. `ISAONEXC` røres aldrig.
+- **Ikke bevist:** intet er kørt på hardware. Acceptkriterie 3 og 4 i #53 står tilbage. Marginen på
+  9,2 KB skal også rumme rettelserne fra D333, BL-filvalget og panel-opdateringen.
+- `tools/btl2/proevebyg.ps1` og `hexmap.py` er nye. Scriptet afviser en arbejdsmappe inde i repoet.
 
 ### 2026-12-04 (Forstudie BTL 2.0, #2, hjemme)
 

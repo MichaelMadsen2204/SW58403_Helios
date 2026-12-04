@@ -85,7 +85,9 @@ void SvcVolume_Init(void);
  * kadencen: en kanal prøves højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS. Er budgettet brugt,
  * er kanalen død (IsExpanderDead), og den prøves ikke igen før Init. Fejlen sætter hverken
  * GetStatus eller TakeFault, for returværdien er meldingen. Synkron: højst fire skrivninger pr.
- * kald, og én timeout i drv_volctl ved en fejl.
+ * kald. Hver har tre forsøg à 5 ms i drv_volctl, og der stoppes ved den første, der opgives: i
+ * værste fald tre skrivninger, der lykkes i tredje forsøg (3 × 10 ms), og én, der opgives
+ * (15 ms), altså ca. 45 ms. Uden fejl under 1 ms.
  */
 SvcVolume_Status_t SvcVolume_InitExpanders(void);
 

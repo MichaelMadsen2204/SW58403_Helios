@@ -8,6 +8,7 @@ static MockDrvI2C3_Transfer_t s_log[MOCK_DRVI2C3_LOG_SIZE];
 static uint32_t               s_count;
 static DrvI2C3_Status_t       s_returnValue;
 static uint32_t               s_failOn;
+static uint32_t               s_failFrom;
 static DrvI2C3_Status_t       s_failStatus;
 static uint8_t                s_readData[MOCK_DRVI2C3_DATA_MAX];
 static size_t                 s_readLen;
@@ -23,11 +24,18 @@ void MockDrvI2C3_Reset(void)
     s_count       = 0u;
     s_returnValue = DRVI2C3_OK;
     s_failOn      = 0u;
+    s_failFrom    = 0u;
     s_failStatus  = DRVI2C3_OK;
     s_readLen     = 0u;
 }
 
 void MockDrvI2C3_SetReturnValue(DrvI2C3_Status_t value) { s_returnValue = value; }
+
+void MockDrvI2C3_FailFromNthCall(uint32_t n, DrvI2C3_Status_t status)
+{
+    s_failFrom   = n;
+    s_failStatus = status;
+}
 
 void MockDrvI2C3_FailOnNthCall(uint32_t n, DrvI2C3_Status_t status)
 {
@@ -70,7 +78,7 @@ static DrvI2C3_Status_t Record(uint16_t address, const uint8_t *data, size_t len
         t->rxLen   = (uint8_t)rxLen;
     }
     s_count++;
-    if ((s_failOn != 0u) && (s_count == s_failOn))
+    if (((s_failOn != 0u) && (s_count == s_failOn)) || ((s_failFrom != 0u) && (s_count >= s_failFrom)))
     {
         return s_failStatus;
     }

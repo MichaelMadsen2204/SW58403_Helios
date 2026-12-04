@@ -1181,7 +1181,7 @@ som brugeren mærker, eller som varer ud over selve kaldet. For hver I²C-adgang
   behøver ingen ekstra forsøg.
 - Forsøgene har et loft, og loftets pris i blokerende tid står ved koden (§4). Reglen ophæver
   ikke budget-kravet nedenfor: en vedvarende fejl skal stadig eskalere.
-**Eksempler:** `drv_volctl.c` prøver en skrivning tre gange ved forbigående fejl, så én fejl ikke
+**Eksempler:** `drv_volctl.c` prøver en skrivning tre gange, også ved NACK (0.47), så én fejl ikke
 afbryder make-before-break og kører relæerne til indeks 0. `DrvEeprom_Read` prøver hver chunk tre
 gange, også ved NACK, fordi indstillingerne læses én gang ved boot, og EEPROM'en NACK'er under sin
 skrivecyklus.

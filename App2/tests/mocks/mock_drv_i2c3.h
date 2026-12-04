@@ -30,6 +30,7 @@ void MockDrvI2C3_SetReturnValue(DrvI2C3_Status_t value);
 
 /* Fejl på ét bestemt kald (1-baseret, samme tæller som GetCount). n = 0 slår det fra. */
 void MockDrvI2C3_FailOnNthCall(uint32_t n, DrvI2C3_Status_t status);
+void MockDrvI2C3_FailFromNthCall(uint32_t n, DrvI2C3_Status_t status);   /* kald n og alle senere */
 
 /* Bytes som WriteRead leverer (også ved fejl, så testen kan se, at de ikke bruges). */
 void MockDrvI2C3_SetReadData(const uint8_t *data, size_t len);

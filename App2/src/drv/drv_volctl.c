@@ -5,9 +5,10 @@
  * host-testen test_drv_volctl (mod mock_drv_i2c3). Registrene og adresserne er Helios 1.0's
  * (Level_Control.c:10-11, :125), og init-rækkefølgen er [D333] #211.
  *
- * En forbigående busfejl prøves igen her, som i [D333]'s drv_volctl (#190), så en enkelt fejl
- * ikke afbryder sekvensen og kører relæerne til indeks 0. Først når forsøgene er brugt, får
- * svc_volume en fejl, og den tæller i budgettet pr. expander (#14.2).
+ * En fejlet skrivning prøves igen her (DRV_VOLCTL_WRITE_ATTEMPTS), så en enkelt fejl ikke afbryder
+ * sekvensen og kører relæerne til indeks 0 (CONVENTIONS §6). Det gælder også NACK, modsat [D333]'s
+ * drv_volctl (#190). Først når forsøgene er brugt, får svc_volume en fejl, og den tæller i
+ * budgettet pr. expander (#14.2).
  */
 #include "drv_volctl.h"
 #include "drv_i2c3.h"
@@ -15,7 +16,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* En skrivning på 5 bytes ved 100 kHz tager ca. 0,5 ms. Samme loft som [D333]. */
+/* En skrivning på 5 bytes tager ca. 0,1 ms: PLIB'en sætter I2C3BRG = 87, ca. 400 kHz ved 75 MHz
+   PBCLK (PBCLK er ikke målt). Samme loft som [D333]. */
 #define DRV_VOLCTL_I2C_TIMEOUT_MS   5u
 
 /* Register og tre databytes. */
@@ -44,14 +46,15 @@ static DrvVolctl_Status_t DrvVolctl_WriteReg(uint16_t address, uint8_t reg, uint
     DrvI2C3_Status_t s = DRVI2C3_ERR_BUSY;
 
     /* Et nyt forsøg er sikkert, fordi skrivningen er absolut: de samme fire bytes sendes igen fra
-       registeradressen, så en delvist modtaget transfer rettes op (D333 #189). Kun forbigående
-       fejl prøves igen. En NACK er en forkert eller fraværende chip, og hvert spildt forsøg ville
-       forlænge den tid, begge relæsæt står sluttet under make-before-break. drv_i2c3 har ryddet
-       bussen efter en timeout, så næste forsøg starter rent. */
+       registeradressen, så en delvist modtaget transfer rettes op (D333 #189). Også NACK prøves
+       igen: ét NACK kan være et glitch og kan ikke skelnes fra en fraværende chip (§6, 0.47), og
+       det koster kun ca. 0,1 ms. Kun et ugyldigt argument opgives straks. Efter en timeout har
+       drv_i2c3 nulstillet I2C-modulet. Det er ikke et bus-clear: holder en expander SDA lav,
+       fejler alle forsøg. */
     for (uint8_t attempt = 0u; attempt < DRV_VOLCTL_WRITE_ATTEMPTS; attempt++)
     {
         s = DrvI2C3_Write(address, frame, sizeof frame, DRV_VOLCTL_I2C_TIMEOUT_MS);
-        if ((s == DRVI2C3_OK) || !DrvI2C3_IsTransient(s))
+        if ((s == DRVI2C3_OK) || (s == DRVI2C3_ERR_PARAM))
         {
             break;
         }

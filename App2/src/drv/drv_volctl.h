@@ -19,8 +19,11 @@
 #define DRV_VOLCTL_REG_OUTPUT  0x84u   /* output-port 0 med autoincrement */
 #define DRV_VOLCTL_REG_CONFIG  0x8Cu   /* config-port 0 (0 = output) med autoincrement (§9.62) */
 
-/* Forsøg pr. skrivning ved en forbigående busfejl (BUSY, TIMEOUT, BUS), som [D333] #190. NACK
-   prøves ikke igen. Først når alle forsøg er brugt, får svc_volume en fejl at tælle i budgettet. */
+/* Forsøg pr. skrivning ved en busfejl (BUSY, TIMEOUT, BUS og NACK; CONVENTIONS §6). Først når
+   alle forsøg er brugt, får svc_volume en fejl at tælle i budgettet.
+   Loft for blokerende tid: hvert forsøg har en timeout på 5 ms, så én skrivning (WriteRaw)
+   blokerer højst 3 × 5 ms = 15 ms, og DrvVolctl_Init med sine to skrivninger højst 30 ms.
+   IR-dekodningen er suspenderet af bus-guarden imens. Uden fejl er en skrivning ca. 0,1 ms. */
 #define DRV_VOLCTL_WRITE_ATTEMPTS  3u
 
 typedef enum
@@ -46,13 +49,13 @@ typedef enum
  * er høj-Z, og portretningen bagefter. Begge skrivninger har AI-bitten (§9.62).
  *
  * b1, b2 og b3 vælges af svc_volume, som ejer tabellen (CONVENTIONS §7). Fejler
- * output-skrivningen, gøres benene ikke til outputs, for indholdet er ukendt. Synkron og bundet i
- * tid. Kaldes fra main-loopet, efter at expanderne har fået forsyning (de mister den i standby).
+ * output-skrivningen, gøres benene ikke til outputs, for indholdet er ukendt. Synkron, højst
+ * 30 ms (se DRV_VOLCTL_WRITE_ATTEMPTS). Kaldes fra main-loopet, efter at expanderne har fået forsyning (de mister den i standby).
  */
 DrvVolctl_Status_t DrvVolctl_Init(DrvVolctl_Channel_t ch, uint8_t b1, uint8_t b2, uint8_t b3);
 
 /*
- * Skriv de tre relæ-bytes for én kanal i én I²C-transaktion. Synkron og bundet i tid; må kun
+ * Skriv de tre relæ-bytes for én kanal i én I²C-transaktion. Synkron, højst 15 ms; må kun
  * kaldes fra main-loopet (NFR-003). Ventetiden mellem make-before-break-faserne er ikke
  * driverens: den ligger i svc_volume som tidsstempler (FR-301, TIM-09).
  */

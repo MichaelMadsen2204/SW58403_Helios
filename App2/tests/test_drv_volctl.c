@@ -65,12 +65,38 @@ void test_WriteRaw_PersistentTransientFailure_GivesErrI2cAfterThreeAttempts(void
     TEST_ASSERT_EQUAL_UINT32(DRV_VOLCTL_WRITE_ATTEMPTS, MockDrvI2C3_GetCount());
 }
 
-/* NACK er en forkert eller fraværende chip. Et nyt forsøg lykkes ikke og forlænger kun overlappet. */
-void test_WriteRaw_Nack_IsNotRetried(void)
+/* Ét NACK kan være et glitch, der forvansker adressen, og kan ikke skelnes fra en fraværende chip
+   (CONVENTIONS §6, 0.47). Følgen er failsafe til indeks 0, så også NACK prøves igen. */
+void test_WriteRaw_SingleNack_IsRetriedAndSucceeds(void)
+{
+    MockDrvI2C3_FailOnNthCall(1u, DRVI2C3_ERR_NACK);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_OK, DrvVolctl_WriteRaw(DRVVOLCTL_CH_RIGHT, 1u, 2u, 3u));
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvI2C3_GetCount());
+}
+
+void test_WriteRaw_PersistentNack_GivesErrI2cAfterThreeAttempts(void)
 {
     MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_NACK);
 
     TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_WriteRaw(DRVVOLCTL_CH_RIGHT, 1u, 2u, 3u));
+    TEST_ASSERT_EQUAL_UINT32(DRV_VOLCTL_WRITE_ATTEMPTS, MockDrvI2C3_GetCount());
+}
+
+void test_WriteRaw_SingleBusy_IsRetriedAndSucceeds(void)
+{
+    MockDrvI2C3_FailOnNthCall(1u, DRVI2C3_ERR_BUSY);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_OK, DrvVolctl_WriteRaw(DRVVOLCTL_CH_LEFT, 1u, 2u, 3u));
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvI2C3_GetCount());
+}
+
+/* Et ugyldigt argument bliver ikke bedre af et nyt forsøg. */
+void test_WriteRaw_ParamErrorFromBus_IsNotRetried(void)
+{
+    MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_PARAM);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_WriteRaw(DRVVOLCTL_CH_LEFT, 1u, 2u, 3u));
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C3_GetCount());
 }
 
@@ -104,10 +130,14 @@ void test_Init_Right_UsesU20(void)
 /* Fejler output-skrivningen, er indholdet ukendt, og benene bliver i høj-Z. */
 void test_Init_OutputFails_DoesNotMakePinsOutputs(void)
 {
-    MockDrvI2C3_FailOnNthCall(1u, DRVI2C3_ERR_NACK);
+    MockDrvI2C3_SetReturnValue(DRVI2C3_ERR_NACK);
 
     TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_Init(DRVVOLCTL_CH_LEFT, 0x01u, 0x02u, 0x03u));
-    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C3_GetCount());
+    TEST_ASSERT_EQUAL_UINT32(DRV_VOLCTL_WRITE_ATTEMPTS, MockDrvI2C3_GetCount());
+    for (uint32_t i = 0u; i < DRV_VOLCTL_WRITE_ATTEMPTS; i++)
+    {
+        TEST_ASSERT_EQUAL_HEX8(0x84u, T(i).data[0]);   /* aldrig portretningen */
+    }
 }
 
 /* Begge init-skrivninger har samme forsøg som WriteRaw. */
@@ -121,12 +151,21 @@ void test_Init_TransientFailureOnOutput_IsRetried(void)
     AssertWrite(2u, 0x22u, 0x8Cu, 0x00u, 0x00u, 0x00u);
 }
 
+void test_Init_TransientFailureOnDirection_IsRetried(void)
+{
+    MockDrvI2C3_FailOnNthCall(2u, DRVI2C3_ERR_BUS);
+
+    TEST_ASSERT_EQUAL(DRVVOLCTL_OK, DrvVolctl_Init(DRVVOLCTL_CH_LEFT, 0x01u, 0x02u, 0x03u));
+    TEST_ASSERT_EQUAL_UINT32(3u, MockDrvI2C3_GetCount());
+    AssertWrite(2u, 0x22u, 0x8Cu, 0x00u, 0x00u, 0x00u);
+}
+
 void test_Init_DirectionFails_GivesErrI2c(void)
 {
-    MockDrvI2C3_FailOnNthCall(2u, DRVI2C3_ERR_NACK);
+    MockDrvI2C3_FailFromNthCall(2u, DRVI2C3_ERR_NACK);
 
     TEST_ASSERT_EQUAL(DRVVOLCTL_ERR_I2C, DrvVolctl_Init(DRVVOLCTL_CH_LEFT, 0x01u, 0x02u, 0x03u));
-    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvI2C3_GetCount());
+    TEST_ASSERT_EQUAL_UINT32(1u + DRV_VOLCTL_WRITE_ATTEMPTS, MockDrvI2C3_GetCount());
 }
 
 void test_Init_InvalidChannel_GivesErrParamWithoutTransfer(void)
@@ -142,12 +181,16 @@ int main(void)
     RUN_TEST(test_WriteRaw_Right_WritesToU20);
     RUN_TEST(test_WriteRaw_TransientFailure_IsRetriedAndSucceeds);
     RUN_TEST(test_WriteRaw_PersistentTransientFailure_GivesErrI2cAfterThreeAttempts);
-    RUN_TEST(test_WriteRaw_Nack_IsNotRetried);
+    RUN_TEST(test_WriteRaw_SingleNack_IsRetriedAndSucceeds);
+    RUN_TEST(test_WriteRaw_PersistentNack_GivesErrI2cAfterThreeAttempts);
+    RUN_TEST(test_WriteRaw_SingleBusy_IsRetriedAndSucceeds);
+    RUN_TEST(test_WriteRaw_ParamErrorFromBus_IsNotRetried);
     RUN_TEST(test_WriteRaw_InvalidChannel_GivesErrParamWithoutTransfer);
     RUN_TEST(test_Init_WritesOutputBeforeDirection);
     RUN_TEST(test_Init_Right_UsesU20);
     RUN_TEST(test_Init_OutputFails_DoesNotMakePinsOutputs);
     RUN_TEST(test_Init_TransientFailureOnOutput_IsRetried);
+    RUN_TEST(test_Init_TransientFailureOnDirection_IsRetried);
     RUN_TEST(test_Init_DirectionFails_GivesErrI2c);
     RUN_TEST(test_Init_InvalidChannel_GivesErrParamWithoutTransfer);
     return UNITY_END();

@@ -55,11 +55,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - **⚠️ Kendte problemer fra firmware-review 2026-12-04, ikke rettet** (se loggen, "Sessionsafslutning"):
   - #56: `svc_volume` kører sekvenser mod expandere, der ikke er klar. **Skal løses før skive C.**
   - #57: `DrvEeprom_Update` (alle gem) har ingen gentagelse og intet angivet loft.
-  - `drv_volctl` prøver ikke en NACK igen, så ét glitch giver stadig failsafe til indeks 0. Det
-    strider mod CONVENTIONS §6 (0.47). Afventer Michaels afgørelse.
-  - Loftet i `svc_volume.h` ("én timeout i drv_volctl ved en fejl") er forkert efter `0aa4847`:
-    hver skrivning har nu tre forsøg à 5 ms, så `InitExpanders` kan blokere ca. 45 ms og et
-    sekvenstrin ca. 15 ms, med IR-dekodningen suspenderet imens.
+  - Et sekvenstrin i `svc_volume` kan nu blokere op til 15 ms (tre forsøg à 5 ms) og
+    `InitExpanders` ca. 45 ms, med IR-dekodningen suspenderet imens. Loftet står ved koden, men
+    det er ikke vurderet, om 15 ms pr. tick er acceptabelt.
 - **Robusthedsregel (Michael, 2026-12-04):** en enkelt fejllæsning må ikke give SYSTEM ERROR eller
   anden mærkbar følge, hvis et nyt forsøg kunne have løst den. `drv_volctl` og `DrvEeprom_Read` har
   derfor tre forsøg. SYSTEM ERROR-koderne havde allerede tids- eller forsøgskriterier (se loggen).
@@ -271,8 +269,14 @@ Noter:
 - **Ordbog:** 9 nye opslag (AI-bit, bus-guard, død kanal, høj-Z på U16/U20, init af expanderne,
   kontrolbussen, robusthedsreglen, skive, volumenbussen). "Budget pr. expander" er omskrevet, så
   init tæller med, og "Vagt" henviser til bus-guard.
-- **Næste skridt:** Michael afgør A2 og de hurtige rettelser (A1, O1, O3). Derefter #56 før skive
-  C, og skive B (`drv_mbexp`) som planlagt.
+- **Rettet samme aften efter Michaels ja (A1, A2, O1, O3):** `drv_volctl` prøver nu også NACK igen,
+  og kun `ERR_PARAM` opgives straks. Loftet står med sum og led i `drv_volctl.h` og
+  `svc_volume.h`, og kommentarerne om bushastighed og "ryddet bussen" er rettet. Eksemplet i
+  CONVENTIONS §6 følger med. `test_drv_volctl` har 16 tests (BUSY, NACK og gentagelse på
+  portretningen er nye), og mocken har fået `MockDrvI2C3_FailFromNthCall`. Fire tests var røde
+  først. Host 54 af 54 lokalt, target-byg med XC32 4.60 `make exit 0`, `.reset` = `0xBD000200`.
+  Ikke prøvet på hardware. `DrvI2C3_IsTransient` har ingen kalder længere.
+- **Næste skridt:** #56 før skive C, og skive B (`drv_mbexp`) som planlagt.
 
 ### 2026-12-04 (Robusthed: gentagelse i `drv_volctl` og `DrvEeprom_Read`, HjemmePc)
 

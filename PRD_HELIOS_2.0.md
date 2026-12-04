@@ -324,8 +324,8 @@ standby.
 - **Opvågning fra deep sleep er et reset.** Hele boot-stien køres, og `initAmp()` afgør,
   hvad der skal ske (`:588-630`):
   1. 12V-linket er aktivt (to samples med 50 ms imellem): ON.
-  2. Vækkekilden er ikke `DSINT0` (fx første nettilslutning): OFF-sekvensen og sleep
-     (`:600-607`). `wakeUp()` kaldes dog én gang før (`:630`), så det er et øjebliksbillede:
+  2. Vækkekilden er ikke `DSINT0` (fx første nettilslutning), og tilstanden er ikke
+     `APP_LEFT_AC_ERROR`: OFF-sekvensen og sleep (`:600-607`). `wakeUp()` kaldes dog én gang før (`:630`), så det er et øjebliksbillede:
      knappen og 12V-linket tjekkes med 20 ms debounce, og IR polles kun, hvis IR-linjen er lav
      i netop det øjeblik. Noise-guarden når ikke at virke.
   3. Ellers kaldes `wakeUp()`, som leder efter en gyldig årsag: IR-kode `KeyOnOff`
@@ -1637,7 +1637,8 @@ filnavne, titel og etiketter er Helios 1.0's.
 - Forudsigelige afvisninger afgøres før første skrivning, og udførelsen stopper ved første
   skrivefejl (§9.54).
 - **VOLTAGE** skrives kun ved en ændring og slår igennem ved næste tænding. Firmwaren resetter
-  aldrig selv, undtagen på fejlskærmen for ulæselig setting (§9.53). Der er ingen EEPROM-sletning eller fabriksreset via stick.
+  aldrig selv, undtagen på fejlskærmen for ulæselig setting (§9.53). Der er ingen
+  EEPROM-sletning eller fabriksreset via stick.
 
 **FR-1302 (kvitteringen `584_ACK.RTF`, §9.56, §9.57):**
 - **Den gamle kvittering** fjernes ved hvert behandlet mount, før kommandofilen læses. Den nye skrives

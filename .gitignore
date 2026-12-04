@@ -43,3 +43,6 @@ Desktop.ini
 
 # Python-cache fra værktøjernes selvtests (App2/tools)
 __pycache__/
+
+# Genereret af App2/tools/prebuild_app.py ved hvert target-byg (FR-1202)
+/App2/src/cfg/cfg_build_gen.h

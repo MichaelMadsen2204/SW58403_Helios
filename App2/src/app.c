@@ -21,6 +21,9 @@
 #include "cfg/cfg_product.h"
 #include "cfg/cfg_settings.h"
 #include "cfg/cfg_version.h"
+/* Genereret af pre-steppet (SW58403.X/prebuild.cmd -> tools/prebuild_app.py) og ikke i git.
+ * Mangler filen, har pre-steppet ikke kørt: byg projektet i MPLAB X eller med make. */
+#include "cfg/cfg_build_gen.h"
 #include "drv/drv_dbglog.h"
 #include "drv/drv_time.h"
 #include "svc/svc_debounce.h"
@@ -35,8 +38,15 @@
 #include "app/app_testcmd.h"
 #include "app/app_uartfmt.h"
 
-/* Plads til "[BOOT] Helios 2.0  build Dec  3 2026 12:00:00\r\n" med god margin. */
-#define APP_BOOT_LINE_CAP     80u
+/* Længste versionstekst i [BOOT]-linjen, fx "2.0 (test 0.431 0123abc+)" i et testbyg (FR-1202).
+ * Samme tal som MAX_TEXT_LEN i tools/prebuild_app.py (vagtet af postbuild_app_selftest). */
+#define APP_BOOT_VERSION_TEXT_MAX 40u
+/* Plads til "[BOOT] Helios <versionstekst>  build Dec  3 2026 12:00:00\r\n": 44 tegn og NUL uden
+ * versionsteksten, plus den længste versionstekst. */
+#define APP_BOOT_LINE_CAP     96u
+
+_Static_assert(sizeof(CFG_BUILD_VERSION_TEXT) - 1u <= APP_BOOT_VERSION_TEXT_MAX,
+               "CFG_BUILD_VERSION_TEXT er for lang til [BOOT]-linjen");
 /* Plads til "#0:01;\r\n" og et tal i en logtekst. */
 #define APP_SHORT_LINE_CAP    16u
 
@@ -46,12 +56,13 @@ static bool             s_bootHandled;   /* boot-beslutningen ON er udført (AC-
 static SvcPower_State_t s_prevState;
 static uint8_t          s_prevStep;
 
-/* FR-1202: [BOOT]-linjen gennem fritekst-kontakten. */
+/* FR-1202: [BOOT]-linjen gennem fritekst-kontakten. Versionsteksten er firmwareVersion i en
+ * release og har testmærke, testnummer og commit i et testbyg (FR-1101). */
 static void LogBootLine(void)
 {
     char line[APP_BOOT_LINE_CAP];
 
-    if (AppUartfmt_FormatBootLine(line, sizeof line, firmwareVersion, __DATE__, __TIME__) != 0u)
+    if (AppUartfmt_FormatBootLine(line, sizeof line, CFG_BUILD_VERSION_TEXT, __DATE__, __TIME__) != 0u)
     {
         DrvDbglog_Puts(line);
     }

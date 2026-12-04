@@ -112,6 +112,24 @@ void test_AppUartfmt_FormatBootLine_ProduktFwOgBuild(void)
     TEST_ASSERT_EQUAL_size_t(strlen(line), n);
 }
 
+/* FR-1202, FR-1101: et testbyg har testmærke, testnummer og commit i versionsteksten. Den længste
+ * tekst (40 tegn, APP_BOOT_VERSION_TEXT_MAX) skal kunne være i app.c's buffer på 96. */
+void test_AppUartfmt_FormatBootLine_Testbyg_TekstenStaarUaendret(void)
+{
+    char line[96] = { 0 };
+    size_t n = AppUartfmt_FormatBootLine(line, sizeof(line), "2.0 (test 0.431 0123abc+)", "Dec  4 2026", "11:40:11");
+    TEST_ASSERT_EQUAL_STRING("[BOOT] Helios 2.0 (test 0.431 0123abc+)  build Dec  4 2026 11:40:11\r\n", line);
+    TEST_ASSERT_EQUAL_size_t(strlen(line), n);
+}
+
+void test_AppUartfmt_FormatBootLine_LaengsteVersionstekst_Er_I_Bufferen(void)
+{
+    char line[96] = { 0 };
+    const char* fw = "1234567890123456789012345678901234567890"; /* 40 tegn */
+    size_t n = AppUartfmt_FormatBootLine(line, sizeof(line), fw, "Dec  4 2026", "11:40:11");
+    TEST_ASSERT_EQUAL_size_t(strlen("[BOOT] Helios ") + 40u + strlen("  build Dec  4 2026 11:40:11\r\n"), n);
+}
+
 void test_AppUartfmt_FormatBootLine_CapForLille_TomStrengOgNul(void)
 {
     char line[20] = { 0 };
@@ -274,6 +292,8 @@ int main(void)
     RUN_TEST(test_AppUartfmt_FormatPowerStatus_Taendt_GiverNul01);
     RUN_TEST(test_AppUartfmt_FormatPowerStatus_Slukket_GiverNul00);
     RUN_TEST(test_AppUartfmt_FormatBootLine_ProduktFwOgBuild);
+    RUN_TEST(test_AppUartfmt_FormatBootLine_Testbyg_TekstenStaarUaendret);
+    RUN_TEST(test_AppUartfmt_FormatBootLine_LaengsteVersionstekst_Er_I_Bufferen);
     RUN_TEST(test_AppUartfmt_FormatBootLine_CapForLille_TomStrengOgNul);
     RUN_TEST(test_AppUartfmt_FormatBootLine_NullTekst_TomStrengOgNul);
     RUN_TEST(test_AppUartfmt_FormatResetLine_DeepSleep);

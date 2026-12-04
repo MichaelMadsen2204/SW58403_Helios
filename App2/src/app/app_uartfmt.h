@@ -40,7 +40,8 @@ size_t AppUartfmt_FormatAckHex(char* dst, size_t cap, char cmd, uint8_t value);
 size_t AppUartfmt_FormatPowerStatus(char* dst, size_t cap, bool on);
 
 /* FR-1202: "[BOOT] <CFG_PRODUCT_NAME> <fw>  build <date> <time>\r\n" (to mellemrum før "build"). fw er
- * firmwareVersion-definen, date og time er __DATE__ og __TIME__. Går gennem fritekst-kontakten. */
+ * versionsteksten: firmwareVersion i en release, og med testmærke i et testbyg, fx
+ * "2.0 (test 0.431 0123abc+)". date og time er __DATE__ og __TIME__. Går gennem fritekst-kontakten. */
 size_t AppUartfmt_FormatBootLine(char* dst, size_t cap, const char* fw, const char* date,
                                  const char* time);
 

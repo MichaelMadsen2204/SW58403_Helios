@@ -17,7 +17,9 @@ Navnepolitik (Michael, 2026-12-04): releasenavnet er reserveret til en release.
     klon er <n> ikke det rigtige antal.
   - Kan git ikke læses, bliver navnet <binFileName>0.0.bin. Aldrig releasenavnet.
   - Ved siden af bin'en skrives en .txt med commit, tilstand og den version, bygget sigter mod.
-Firmwarens egen tekst ([BOOT], $8:00;) siger firmwareVersion uanset filnavnet.
+Firmwaren følger samme regel (FR-1202): prebuild_app.py skriver versionsteksten til [BOOT]-linjen i
+den genererede cfg/cfg_build_gen.h, "2.0" i en release og "2.0 (test 0.431 0123abc+)" i et testbyg
+('+' = ændringer i arbejdskopien). $8:00; og servicestickens kvittering siger altid firmwareVersion.
 
 Tjek (alle skal holde, ellers skrives ingen fil, og exit er 1):
   - firmwareVersion har formen <maj>.<min> med tal (BTL/src/filenameCheck.c, parse_fw_longname),
@@ -30,6 +32,9 @@ Tjek (alle skal holde, ellers skrives ingen fil, og exit er 1):
   - Alle bytes ligger i app-flashen 0x1D000000–0x1D1FFFFF, og den laveste adresse er 0x1D000000.
     Ellers begynder bin'en et forkert sted, og BTL 1.0 skriver den forskudt.
   - Hop-ordet på 0x1D000200 findes og er ikke 0xFFFFFFFF (BTL 1.0 starter ellers ikke appen).
+  - Bin'en og filnavnet er enige: den genererede header har netop den versionstekst, navnet svarer
+    til, et testbyg indeholder teksten, og en release indeholder intet testmærke. Ellers er
+    headeren forældet (git-tilstanden er ændret under bygget, eller pre-steppet har ikke kørt).
 
 Gamle bin- og tekstfiler slettes først, så et rødt byg aldrig efterlader en fil, der ligner en release
 (CONVENTIONS, "Byg-værktøjer"). Et debug-byg laver ingen fil (PS-007: MPLAB laver ingen hex dér).
@@ -54,6 +59,8 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parents[2]
 VERSION_HEADER = ROOT / "App2" / "src" / "cfg" / "cfg_version.h"
 BTL_FILENAME_SOURCE = ROOT / "BTL" / "src" / "filenameCheck.c"
+BUILD_HEADER = ROOT / "App2" / "src" / "cfg" / "cfg_build_gen.h"  # skrives af prebuild_app.py
+BUILD_TEXT_DEFINE = "CFG_BUILD_VERSION_TEXT"
 
 # Bindingerne fra PRD §4.13 (BTL/src/config/default/bootloader/bootloader_common.h).
 APP_FLASH_START = 0x1D000000
@@ -76,6 +83,10 @@ TEST_MAJOR = 0
 UNKNOWN_COUNT = 0
 KIND_RELEASE, KIND_TEST = "release", "test"
 _RELEASE_TAG = re.compile(r"v[0-9]+\.[0-9]+")
+TEST_MARK = " (test "       # findes kun i et testbygs versionstekst
+SHORT_COMMIT_LEN = 7
+DIRTY_MARK = "+"
+UNKNOWN_COMMIT = "ukendt"
 
 # Navngiven undtagelse (CONVENTIONS, "Byg-værktøjer"): den samlede hex kræver den frosne
 # BTL 1.0-hex i repoet, og den kommer med #22. Fjern undtagelsen dér.
@@ -197,22 +208,61 @@ def read_git_state(root):
         return None
 
 
-def choose_name(prefix, version, state):
-    """Navnepolitikken. Returnerer (filnavn, art, begrundelse, fejlliste)."""
+class Identity(NamedTuple):
+    kind: str          # KIND_RELEASE eller KIND_TEST
+    reason: str
+    file_version: str  # tallet i filnavnet: firmwareVersion i en release, 0.<n> i et testbyg
+    text: str          # versionsteksten i [BOOT]-linjen
+
+
+def build_identity(version, state):
+    """Navnepolitikken for filnavn og [BOOT]-tekst. Returnerer (Identity, []) eller (None, fejlliste)."""
     release_tag = f"v{version}"
+
+    def test(reason):
+        if state is None:
+            number, commit = f"{TEST_MAJOR}.{UNKNOWN_COUNT}", UNKNOWN_COMMIT
+        else:
+            number = f"{TEST_MAJOR}.{state.count}"
+            commit = state.commit[:SHORT_COMMIT_LEN] + ("" if state.clean else DIRTY_MARK)
+        return Identity(KIND_TEST, reason, number, f"{version}{TEST_MARK}{number} {commit})"), []
+
     if state is None:
-        return (f"{prefix}{TEST_MAJOR}.{UNKNOWN_COUNT}.bin", KIND_TEST,
-                "git-tilstanden kunne ikke læses", [])
-    test_name = f"{prefix}{TEST_MAJOR}.{state.count}.bin"
+        return test("git-tilstanden kunne ikke læses")
     if not state.clean:
-        return test_name, KIND_TEST, "arbejdskopien har ændringer", []
+        return test("arbejdskopien har ændringer")
     if release_tag in state.tags:
-        return f"{prefix}{version}.bin", KIND_RELEASE, f"rent HEAD med tagget {release_tag}", []
+        return Identity(KIND_RELEASE, f"rent HEAD med tagget {release_tag}", version, version), []
     other = sorted(t for t in state.tags if _RELEASE_TAG.fullmatch(t))
     if other:
-        return None, None, None, [f'HEAD har releasetagget {", ".join(other)}, men firmwareVersion '
-                                  f'er "{version}" — tal versionen op, eller flyt tagget']
-    return test_name, KIND_TEST, f"HEAD har ikke tagget {release_tag}", []
+        return None, [f'HEAD har releasetagget {", ".join(other)}, men firmwareVersion '
+                      f'er "{version}" — tal versionen op, eller flyt tagget']
+    return test(f"HEAD har ikke tagget {release_tag}")
+
+
+def choose_name(prefix, version, state):
+    """Returnerer (filnavn, art, begrundelse, fejlliste)."""
+    ident, errors = build_identity(version, state)
+    if errors:
+        return None, None, None, errors
+    return f"{prefix}{ident.file_version}.bin", ident.kind, ident.reason, []
+
+
+def check_build_text(ident, build_header, image):
+    """Fejlliste, hvis den genererede header eller bin'en ikke passer til identiteten."""
+    stale = "kør pre-steppet igen (et rent byg)"
+    if not build_header.is_file():
+        return [f"den genererede header mangler: {build_header} — {stale}"]
+    text, err = read_define(build_header.read_text(encoding="utf-8"), BUILD_TEXT_DEFINE)
+    if err:
+        return [f"{build_header.name}: {err}"]
+    if text != ident.text:
+        return [f'{build_header.name} siger "{text}", men bygget er "{ident.text}" — {stale}']
+    if ident.kind == KIND_TEST and ident.text.encode("ascii") + b"\x00" not in image:
+        return [f'bin\'en indeholder ikke versionsteksten "{ident.text}" — {stale}']
+    if ident.kind == KIND_RELEASE and TEST_MARK.encode("ascii") in image:
+        return [f"bin'en indeholder et testmærke, men navnet er en release — {stale}"]
+    return []
 
 
 def info_text(name, kind, reason, version, state):
@@ -265,7 +315,7 @@ def read_naming(version_header, btl_source):
 
 
 def run(dist_dir, base, version_header=VERSION_HEADER, btl_source=BTL_FILENAME_SOURCE,
-        git_state=read_git_state):
+        git_state=read_git_state, build_header=BUILD_HEADER):
     """Rydder, tjekker og skriver bin'en. Returnerer exit-kode (0 = OK).
 
     git_state(rod) -> GitState eller None; udskiftes af en attrap i testen."""
@@ -281,12 +331,12 @@ def run(dist_dir, base, version_header=VERSION_HEADER, btl_source=BTL_FILENAME_S
             stale.unlink()
 
     errors = []
-    name = kind = reason = state = None
+    ident = state = None
     prefix, version, name_errors = read_naming(Path(version_header), Path(btl_source))
     errors += name_errors
     if not name_errors:
         state = git_state(ROOT)
-        name, kind, reason, policy_errors = choose_name(prefix, version, state)
+        ident, policy_errors = build_identity(version, state)
         errors += policy_errors
 
     mem = {}
@@ -298,13 +348,18 @@ def run(dist_dir, base, version_header=VERSION_HEADER, btl_source=BTL_FILENAME_S
         errors += [f"{app_hex.name}: {e}" for e in hex_errors]
         errors += [f"{app_hex.name}: {e}" for e in check_image(mem)]
 
+    image = b""
+    if not errors:
+        image = image_bytes(mem)
+        errors += check_build_text(ident, Path(build_header), image)
+
     if errors:
         for e in errors:
             print(f"[FEJL] {e}")
         print(f"postbuild_app: {len(errors)} fejl, ingen bin skrevet")
         return 1
 
-    image = image_bytes(mem)
+    name, kind, reason = f"{prefix}{ident.file_version}.bin", ident.kind, ident.reason
     out = dist_dir / name
     tmp = dist_dir / f"{name}.tmp"
     tmp.write_bytes(image)

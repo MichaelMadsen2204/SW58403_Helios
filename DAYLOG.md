@@ -53,7 +53,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - **Releasenavnet er reserveret til en release (2026-12-04, Michael):** `FW58403_Ver_2.0.bin` dannes
   kun fra et rent commit med tagget `v2.0`. Alle andre byg hedder `FW58403_Ver_0.<antal commits>.bin`
   med en `.txt` ved siden af. Bænk-sticken må ikke indeholde en releasefil samtidig, for BTL 1.0
-  vælger den numerisk højeste.
+  vælger den numerisk højeste. `[BOOT]`-linjen følger samme regel: et testbyg melder
+  `[BOOT] Helios 2.0 (test 0.<n> <commit>[+])`. Target-bygget, men ikke set på bænken.
 - Åbne issues: HITL #18–#26, #51, #53–#55 (BTL 2.0) samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
@@ -177,6 +178,29 @@ Noter:
 
 ## Log
 
+### 2026-12-04 (Testmærke i `[BOOT]`-linjen, FR-1202, hjemme)
+
+- **Besluttet (Michael):** firmwaren får sin identitet fra git i et pre-step, og mærket vises kun i
+  `[BOOT]`-linjen. `$8:00;` og kvitteringen er uændrede, så et testbyg sender releasens formater.
+- **Tekst:** release `[BOOT] Helios 2.0  build …`, testbyg
+  `[BOOT] Helios 2.0 (test 0.431 0123abc+)  build …` (`+` = ændringer i arbejdskopien, uden git
+  `(test 0.0 ukendt)`).
+- **Nyt:** `App2/tools/prebuild_app.py` og `App2/SW58403.X/prebuild.cmd`. Pre-steppet er slået til i
+  `configurations.xml` og skriver `App2/src/cfg/cfg_build_gen.h` (ignoreret i git), som `app.c`
+  inkluderer. Headeren skrives kun, når teksten er ændret.
+- **Én regel:** `build_identity` i `postbuild_app.py` giver både filnavn og versionstekst.
+- **Postbuild tjekker sammenhængen:** headeren skal have netop den tekst, filnavnet svarer til, et
+  testbyg skal indeholde teksten i bin'en, og en release må ikke indeholde testmærket. Det fanger et
+  tag sat mellem pre- og post-step og et byg uden pre-step.
+- **Længde:** teksten er højst 40 tegn (`MAX_TEXT_LEN`, `APP_BOOT_VERSION_TEXT_MAX`, vagtet af
+  selvtesten og en `_Static_assert` i `app.c`). `APP_BOOT_LINE_CAP` er hævet fra 80 til 96.
+- **Konsekvens:** `app.c` kan ikke kompileres, før pre-steppet har kørt. Det sker i ethvert byg fra
+  MPLAB X eller `make`, men makefilerne skal genereres igen på den anden maskine.
+- **Bevist:** selvtesten (62 tests) og to nye C-tests af boot-linjen. Target-byg med XC32 4.60 gav
+  `2.0 (test 0.291 4a09908+)` i headeren og `FW58403_Ver_0.291.bin`, og `.reset` = `0xBD000200`.
+- **Ikke bevist:** linjen er ikke set på UART, pre-steppet er ikke kørt fra MPLAB X IDE, og
+  release-vejen er kun prøvet i selvtesten.
+
 ### 2026-12-04 (Navnepolitik for app-bin'en, FR-1101, hjemme)
 
 - **Besluttet (Michael):** releasenavnet bruges ikke, før der er en release. Testbyg får major 0.
@@ -190,8 +214,7 @@ Noter:
 - **Hvorfor major 0:** BTL 1.0 kræver formen `<tal>.<tal>` og vælger den numerisk højeste, så en
   testfil taber til enhver release og kan ikke fortrænge rigtig firmware. Det nyeste testbyg vinder
   blandt flere testfiler.
-- **Ikke løst:** firmwaren melder `2.0` i `[BOOT]`, `$8:00;` og kvitteringen uanset filnavn. Et mærke
-  for testbyg på UART kræver en ændring af FR-1202 og er ikke besluttet.
+- Mærket for testbyg på UART er lavet bagefter, se posten "Testmærke i `[BOOT]`-linjen".
 - **Bevist:** selvtesten (48 tests) er grøn. Et target-byg med ændringer i arbejdskopien gav
   `FW58403_Ver_0.290.bin` og `.txt`. Release-vejen er kun bevist i selvtesten, ikke med et rigtigt tag.
 - PRD (FR-1101, §9.61), `cfg_version.h` og `CLAUDE.md` er rettet. Postbuild kræver nu `git` på PATH.

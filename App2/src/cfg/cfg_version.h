@@ -7,7 +7,9 @@
  *
  * Releasenavnet <binFileName><firmwareVersion>.bin er reserveret til en release (FR-1101): det
  * dannes kun fra et rent commit med tagget v<firmwareVersion>. Alle andre byg hedder
- * <binFileName>0.<antal commits>.bin, og firmwaren melder stadig firmwareVersion.
+ * <binFileName>0.<antal commits>.bin. [BOOT]-linjen følger samme regel (FR-1202): et testbyg
+ * melder "2.0 (test 0.<n> <commit>)" fra den genererede cfg_build_gen.h. `$8:00;` og kvitteringen
+ * viser altid firmwareVersion.
  *
  * Kontrakt med BTL 1.0 (FR-1101), som postbuild håndhæver: firmwareVersion er <maj>.<min> med tal,
  * major er ikke 0 (reserveret til testbyg), og binFileName er BTL'ens FW_PREFIX. Ellers overser

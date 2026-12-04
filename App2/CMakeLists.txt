@@ -240,6 +240,7 @@ add_test(NAME check_utf8              COMMAND ${PY} ${TOOLS}/check_utf8.py
                                               ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
 add_test(NAME check_utf8_selftest     COMMAND ${PY} ${TOOLS}/test_check_utf8.py)
 
-# FR-1101 / PRD §9.61: postbuild'ens hex-vagt og versionerede bin (#16). Selve postbuild kører kun
-# i target-bygget (SW58403.X/postbuild.cmd); her bevises reglerne på host.
+# FR-1101, FR-1202 / PRD §9.61: postbuild'ens hex-vagt og navnepolitik og pre-steppets
+# versionstekst (#16). Selve stepsene kører kun i target-bygget (SW58403.X/prebuild.cmd og
+# postbuild.cmd); her bevises reglerne på host.
 add_test(NAME postbuild_app_selftest  COMMAND ${PY} ${TOOLS}/test_postbuild_app.py)

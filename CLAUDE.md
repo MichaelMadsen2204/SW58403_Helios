@@ -32,6 +32,10 @@ komplet ombygning (se `DAYLOG.md`).
   commit med tagget `v<firmwareVersion>`. Alt andet er et testbyg, `FW58403_Ver_0.<antal commits>.bin`,
   med en `.txt` ved siden af, der siger hvilket commit det er. Kald aldrig et testbyg for en release,
   og omdøb aldrig en testfil til releasenavnet.
+- **Pre-step (App2):** `App2/SW58403.X/prebuild.cmd` kalder `App2/tools/prebuild_app.py`, som skriver
+  `App2/src/cfg/cfg_build_gen.h` med `[BOOT]`-linjens versionstekst efter samme regel som filnavnet
+  (FR-1202). Filen er genereret og ignoreret i git: ret den aldrig i hånden, og commit den ikke.
+  Et testbyg melder fx `[BOOT] Helios 2.0 (test 0.431 0123abc+)`.
 - **MCC-tilstand:** Den levende tilstand ligger i `<proj>.X/<proj>_default/` (`components/` +
   `mcc-config.mc4`). `*.bak*` er backups og aldrig kilde til en regenerering. BTL har ingen
   `SW58403BL.mc3`, kun en ignoreret `.bak0`.

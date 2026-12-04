@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-test_postbuild_app.py — selvtest af postbuild_app.py (#16, FR-1101). Hver test bygger en
+test_postbuild_app.py — selvtest af postbuild_app.py og prebuild_app.py (#16, FR-1101, FR-1202). Hver test bygger en
 syntetisk hex og dist-mappe i en temp-mappe, så den hverken afhænger af eller rører et byg.
 Kontrakt-testene til sidst læser repoets egne filer (cfg_version.h og BTL 1.0's filenameCheck.c).
 
@@ -8,6 +8,7 @@ Brug:  python3 tools/test_postbuild_app.py      (ctest: postbuild_app_selftest)
 """
 import contextlib
 import io
+import os
 import re
 import sys
 import tempfile
@@ -16,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import postbuild_app as pb  # noqa: E402
+import prebuild_app as pre  # noqa: E402
 
 BASE = "SW58403.X.production"
 EOF = ":00000001FF"
@@ -48,29 +50,54 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 TEST_STATE = pb.GitState(commit=COMMIT, clean=True, tags=(), count=431)
 RELEASE_STATE = TEST_STATE._replace(tags=("v2.0",))
 TEST_FILES = ["FW58403_Ver_0.431.bin", "FW58403_Ver_0.431.txt"]
+TEST_TEXT = "2.0 (test 0.431 0123456)"
+TEXT_ADDR = 0x1D000300  # her ligger versionsteksten i det syntetiske image
+AUTO = object()
+
+
+def quiet(func, *args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = func(*args)
+    return rc, out.getvalue()
 
 
 class Sandbox:
-    """Temp-mappe med dist, versionsheader og BTL-kilde. run() returnerer (exit-kode, udskrift)."""
+    """Temp-mappe med dist, versionsheader, BTL-kilde og genereret header.
 
-    def __init__(self, tmp, hex_text=GOOD_HEX, version_h=VERSION_H, btl_c=BTL_C, state=TEST_STATE):
+    Som i et rigtigt byg kører pre-steppet først (prebuild=True), og image'et indeholder den
+    versionstekst, pre-steppet skrev (image_text=AUTO). run() returnerer (exit-kode, udskrift)."""
+
+    def __init__(self, tmp, hex_text=AUTO, version_h=VERSION_H, btl_c=BTL_C, state=TEST_STATE,
+                 prebuild=True, image_text=AUTO):
         self.state = state
         self.dist = Path(tmp) / "dist"
         self.dist.mkdir()
         self.header = Path(tmp) / "cfg_version.h"
         self.btl = Path(tmp) / "filenameCheck.c"
-        if hex_text is not None:
-            (self.dist / f"{BASE}.hex").write_text(hex_text, encoding="ascii")
+        self.build_header = Path(tmp) / "cfg_build_gen.h"
         if version_h is not None:
             self.header.write_text(version_h, encoding="utf-8")
         if btl_c is not None:
             self.btl.write_bytes(btl_c.encode("latin-1"))
+        written = None
+        if prebuild and self.prebuild()[0] == 0:
+            written, _ = pb.read_define(self.build_header.read_text(encoding="utf-8"),
+                                        pb.BUILD_TEXT_DEFINE)
+        if image_text is AUTO:
+            image_text = written
+        if hex_text is AUTO:
+            text = [(TEXT_ADDR, image_text.encode("ascii") + b"\x00")] if image_text else []
+            hex_text = make_hex(GOOD_SEGMENTS + text)
+        if hex_text is not None:
+            (self.dist / f"{BASE}.hex").write_text(hex_text, encoding="ascii")
+
+    def prebuild(self):
+        return quiet(pre.run, self.header, self.btl, lambda root: self.state, self.build_header)
 
     def run(self, base=BASE):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rc = pb.run(self.dist, base, self.header, self.btl, lambda root: self.state)
-        return rc, out.getvalue()
+        return quiet(pb.run, self.dist, base, self.header, self.btl, lambda root: self.state,
+                     self.build_header)
 
     def bins(self):
         return sorted(p.name for p in self.dist.iterdir() if not p.name.endswith(".hex"))
@@ -168,10 +195,11 @@ class Run(unittest.TestCase):
             self.assertEqual(0, rc, out)
             self.assertEqual(TEST_FILES, box.bins())
             data = (box.dist / TEST_FILES[0]).read_bytes()
-        self.assertEqual(0x205, len(data))
+        self.assertEqual(0x300 + len(TEST_TEXT) + 1, len(data))
         self.assertEqual(b"\x11\x22\x33\x44", data[:4])
         self.assertEqual(bytes(0x1FC), data[4:0x200])  # hullet er fyldt med 0x00 som objcopy
-        self.assertEqual(b"\xA0\xB1\xC2\xD3\xE4", data[0x200:])
+        self.assertEqual(b"\xA0\xB1\xC2\xD3\xE4", data[0x200:0x205])
+        self.assertEqual(TEST_TEXT.encode("ascii") + b"\x00", data[0x300:])
 
     def test_groent_byg_siger_at_den_samlede_hex_mangler(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -367,6 +395,93 @@ class NamePolicy(unittest.TestCase):
         self.assertIn("v2.0", text)
 
 
+class BuildText(unittest.TestCase):
+    """FR-1202: [BOOT]-teksten følger samme regel som filnavnet, og postbuild tjekker, at de passer."""
+
+    def header_define(self, state):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, state=state, prebuild=False)
+            rc, out = box.prebuild()
+            self.assertEqual(0, rc, out)
+            return pb.read_define(box.build_header.read_text(encoding="utf-8"), pb.BUILD_TEXT_DEFINE)[0]
+
+    def test_release_har_kun_firmwareversion(self):
+        self.assertEqual("2.0", self.header_define(RELEASE_STATE))
+
+    def test_testbyg_har_testnummer_og_commit(self):
+        self.assertEqual(TEST_TEXT, self.header_define(TEST_STATE))
+
+    def test_aendringer_i_arbejdskopien_giver_plus(self):
+        self.assertEqual("2.0 (test 0.431 0123456+)", self.header_define(RELEASE_STATE._replace(clean=False)))
+
+    def test_ukendt_git_tilstand_giver_ukendt_commit(self):
+        self.assertEqual("2.0 (test 0.0 ukendt)", self.header_define(None))
+
+    def test_prebuild_fejl_sletter_en_gammel_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            self.assertTrue(box.build_header.is_file())
+            box.state = TEST_STATE._replace(tags=("v2.1",))
+            rc, out = box.prebuild()
+            self.assertEqual(1, rc, out)
+            self.assertFalse(box.build_header.exists())
+
+    def test_prebuild_roerer_ikke_en_uaendret_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            before = box.build_header.stat().st_mtime_ns
+            os.utime(box.build_header, ns=(before - 10**10, before - 10**10))
+            before = box.build_header.stat().st_mtime_ns
+            rc, out = box.prebuild()
+            self.assertEqual(0, rc, out)
+            self.assertEqual(before, box.build_header.stat().st_mtime_ns)
+
+    def test_for_lang_versionstekst_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, state=TEST_STATE._replace(count=10**30), prebuild=False)
+            rc, out = box.prebuild()
+            self.assertEqual(1, rc, out)
+            self.assertFalse(box.build_header.exists())
+
+    def test_laengste_normale_tekst_er_inden_for_graensen(self):
+        ident, errors = pb.build_identity("12.34", TEST_STATE._replace(count=999999, clean=False))
+        self.assertEqual([], errors)
+        self.assertLessEqual(len(ident.text), pre.MAX_TEXT_LEN)
+
+    def test_postbuild_uden_genereret_header_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, prebuild=False, image_text=TEST_TEXT)
+            rc, out = box.run()
+            self.assertEqual(1, rc, out)
+            self.assertIn("mangler", out)
+            self.assertEqual([], box.bins())
+
+    def test_foraeldet_header_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            box.state = RELEASE_STATE  # tagget er sat efter pre-steppet
+            rc, out = box.run()
+            self.assertEqual(1, rc, out)
+            self.assertIn("cfg_build_gen.h", out)
+            self.assertEqual([], box.bins())
+
+    def test_testbyg_uden_teksten_i_bin_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, image_text=None)
+            rc, out = box.run()
+            self.assertEqual(1, rc, out)
+            self.assertIn("indeholder ikke", out)
+            self.assertEqual([], box.bins())
+
+    def test_release_med_testmaerke_i_bin_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, state=RELEASE_STATE, image_text=TEST_TEXT)
+            rc, out = box.run()
+            self.assertEqual(1, rc, out)
+            self.assertIn("testmærke", out)
+            self.assertEqual([], box.bins())
+
+
 class RepoContract(unittest.TestCase):
     """Repoets egne filer: postbuild kan læse dem, og de er enige."""
 
@@ -381,6 +496,17 @@ class RepoContract(unittest.TestCase):
         self.assertIsNotNone(state)
         self.assertRegex(state.commit, r"^[0-9a-f]{40}$")
         self.assertGreaterEqual(state.count, 1)
+
+    def test_app_c_har_plads_til_den_laengste_tekst(self):
+        app_c = (pb.ROOT / "App2" / "src" / "app.c").read_text(encoding="utf-8")
+        m = re.search(r"#define\s+APP_BOOT_VERSION_TEXT_MAX\s+([0-9]+)u", app_c)
+        self.assertIsNotNone(m, "APP_BOOT_VERSION_TEXT_MAX ikke fundet i app.c")
+        self.assertEqual(pre.MAX_TEXT_LEN, int(m.group(1)))
+        self.assertIn(pb.BUILD_TEXT_DEFINE, app_c)
+
+    def test_den_genererede_header_er_ignoreret_i_git(self):
+        ignore = (pb.ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("/" + pb.BUILD_HEADER.relative_to(pb.ROOT).as_posix(), ignore.splitlines())
 
     def test_mappe_uden_repo_giver_ingen_tilstand(self):
         with tempfile.TemporaryDirectory() as tmp:

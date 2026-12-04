@@ -1519,8 +1519,16 @@ fejlvejene.
 - `#0:00;` sendes synkront ved sluk, før forsyningen tages (`:1134`, §9.49).
 
 **FR-1202 (boot-linjer, fri tekst gennem kontakten, §9.44):**
-- Først skrives `[BOOT] Helios <firmwareVersion>  build <__DATE__> <__TIME__>`, før noget andet,
+- Først skrives `[BOOT] Helios <versionstekst>  build <__DATE__> <__TIME__>`, før noget andet,
   der kan hænge. `firmwareVersion` er den samme define, som postbuild bruger.
+- **Versionsteksten** (beslutning 2026-12-04, Michael) følger samme regel som filnavnet (FR-1101):
+  - Release: `<firmwareVersion>`, fx `[BOOT] Helios 2.0  build …`.
+  - Testbyg: `<firmwareVersion> (test 0.<n> <commit>[+])`, fx
+    `[BOOT] Helios 2.0 (test 0.431 0123abc+)  build …`. `<commit>` er de første 7 tegn af hashen,
+    og `+` betyder ændringer i arbejdskopien. Uden git står der `(test 0.0 ukendt)`.
+  - Teksten er højst 40 tegn og skrives af et pre-step til en genereret header, som ikke er i git.
+  - `$8:00;` og servicestickens kvittering viser altid `<firmwareVersion>`, så et testbyg sender
+    de samme formater som en release.
 - Derefter følger `[BOOT] reset RCON=0x<8 hex-cifre> (<årsag>)` med den gemte RCON (se nedenfor).
   Årsagen er `watchdog`, `deep sleep`, `POR`, `MCLR`, `software` eller `ukendt`, i den prioritet.
   Ved DMTO eller WDTO følger linjen `[WDT] watchdog-reboot`, som [D333] NFR-013 (beslutning
@@ -1604,7 +1612,8 @@ linkerscript eller skift af toolchain.
   - Kan git-tilstanden ikke læses, bliver navnet `FW58403_Ver_0.0.bin`.
   - Et rent HEAD med et andet releasetag end `firmwareVersion` afvises.
   - Ved siden af bin'en lægges en tekstfil med commit, tilstand og `firmwareVersion`.
-  - Firmwarens egen tekst (`[BOOT]`, `$8:00;`, kvitteringen) følger `firmwareVersion` uanset filnavn.
+  - `[BOOT]`-linjen følger samme regel (FR-1202). Postbuild afviser et byg, hvor bin'en og filnavnet
+    er uenige: et testbyg uden sin versionstekst, eller en release med et testmærke.
 
 ### 4.14 USB-servicestick
 

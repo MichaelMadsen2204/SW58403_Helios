@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helios bænk</title>
+<!--SNAPSHOT-->
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1f24; --muted: #66707c; --line: #e2e6eb;
+    --ok: #1f8a4c; --ok-bg: #e6f4ec; --fail: #c62828; --fail-bg: #fdecec;
+    --run: #1f5fbf; --run-bg: #e8f0fc; --warn: #a15c00; --warn-bg: #fff4e0; --idle: #9aa3ad;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --panel: #1a1f25; --ink: #e6e9ed; --muted: #95a0ab; --line: #2a3139;
+      --ok: #4cc27f; --ok-bg: #16301f; --fail: #ff6b6b; --fail-bg: #3a1a1a;
+      --run: #6aa4ff; --run-bg: #18263d; --warn: #f0a640; --warn-bg: #33270f; --idle: #5d6670;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+           padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.sim { color: var(--warn); border-color: var(--warn); }
+  .pill { font-weight: 650; padding: 4px 12px; border-radius: 999px; background: var(--run-bg); color: var(--run); }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.fail { background: var(--fail-bg); color: var(--fail); }
+  .pill.stop { background: var(--warn-bg); color: var(--warn); }
+  .meta { color: var(--muted); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .spacer { flex: 1; }
+  button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--run); border-color: var(--run); color: #fff; }
+  button.danger { color: var(--fail); border-color: var(--fail); }
+  button[hidden] { display: none; }
+  #conn { font-size: 12px; color: var(--fail); }
+
+  main { display: grid; grid-template-columns: minmax(380px, 1.1fr) minmax(340px, 1fr); gap: 18px; padding: 18px 22px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+  #now .test { font-size: 16px; font-weight: 650; }
+  #now .step { margin-top: 2px; }
+  #now .wait { margin-top: 8px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; background: var(--run); border-radius: 99px; transition: width .4s linear; }
+  .bar.ok > div { background: var(--ok); }
+  #message { margin-top: 10px; padding: 10px 12px; border-radius: 8px; }
+  #message.fail { background: var(--fail-bg); color: var(--fail); }
+  #message.ok { background: var(--ok-bg); color: var(--ok); }
+  #message.stop { background: var(--warn-bg); color: var(--warn); }
+
+  .summary { display: flex; gap: 16px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .summary b { font-size: 20px; color: var(--ink); display: block; line-height: 1.1; }
+  .test-card { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .test-card.kører { border-color: var(--run); }
+  .test-card.FEJL { border-color: var(--fail); }
+  .test-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; }
+  .test-head .id { font-family: var(--mono); font-weight: 600; min-width: 68px; }
+  .test-head .title { flex: 1; }
+  .test-head .info { color: var(--muted); font-size: 12px; text-align: right; }
+  .icon { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+          font-size: 13px; font-weight: 700; flex: none; background: var(--line); color: var(--muted); }
+  .icon.OK { background: var(--ok-bg); color: var(--ok); }
+  .icon.FEJL { background: var(--fail-bg); color: var(--fail); }
+  .icon.kører { background: var(--run-bg); color: var(--run); animation: pulse 1.2s ease-in-out infinite; }
+  .icon.stoppet { background: var(--warn-bg); color: var(--warn); }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .steps { list-style: none; margin: 0; padding: 4px 12px 10px 44px; border-top: 1px solid var(--line); }
+  .steps li { display: flex; gap: 8px; padding: 3px 0; font-size: 13px; align-items: baseline; }
+  .steps li .s { width: 14px; flex: none; text-align: center; color: var(--idle); }
+  .steps li.OK .s { color: var(--ok); }
+  .steps li.FEJL .s, .steps li.FEJL .d { color: var(--fail); }
+  .steps li.kører .s, .steps li.kører .l { color: var(--run); font-weight: 600; }
+  .steps li.venter .l, .steps li.ikke\ kørt .l { color: var(--muted); }
+  .steps li .l { flex: 1; }
+  .steps li .d { color: var(--muted); font-size: 12px; text-align: right; }
+  .req { color: var(--muted); font-size: 12px; padding: 0 12px 8px 44px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+  .stat span { color: var(--muted); font-size: 12px; display: block; }
+  .stat b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .stat.bad b { color: var(--fail); }
+  svg text { fill: var(--muted); font-size: 10px; font-family: system-ui, sans-serif; }
+
+  #warnings ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  #warnings li { margin: 3px 0; color: var(--warn); }
+  #warnings li span { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+
+  #log { font-family: var(--mono); font-size: 12px; max-height: 380px; overflow-y: auto; background: var(--bg);
+         border-radius: 8px; padding: 8px 10px; }
+  #log div { white-space: pre-wrap; word-break: break-word; }
+  #log .t { color: var(--muted); }
+  #log .src { display: inline-block; width: 34px; font-weight: 600; }
+  #log .DUT .src { color: var(--run); }
+  #log .RIG .src { color: var(--warn); }
+  #log .PC .src { color: var(--muted); }
+  #log .ev { font-weight: 600; }
+  #log .Red { color: var(--fail); } #log .Green { color: var(--ok); } #log .Yellow { color: var(--warn); }
+  .counters { color: var(--muted); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Helios bænk</h1>
+  <span id="mode" class="badge"></span>
+  <span id="status" class="pill">…</span>
+  <div class="meta" id="meta"></div>
+  <div class="spacer"></div>
+  <span id="conn"></span>
+  <button id="btnStart" class="primary" hidden>Start</button>
+  <button id="btnStop" class="danger" hidden>Stop</button>
+</header>
+<main>
+  <div class="col">
+    <section id="now">
+      <h2>Nu</h2>
+      <div class="test" id="nowTest"></div>
+      <div class="step" id="nowStep"></div>
+      <div id="nowWait"></div>
+      <div id="progress"></div>
+      <div id="message" hidden></div>
+    </section>
+    <section>
+      <h2>Tests</h2>
+      <div class="summary" id="summary"></div>
+      <div id="tests"></div>
+    </section>
+  </div>
+  <div class="col">
+    <section id="race" hidden>
+      <h2>Race før wait (#51 fund 3)</h2>
+      <div id="raceBody"></div>
+    </section>
+    <section id="warnings" hidden>
+      <h2>Advarsler</h2>
+      <ul id="warnList"></ul>
+    </section>
+    <section>
+      <h2>UART og rig</h2>
+      <div id="log"></div>
+      <div class="counters" id="counters"></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ICON = { 'OK': '✓', 'FEJL': '✗', 'kører': '▶', 'venter': '·', 'ikke kørt': '–', 'stoppet': '■' };
+const EVENTS = new Set(['BOOT', 'RESET', 'ONDONE', 'OFF', 'STBY_DEEP', 'STBY_IDLE', 'STBY_AWAKE', 'STBY_WAKE', 'WDT']);
+const open = {};
+let live = !window.BENCH_SNAPSHOT;
+
+function fmtMs(ms) {
+  if (ms == null) return '';
+  if (ms < 1000) return ms + ' ms';
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(1) + ' s';
+  const m = Math.floor(s / 60);
+  return m + ' min ' + Math.round(s - m * 60) + ' s';
+}
+function fmtClock(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return [h, m, s % 60].map(v => String(v).padStart(2, '0')).join(':');
+}
+
+function render(d) {
+  const r = d.run;
+  $('mode').textContent = r.mode;
+  $('mode').className = 'badge' + (r.mode === 'simulering' ? ' sim' : '');
+  const st = $('status');
+  st.textContent = r.status;
+  st.className = 'pill' + (r.status === 'BESTÅET' ? ' ok' : (r.status === 'FEJL' || r.status === 'SCRIPTFEJL') ? ' fail'
+                 : r.status === 'STOPPET' ? ' stop' : '');
+  $('meta').innerHTML =
+    `<span>tid <b>${fmtClock(r.elapsedMs)}</b></span><span>seed <b>${esc(r.seed)}</b></span>` +
+    `<span>rig-seed <b>${esc(r.rigSeed ?? '–')}</b></span><span>Helios <b>${esc(r.dutPort)}</b></span>` +
+    `<span>rig <b>${esc(r.rigPort)}</b></span>`;
+  document.title = `${r.status} · Helios bænk`;
+  $('btnStart').hidden = !live || r.status !== 'venter på start';
+  $('btnStop').hidden = !live || r.final || r.status === 'venter på start';
+
+  // Nu
+  const c = d.current;
+  if (r.final) {
+    $('nowTest').textContent = 'Kørslen er slut';
+    $('nowStep').textContent = r.outDir;
+    $('nowWait').innerHTML = '';
+  } else if (r.status === 'venter på start') {
+    $('nowTest').textContent = 'Klar';
+    $('nowStep').textContent = 'Tryk Start her eller Enter i terminalen.';
+    $('nowWait').innerHTML = '';
+  } else {
+    $('nowTest').textContent = c.test;
+    $('nowStep').textContent = c.step;
+    if (c.what) {
+      const pct = Math.min(100, 100 * c.waitedMs / Math.max(1, c.timeoutMs));
+      $('nowWait').innerHTML = `<div class="wait"><span>venter på ${esc(c.what)}</span>` +
+        `<span>${fmtMs(c.waitedMs)} / ${fmtMs(c.timeoutMs)}</span></div><div class="bar"><div style="width:${pct}%"></div></div>`;
+    } else $('nowWait').innerHTML = '';
+  }
+  const steps = d.tests.flatMap(t => t.steps);
+  const doneSteps = steps.filter(s => s.status === 'OK').length;
+  $('progress').innerHTML = `<div class="wait"><span>samlet fremdrift</span><span>${doneSteps} / ${steps.length} trin</span></div>` +
+    `<div class="bar ok"><div style="width:${100 * doneSteps / Math.max(1, steps.length)}%"></div></div>`;
+  const msg = $('message');
+  if (r.message) {
+    msg.hidden = false;
+    msg.textContent = r.message;
+    msg.className = r.status === 'BESTÅET' ? 'ok' : r.status === 'STOPPET' ? 'stop' : 'fail';
+  } else msg.hidden = true;
+
+  // Tests
+  const count = k => d.tests.filter(t => t.status === k).length;
+  $('summary').innerHTML = `<div><b>${count('OK')}</b>bestået</div><div><b>${count('FEJL')}</b>fejlet</div>` +
+    `<div><b>${count('venter') + count('kører')}</b>tilbage</div><div><b>${d.counters.irLoss}</b>IR-tab</div>`;
+  $('tests').innerHTML = d.tests.map(t => {
+    const show = open[t.id] ?? (t.status === 'kører' || t.status === 'FEJL');
+    const done = t.steps.filter(s => s.status === 'OK').length;
+    const info = t.status === 'kører' ? `trin ${Math.min(done + 1, t.steps.length)}/${t.steps.length}`
+               : t.durationMs != null ? fmtMs(t.durationMs) : '';
+    const steps = show ? `<ul class="steps">${t.steps.map(s =>
+        `<li class="${esc(s.status)}"><span class="s">${ICON[s.status] ?? ''}</span><span class="l">${esc(s.label)}</span>` +
+        `<span class="d">${esc(s.detail)}${s.ms != null && s.status === 'OK' ? ' · ' + fmtMs(s.ms) : ''}</span></li>`).join('')}</ul>` +
+        `<div class="req">${esc(t.req)}${t.detail ? ' · ' + esc(t.detail) : ''}</div>` : '';
+    return `<div class="test-card ${esc(t.status)}"><div class="test-head" data-id="${esc(t.id)}">` +
+      `<span class="icon ${esc(t.status)}">${ICON[t.status] ?? ''}</span><span class="id">${esc(t.id)}</span>` +
+      `<span class="title">${esc(t.title)}</span><span class="info">${esc(info)}</span></div>${steps}</div>`;
+  }).join('');
+
+  // Race
+  const ra = d.race;
+  const hasRace = d.tests.some(t => t.id === 'RACE');
+  $('race').hidden = !hasRace;
+  if (hasRace) {
+    const us = v => v == null ? '–' : (v / 1000).toFixed(2) + ' ms';
+    $('raceBody').innerHTML =
+      `<div class="wait"><span>forsøg</span><span>${ra.done} / ${ra.planned}</span></div>` +
+      `<div class="bar"><div style="width:${100 * ra.done / Math.max(1, ra.planned)}%"></div></div>` +
+      `<div class="stats"><div class="stat ${ra.timeouts ? 'bad' : ''}"><span>tabt vækning</span><b>${ra.timeouts}</b></div>` +
+      `<div class="stat"><span>min latens</span><b>${us(ra.minUs)}</b></div>` +
+      `<div class="stat"><span>median</span><b>${us(ra.medianUs)}</b></div>` +
+      `<div class="stat"><span>max latens</span><b>${us(ra.maxUs)}</b></div></div>` + scatter(ra.points);
+  }
+
+  // Advarsler
+  $('warnings').hidden = d.warnings.length === 0;
+  $('warnList').innerHTML = d.warnings.slice(-30).reverse().map(w =>
+    `<li><span>${esc(w.t)} ${esc(w.test)}</span> ${esc(w.text)}</li>`).join('');
+
+  // Log
+  const log = $('log');
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.innerHTML = d.lines.map(l => {
+    const cls = EVENTS.has(l.kind) ? ' ev' : '';
+    const col = ['Red', 'Green', 'Yellow'].includes(l.kind) ? ' ' + l.kind : '';
+    return `<div class="${esc(l.src)}${cls}${col}"><span class="t">${esc(l.t)}</span> <span class="src">${esc(l.src)}</span>${esc(l.text)}</div>`;
+  }).join('');
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  $('counters').textContent = `${d.counters.dutLines} linjer fra Helios · ${d.counters.rigLines} fra riggen · ${d.counters.warnings} advarsler`;
+}
+
+// Ventetid (x, 0–20 ms) mod vækketid (y). Linjen er gentjekkets loft på 10 ms.
+function scatter(points) {
+  const W = 460, H = 180, L = 36, B = 24, T = 8, R = 8;
+  const ok = points.filter(p => p.latUs != null);
+  const yMax = Math.max(15000, ...ok.map(p => p.latUs)) * 1.05;
+  const x = v => L + (W - L - R) * Math.min(v, 20000) / 20000;
+  const y = v => H - B - (H - B - T) * v / yMax;
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ventetid mod vækketid">`;
+  g += `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="var(--line)"/>`;
+  g += `<line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="var(--line)"/>`;
+  for (const v of [0, 5, 10, 15, 20]) g += `<text x="${x(v * 1000)}" y="${H - 8}" text-anchor="middle">${v}</text>`;
+  for (let v = 0; v <= yMax; v += 5000) g += `<text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${v / 1000}</text>`;
+  g += `<line x1="${L}" y1="${y(10000)}" x2="${W - R}" y2="${y(10000)}" stroke="var(--warn)" stroke-dasharray="4 3"/>`;
+  g += `<text x="${W - R}" y="${y(10000) - 4}" text-anchor="end">loft 10 ms</text>`;
+  for (const p of ok) g += `<circle cx="${x(p.delayUs)}" cy="${y(p.latUs)}" r="2.6" fill="var(--run)" fill-opacity=".7"/>`;
+  for (const p of points.filter(p => p.latUs == null && p.delayUs != null))
+    g += `<circle cx="${x(p.delayUs)}" cy="${T + 4}" r="4" fill="var(--fail)"/>`;
+  g += `<text x="${(L + W) / 2}" y="${H}" text-anchor="middle" dy="-0">ventetid før frame (ms) · y: vækketid (ms)</text>`;
+  return g + '</svg>';
+}
+
+$('tests').addEventListener('click', e => {
+  const h = e.target.closest('.test-head');
+  if (!h) return;
+  const card = h.parentElement;
+  open[h.dataset.id] = !card.querySelector('.steps');
+  if (window.lastData) render(window.lastData);
+});
+$('btnStart').onclick = () => fetch('start', { method: 'POST' });
+$('btnStop').onclick = () => { if (confirm('Stop kørslen? Apparatet efterlades, som det er.')) fetch('stop', { method: 'POST' }); };
+
+async function poll() {
+  try {
+    const res = await fetch('status.json', { cache: 'no-store' });
+    const d = await res.json();
+    window.lastData = d;
+    $('conn').textContent = '';
+    render(d);
+    if (d.run.final) { live = false; render(d); return; }
+  } catch {
+    $('conn').textContent = 'scriptet svarer ikke';
+  }
+  setTimeout(poll, 500);
+}
+
+if (window.BENCH_SNAPSHOT) { window.lastData = window.BENCH_SNAPSHOT; render(window.BENCH_SNAPSHOT); }
+else poll();
+</script>
+</body>
+</html>

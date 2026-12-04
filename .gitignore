@@ -37,3 +37,6 @@ Desktop.ini
 
 # Lokale datablade og FRM-kapitler fra Microchip (kan hentes igen, fx DS61130F)
 /Docs/
+
+# Kørsler fra bænkscriptet (tools/bench/uart/helios_bench.ps1)
+/tools/bench/runs/

@@ -46,6 +46,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   blandet tilstand (opstart, vektorer, ISR'er og C-bibliotek i MIPS32, resten microMIPS) fylder
   52 009 B, så der er 9 175 B fri i ét panel. Config-ordene er byte for byte ens med BTL 1.0's.
   Metoden ligger i `tools/btl2/` (`proevebyg.ps1`, `hexmap.py`).
+- **#54 er afklaret i et prøvebyg, men ikke prøvet på bænken (2026-12-04):** ingen buffer mister sin
+  placering under XC32 v6.00, for de ydre objekter er selv `coherent` og ligger i kseg1 i begge
+  compilere. BTL bygger med `-Wall -Werror` og 0 advarsler, når undtagelserne holdes til genereret
+  kode (`proevebyg.ps1 -Werror`). Hex'en er bit-identisk med bygget uden `-Werror`.
 - **App2 har postbuild med hex-vagt (2026-12-04):** target-bygget danner app-bin'en ud fra
   `cfg/cfg_version.h` og afviser et forkert placeret image eller et navn, BTL 1.0 overser (FR-1101).
   Bevist på host og i et target-byg, men bin'en er ikke installeret via BTL 1.0 på bænken.
@@ -178,6 +182,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      interrupts efter hoppet. Kan automatiseres med riggen: bootloaderens UART-tekst og App2's
      `[BOOT]` og `#0:01;` er oraklet. Hex'en skal bygges igen på arbejds-pc'en (kræver XC32 v6.00
      dér) eller flyttes med over, for den ligger ikke i git.
+   - **#54, gjort på pc'en 2026-12-04:** acceptkriterie 1–3 er afklaret i prøvebygget (se loggen).
+     Genskab med `.\tools\btl2\proevebyg.ps1 -Variant B -Werror -WorkDir <mappe uden for repoet>`.
+     **Mangler:** kriterie 4 på bænken (en hel app-`.bin` fra stick, kontrolleret mod filen). Det er
+     samme forsøg som #53's bænkpunkt. I BTL 2.0-projektet skal undtagelserne sættes i MPLAB X
+     (include-stien som `-isystem` og flag pr. fil), ikke ved at rette `configurations.xml` i hånden
+     (MCC-010). Om IDE'en kan udtrykke `-isystem`, er ikke prøvet.
    - #2 lukkes med henvisning til ADR'en, når PR #52 er flettet.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
@@ -195,6 +205,40 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (#54: `coherent` og `-Werror` under XC32 v6.00, HjemmePc)
+
+- **Prøvebyg variant B med XC32 v6.00 `-Os`** (kopi af `BTL/` uden for repoet): 53 advarsler, alle i
+  genereret kode. 46 er `-Wattributes` og 7 er `-Warray-bounds`.
+- **`coherent` (kriterie 1):** v6.00 afviser attributten på tre struct-felter: `FATFS.win` og
+  `FIL.buf` (`ff.h`) og `SYS_FS_OBJ.fileName` (`sys_fs_local.h`). De 46 advarsler er de tre felter
+  set fra 22 kildefiler.
+  - `win` og `buf` bruges af DMA (USB bulk via `disk_read`). De mister ikke placeringen, for de ydre
+    objekter `FATFSVolume` og `FATFSFileObject` er selv erklæret `CACHE_ALIGN`.
+  - `fileName` er et filnavn og bruges hverken af DMA eller NVM. `gSYSFSFileObj` ligger i kseg0
+    også i 4.60-bygget, så attributten på feltet har heller ikke virket dér.
+  - Målt med `xc32-nm` på begge ELF'er: `fileBuffer` (NVM-siden), `FATFSVolume`, `FATFSFileObject`,
+    `FATFSDirObject`, `gSysFsDiskData`, `gSYSFSMediaBuffer`, `gUSBSCSIBuffer`, `gUSBHostMSDCBW` og
+    `gUSBHostMSDCSW` ligger i `0xA000xxxx` med samme størrelser i 4.60 og 6.00.
+    `gSYSFSMediaBlockBuffer` findes i ingen af dem (ubrugt, fjernet af linkeren).
+- **`-Warray-bounds`:** SFR-adresseregning i `plib_evic.c` (`&IEC0 + n`, `&IFS0 + n`) og i makroer
+  fra `drv_usbhs_variant_mapping.h` (`&CNPDBSET + n`), brugt i `drv_usbhs.c` og `drv_usbhs_host.c`.
+  Compileren ser ét register som et array på ét element. Vurderet som falsk alarm ud fra koden.
+- **`-Werror` (kriterie 2 og 3):** `proevebyg.ps1 -Werror` beholder `-Wall -Werror` og giver 0
+  advarsler og `make exit 0`. Ingen genereret fil er rettet. Undtagelserne:
+  | Undtagelse | Rammer | Begrundelse |
+  |---|---|---|
+  | `-isystem` i stedet for `-I` | de tre include-stier under `src/config/default` | `coherent` på felterne meldes i alle filer, der inkluderer headerne |
+  | `-Wno-attributes` | `ff.c`, `ffunicode.c` | de henter `ff.h` fra egen mappe, så den ikke bliver systemheader |
+  | `-Wno-array-bounds` | `plib_evic.c`, `drv_usbhs.c`, `drv_usbhs_host.c` | SFR-adresseregning |
+  BTL's egne filer (`app.c`, `main.c`, `filenameCheck.c`, `uart_driver.c`) har ingen undtagelser.
+  Prisen er, at advarsler i genererede headere ikke længere ses.
+- **Hex'en er bit-identisk med og uden `-Werror`** (SHA-256 `AE533DEF…`, 52 009 B kode), så
+  undtagelserne ændrer ikke koden.
+- **Ikke bevist:** intet er kørt på hardware. Kriterie 4 står tilbage. At DMA faktisk læser rigtigt
+  gennem `win` og `buf`, er kun vist ved adresserne.
+- **Mulig fælles erfaring (afventer Michael):** v6.00 afviser `coherent` på struct-felter, men
+  feltet følger det ydre objekt, og 4.60 flyttede heller ikke feltet. Tjek det ydre objekts adresse.
 
 ### 2026-12-04 (Kontraktvagten `check_btl_contract`, #22, hjemme)
 

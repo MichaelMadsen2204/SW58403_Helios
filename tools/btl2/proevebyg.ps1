@@ -13,12 +13,17 @@
 #                resten som microMIPS. xc32_monitor.c skal med, fordi bibliotekets __fwrite_min
 #                hopper direkte til write(), og linkeren afviser hop mellem ISA'er.
 #
+#   -Werror    : behold -Wall -Werror (#54). Undtagelserne rammer kun genereret kode: stierne under
+#                src/config/default gives som -isystem, og fem genererede .c-filer faar et -Wno-flag.
+#                Uden switchen fjernes -Werror, og advarslerne staar i build.log.
+#
 # Eksempel:
 #   .\tools\btl2\proevebyg.ps1 -Variant B -WorkDir $env:TEMP\btl2
 #   python tools\btl2\hexmap.py <ny hex> <BTL 1.0-hex>
 param(
     [Parameter(Mandatory)][ValidateSet('A', 'B')][string]$Variant,
     [Parameter(Mandatory)][string]$WorkDir,
+    [switch]$Werror,
     [string]$Opt = '-Os',
     [string]$Xc32 = 'v6.00',
     [string]$Make = 'C:\Program Files\Microchip\MPLABX\v6.25\gnuBins\GnuWin32\bin\make.exe'
@@ -51,8 +56,24 @@ $loc = "$x\nbproject\Makefile-local-default.mk"
 $mk = "$x\nbproject\Makefile-default.mk"
 $out = foreach ($l in (Get-Content $mk)) {
     if ($l -match '^\t\$\{MP_CC\}.* -x c -c ') {
-        # -Werror fjernes, fordi BTL ikke bygger med den under v6.00 (#54).
-        $l = $l.Replace(' -Werror ', ' ')
+        if ($Werror) {
+            # #54: -Werror beholdes. Undtagelserne rammer kun genereret kode (src/config):
+            # - headerne under src/config laeses som systemheadere, saa 'coherent' paa struct-felter
+            #   (ff.h, sys_fs_local.h) ikke melder -Wattributes i hver fil, der inkluderer dem.
+            # - tre genererede .c-filer faar -Wno-array-bounds (SFR-adresseregning som &IEC0 + n).
+            $l = $l.Replace(' -I"../src/config/default', ' -isystem "../src/config/default')
+            if ($l -match '/(plib_evic|drv_usbhs|drv_usbhs_host)\.c ') {
+                $l = $l.Replace(' -Werror ', ' -Werror -Wno-array-bounds ')
+            }
+            # - ff.c og ffunicode.c henter ff.h fra deres egen mappe, saa den ikke bliver systemheader.
+            if ($l -match '/(ff|ffunicode)\.c ') {
+                $l = $l.Replace(' -Werror ', ' -Werror -Wno-attributes ')
+            }
+        }
+        else {
+            # -Werror fjernes, fordi BTL ikke bygger med den under v6.00 uden undtagelser (#54).
+            $l = $l.Replace(' -Werror ', ' ')
+        }
         $mips32 = ($Variant -eq 'B') -and ($l -match '/(interrupts|exceptions|xc32_monitor)\.c ')
         if ($mips32) { $l = $l.Replace(' -O2 ', " $Opt -minterlink-compressed ") }
         else { $l = $l.Replace(' -O2 ', " $Opt -mmicromips -minterlink-compressed ") }

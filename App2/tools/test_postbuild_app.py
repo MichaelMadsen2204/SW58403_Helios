@@ -44,11 +44,17 @@ GOOD_HEX = make_hex(GOOD_SEGMENTS)
 VERSION_H = '#pragma once\n#define binFileName     "FW58403_Ver_"\n#define firmwareVersion "2.0"\n'
 BTL_C = '#define FW_PREFIX   "FW58403_Ver_"               // \xe9t sted\n'
 
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+TEST_STATE = pb.GitState(commit=COMMIT, clean=True, tags=(), count=431)
+RELEASE_STATE = TEST_STATE._replace(tags=("v2.0",))
+TEST_FILES = ["FW58403_Ver_0.431.bin", "FW58403_Ver_0.431.txt"]
+
 
 class Sandbox:
     """Temp-mappe med dist, versionsheader og BTL-kilde. run() returnerer (exit-kode, udskrift)."""
 
-    def __init__(self, tmp, hex_text=GOOD_HEX, version_h=VERSION_H, btl_c=BTL_C):
+    def __init__(self, tmp, hex_text=GOOD_HEX, version_h=VERSION_H, btl_c=BTL_C, state=TEST_STATE):
+        self.state = state
         self.dist = Path(tmp) / "dist"
         self.dist.mkdir()
         self.header = Path(tmp) / "cfg_version.h"
@@ -63,7 +69,7 @@ class Sandbox:
     def run(self, base=BASE):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = pb.run(self.dist, base, self.header, self.btl)
+            rc = pb.run(self.dist, base, self.header, self.btl, lambda root: self.state)
         return rc, out.getvalue()
 
     def bins(self):
@@ -155,13 +161,13 @@ class CheckImage(unittest.TestCase):
 
 class Run(unittest.TestCase):
 
-    def test_groent_byg_skriver_kun_den_versionerede_bin(self):
+    def test_groent_byg_skriver_kun_bin_og_tekstfil(self):
         with tempfile.TemporaryDirectory() as tmp:
             box = Sandbox(tmp)
             rc, out = box.run()
             self.assertEqual(0, rc, out)
-            self.assertEqual(["FW58403_Ver_2.0.bin"], box.bins())
-            data = (box.dist / "FW58403_Ver_2.0.bin").read_bytes()
+            self.assertEqual(TEST_FILES, box.bins())
+            data = (box.dist / TEST_FILES[0]).read_bytes()
         self.assertEqual(0x205, len(data))
         self.assertEqual(b"\x11\x22\x33\x44", data[:4])
         self.assertEqual(bytes(0x1FC), data[4:0x200])  # hullet er fyldt med 0x00 som objcopy
@@ -177,14 +183,16 @@ class Run(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             box = Sandbox(tmp)
             (box.dist / "FW58403_Ver_1.9.bin").write_bytes(b"gammel")
+            (box.dist / "FW58403_Ver_0.7.txt").write_bytes(b"gammel")
             rc, out = box.run()
             self.assertEqual(0, rc, out)
-            self.assertEqual(["FW58403_Ver_2.0.bin"], box.bins())
+            self.assertEqual(TEST_FILES, box.bins())
 
     def test_roedt_byg_efterlader_ingen_bin(self):
         with tempfile.TemporaryDirectory() as tmp:
             box = Sandbox(tmp, hex_text=make_hex([(0x1D000200, b"\xA0\xB1\xC2\xD3")]))
             (box.dist / "FW58403_Ver_2.0.bin").write_bytes(b"gammel")
+            (box.dist / "FW58403_Ver_2.0.txt").write_bytes(b"gammel")
             rc, out = box.run()
             self.assertEqual(1, rc, out)
             self.assertIn("[FEJL]", out)
@@ -222,10 +230,11 @@ class Run(unittest.TestCase):
 
     def test_flercifret_version_er_groen(self):
         with tempfile.TemporaryDirectory() as tmp:
-            box = Sandbox(tmp, version_h=VERSION_H.replace('"2.0"', '"12.34"'))
+            box = Sandbox(tmp, version_h=VERSION_H.replace('"2.0"', '"12.34"'),
+                          state=TEST_STATE._replace(tags=("v12.34",)))
             rc, out = box.run()
             self.assertEqual(0, rc, out)
-            self.assertEqual(["FW58403_Ver_12.34.bin"], box.bins())
+            self.assertEqual(["FW58403_Ver_12.34.bin", "FW58403_Ver_12.34.txt"], box.bins())
 
     def test_manglende_define_er_fejl(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -247,7 +256,7 @@ class Run(unittest.TestCase):
             box = Sandbox(tmp, version_h=VERSION_H + '// #define firmwareVersion "9.9"\n')
             rc, out = box.run()
             self.assertEqual(0, rc, out)
-            self.assertEqual(["FW58403_Ver_2.0.bin"], box.bins())
+            self.assertEqual(TEST_FILES, box.bins())
 
     def test_manglende_versionsheader_er_fejl(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -269,7 +278,7 @@ class Run(unittest.TestCase):
             box = Sandbox(tmp, version_h=VERSION_H.replace("FW58403_Ver_", "fw58403_ver_"))
             rc, out = box.run()
             self.assertEqual(0, rc, out)
-            self.assertEqual(["fw58403_ver_2.0.bin"], box.bins())
+            self.assertEqual(["fw58403_ver_0.431.bin", "fw58403_ver_0.431.txt"], box.bins())
 
     def test_manglende_btl_kilde_er_fejl(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -280,13 +289,102 @@ class Run(unittest.TestCase):
             self.assertEqual([], box.bins())
 
 
+class NamePolicy(unittest.TestCase):
+    """Releasenavnet er reserveret til et rent HEAD med tagget v<firmwareVersion>."""
+
+    def files(self, state, version_h=VERSION_H):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, version_h=version_h, state=state)
+            rc, out = box.run()
+            return rc, out, box.bins()
+
+    def test_rent_tagget_head_giver_releasenavnet(self):
+        rc, out, files = self.files(RELEASE_STATE)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(["FW58403_Ver_2.0.bin", "FW58403_Ver_2.0.txt"], files)
+        self.assertIn("release", out)
+
+    def test_utagget_head_giver_testnavn(self):
+        rc, out, files = self.files(TEST_STATE)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(TEST_FILES, files)
+
+    def test_tagget_head_med_aendringer_giver_testnavn(self):
+        rc, out, files = self.files(RELEASE_STATE._replace(clean=False))
+        self.assertEqual(0, rc, out)
+        self.assertEqual(TEST_FILES, files)
+
+    def test_ukendt_git_tilstand_giver_testnavn_0_0(self):
+        rc, out, files = self.files(None)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(["FW58403_Ver_0.0.bin", "FW58403_Ver_0.0.txt"], files)
+
+    def test_andre_tags_end_releasetags_er_ligegyldige(self):
+        rc, out, files = self.files(TEST_STATE._replace(tags=("baenk-2026-12-04", "v2.0-rc1")))
+        self.assertEqual(0, rc, out)
+        self.assertEqual(TEST_FILES, files)
+
+    def test_rent_head_med_et_andet_releasetag_er_fejl(self):
+        rc, out, files = self.files(TEST_STATE._replace(tags=("v2.1",)))
+        self.assertEqual(1, rc, out)
+        self.assertIn("v2.1", out)
+        self.assertEqual([], files)
+
+    def test_et_andet_releasetag_med_aendringer_giver_testnavn(self):
+        rc, out, files = self.files(TEST_STATE._replace(tags=("v2.1",), clean=False))
+        self.assertEqual(0, rc, out)
+        self.assertEqual(TEST_FILES, files)
+
+    def test_to_releasetags_hvor_det_ene_passer_er_release(self):
+        rc, out, files = self.files(TEST_STATE._replace(tags=("v2.0", "v2.1")))
+        self.assertEqual(0, rc, out)
+        self.assertEqual(["FW58403_Ver_2.0.bin", "FW58403_Ver_2.0.txt"], files)
+
+    def test_major_0_i_firmwareversion_er_fejl(self):
+        for state in (TEST_STATE, TEST_STATE._replace(tags=("v0.5",))):
+            with self.subTest(tags=state.tags):
+                rc, out, files = self.files(state, VERSION_H.replace('"2.0"', '"0.5"'))
+                self.assertEqual(1, rc, out)
+                self.assertIn("reserveret", out)
+                self.assertEqual([], files)
+
+    def test_testnavnet_taber_til_enhver_release_hos_btl(self):
+        name, kind, _, errors = pb.choose_name("FW58403_Ver_", "2.0", TEST_STATE._replace(count=99999))
+        self.assertEqual([], errors)
+        self.assertEqual(pb.KIND_TEST, kind)
+        self.assertRegex(name, r"^FW58403_Ver_0\.[0-9]+\.bin$")  # major 0 < laveste release-major 1
+
+    def test_tekstfilen_naevner_commit_art_og_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, state=RELEASE_STATE._replace(clean=False))
+            rc, out = box.run()
+            self.assertEqual(0, rc, out)
+            text = (box.dist / TEST_FILES[1]).read_text(encoding="utf-8")
+        self.assertIn(COMMIT, text)
+        self.assertIn("ændringer", text)
+        self.assertIn("test", text)
+        self.assertIn("2.0", text)
+        self.assertIn("v2.0", text)
+
+
 class RepoContract(unittest.TestCase):
     """Repoets egne filer: postbuild kan læse dem, og de er enige."""
 
-    def test_repoets_header_og_btl_kilde_giver_et_navn(self):
-        name, errors = pb.bin_name(pb.VERSION_HEADER, pb.BTL_FILENAME_SOURCE)
+    def test_repoets_header_og_btl_kilde_kan_laeses(self):
+        prefix, version, errors = pb.read_naming(pb.VERSION_HEADER, pb.BTL_FILENAME_SOURCE)
         self.assertEqual([], errors)
-        self.assertRegex(name, r"^FW58403_Ver_[0-9]+\.[0-9]+\.bin$")
+        self.assertEqual("FW58403_Ver_", prefix)
+        self.assertRegex(version, r"^[1-9][0-9]*\.[0-9]+$")
+
+    def test_repoets_git_tilstand_kan_laeses(self):
+        state = pb.read_git_state(pb.ROOT)
+        self.assertIsNotNone(state)
+        self.assertRegex(state.commit, r"^[0-9a-f]{40}$")
+        self.assertGreaterEqual(state.count, 1)
+
+    def test_mappe_uden_repo_giver_ingen_tilstand(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(pb.read_git_state(Path(tmp) / "findes_ikke"))
 
     def test_bindingerne_er_btl_1_0s(self):
         header = (pb.ROOT / "BTL" / "src" / "config" / "default" / "bootloader"

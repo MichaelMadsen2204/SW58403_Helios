@@ -1595,7 +1595,16 @@ linkerscript eller skift af toolchain.
 - **Postbuild** afviser et image uden for app-flashen, med en laveste adresse ≠ `0x1D000000` eller
   over 2 MB, og skriver da ingen fil. Det fletter en samlet hex med den frosne BTL 1.0-hex.
 - **`firmwareVersion`** SKAL have formen `<maj>.<min>` med tal. Postbuild afviser andet, for BTL 1.0
-  overser filen tavst.
+  overser filen tavst. Major 0 er reserveret til testbyg og afvises som `firmwareVersion`.
+- **Releasenavnet er reserveret til en release** (beslutning 2026-12-04, Michael):
+  - `FW58403_Ver_<firmwareVersion>.bin` dannes kun, når HEAD har tagget `v<firmwareVersion>`, og
+    arbejdskopien er ren.
+  - Alle andre byg hedder `FW58403_Ver_0.<n>.bin`, hvor `<n>` er antal commits på HEAD. BTL 1.0
+    installerer filen, men den taber til enhver release på samme stick.
+  - Kan git-tilstanden ikke læses, bliver navnet `FW58403_Ver_0.0.bin`.
+  - Et rent HEAD med et andet releasetag end `firmwareVersion` afvises.
+  - Ved siden af bin'en lægges en tekstfil med commit, tilstand og `firmwareVersion`.
+  - Firmwarens egen tekst (`[BOOT]`, `$8:00;`, kvitteringen) følger `firmwareVersion` uanset filnavn.
 
 ### 4.14 USB-servicestick
 
@@ -2667,6 +2676,8 @@ adfærd, er markeret **(adfærd)**.
       - Den frosne BTL-hex er BTL 1.0, bygget fra `BTL/SW58403BL.X` på `v1.0` med XC32 4.60, og den
         lægges i repoet med hash i filnavnet som i [D333].
       - Om den er bit-identisk med BTL'en i marken, er ikke kendt (§11.2).
+      - Releasenavnet dannes kun fra et rent, tagget commit. Ellers får bin'en et testnavn med
+        major 0 (FR-1101, beslutning 2026-12-04).
     - **Synlig adfærd:** Ingen for brugeren. Et forkert placeret image bygges ikke.
 62. **AI-bitten ved multi-byte-adgang til DAC-modulets expander** (beslutning 2026-11-27, FR-400,
     FR-403).

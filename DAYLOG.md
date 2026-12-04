@@ -46,10 +46,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   blandet tilstand (opstart, vektorer, ISR'er og C-bibliotek i MIPS32, resten microMIPS) fylder
   52 009 B, så der er 9 175 B fri i ét panel. Config-ordene er byte for byte ens med BTL 1.0's.
   Metoden ligger i `tools/btl2/` (`proevebyg.ps1`, `hexmap.py`).
-- **App2 har postbuild med hex-vagt (2026-12-04):** target-bygget danner `FW58403_Ver_2.0.bin` ud fra
+- **App2 har postbuild med hex-vagt (2026-12-04):** target-bygget danner app-bin'en ud fra
   `cfg/cfg_version.h` og afviser et forkert placeret image eller et navn, BTL 1.0 overser (FR-1101).
   Bevist på host og i et target-byg, men bin'en er ikke installeret via BTL 1.0 på bænken. Den samlede
   hex med den frosne BTL 1.0-hex mangler (#22).
+- **Releasenavnet er reserveret til en release (2026-12-04, Michael):** `FW58403_Ver_2.0.bin` dannes
+  kun fra et rent commit med tagget `v2.0`. Alle andre byg hedder `FW58403_Ver_0.<antal commits>.bin`
+  med en `.txt` ved siden af. Bænk-sticken må ikke indeholde en releasefil samtidig, for BTL 1.0
+  vælger den numerisk højeste.
 - Åbne issues: HITL #18–#26, #51, #53–#55 (BTL 2.0) samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
@@ -172,6 +176,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Navnepolitik for app-bin'en, FR-1101, hjemme)
+
+- **Besluttet (Michael):** releasenavnet bruges ikke, før der er en release. Testbyg får major 0.
+- **Regler i `postbuild_app.py`:**
+  - Release, `FW58403_Ver_<firmwareVersion>.bin`: kun når HEAD har tagget `v<firmwareVersion>`, og
+    sporede filer er uændrede.
+  - Testbyg, `FW58403_Ver_0.<n>.bin`: alt andet. `<n>` er `git rev-list --count HEAD`.
+  - Kan git ikke læses: `FW58403_Ver_0.0.bin`.
+  - Fejl: `firmwareVersion` med major 0, og et rent HEAD med et andet releasetag end `firmwareVersion`.
+  - En `.txt` med samme navn siger commit, tilstand, tags og `firmwareVersion`.
+- **Hvorfor major 0:** BTL 1.0 kræver formen `<tal>.<tal>` og vælger den numerisk højeste, så en
+  testfil taber til enhver release og kan ikke fortrænge rigtig firmware. Det nyeste testbyg vinder
+  blandt flere testfiler.
+- **Ikke løst:** firmwaren melder `2.0` i `[BOOT]`, `$8:00;` og kvitteringen uanset filnavn. Et mærke
+  for testbyg på UART kræver en ændring af FR-1202 og er ikke besluttet.
+- **Bevist:** selvtesten (48 tests) er grøn. Et target-byg med ændringer i arbejdskopien gav
+  `FW58403_Ver_0.290.bin` og `.txt`. Release-vejen er kun bevist i selvtesten, ikke med et rigtigt tag.
+- PRD (FR-1101, §9.61), `cfg_version.h` og `CLAUDE.md` er rettet. Postbuild kræver nu `git` på PATH.
 
 ### 2026-12-04 (App2's postbuild med hex-vagt, #16 og FR-1101, hjemme)
 

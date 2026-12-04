@@ -73,8 +73,8 @@
  * ny i 2.0 og følger 1.0's "uart ..."-form (PRD §4.12 og §9.64). */
 #define APPUARTCMD_TEXT_SN_ERROR    "uart eeprom error\r\n"
 
-/* $C, når app_health ikke kan give fejlbyten. Ny i 2.0 i 1.0's "uart ..."-form som §9.64. Den er ikke
- * i PRD'en endnu (spørgsmål på #11). */
+/* $C, når app_health ikke kan give fejlbyten. Ny i 2.0 i 1.0's "uart ..."-form som §9.64
+ * (PRD §4.12 og §9.50, beslutning #11.2). Kan kun nås ved en programmeringsfejl. */
 #define APPUARTCMD_TEXT_HEALTH_ERROR "uart health error\r\n"
 
 static const AppUartcmd_Deps_t* s_deps;

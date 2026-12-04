@@ -45,6 +45,7 @@ typedef enum
 {
     SVCVOLUME_OK = 0,
     SVCVOLUME_ERR_I2C,        /* en skrivning fejlede; låst til en sekvens lykkes */
+    SVCVOLUME_ERR_BUSY,       /* kun fra InitExpanders: en sekvens kører eller venter */
 } SvcVolume_Status_t;
 
 typedef enum
@@ -65,6 +66,28 @@ typedef struct
 
 /* Nulstil alt: niveau 0, balance midt, defaults for start/max, kontekst analogt input 1. */
 void SvcVolume_Init(void);
+
+/*
+ * Sæt begge expandere i en kendt udgangstilstand og gør portene til outputs (D333 #211, #235).
+ *
+ * U16 og U20 vågner med alle ben i høj-Z, og de mister forsyningen i standby. Ved hver tænding
+ * kaldes derfor SvcVolume_Init() og derefter denne funktion, når expanderne har forsyning, og før
+ * den første anmodning. Udgangstilstanden er tabellens indeks 0, så den første sekvens bliver en
+ * ægte make-before-break fra et kendt punkt. Venstre først. Der stoppes ved første fejl.
+ *
+ *   SVCVOLUME_OK        begge kanaler er klar. Flere kald rører ikke bussen, før næste Init.
+ *   SVCVOLUME_ERR_I2C   mindst én kanal er ikke klar. Kalderen spørger igen (gerne hvert tick)
+ *                       og må ikke aktivere lyden imens: en expander i høj-Z giver fuld output
+ *                       (PRD §9.32).
+ *   SVCVOLUME_ERR_BUSY  en sekvens kører eller venter. Intet er skrevet.
+ *
+ * En fejlet init tæller i kanalens budget som en fejlet skrivning, og funktionen holder selv
+ * kadencen: en kanal prøves højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS. Er budgettet brugt,
+ * er kanalen død (IsExpanderDead), og den prøves ikke igen før Init. Fejlen sætter hverken
+ * GetStatus eller TakeFault, for returværdien er meldingen. Synkron: højst fire skrivninger pr.
+ * kald, og én timeout i drv_volctl ved en fejl.
+ */
+SvcVolume_Status_t SvcVolume_InitExpanders(void);
 
 /* Kør tilstandsmaskinen ét skridt. Kaldes fra main-loopet. */
 void SvcVolume_Tick(void);

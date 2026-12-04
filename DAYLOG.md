@@ -49,7 +49,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - **#19 er startet (2026-12-04):** skive A er på branchen: `drv_i2c3` (fra D333), `drv_volctl.c` med
   `DrvVolctl_Init` og `DrvVolctl_WriteRaw`, bus-guard for I²C3 i `app_ir` og
   `SvcSystem_InitVolumeBus` (MCC-004). Host 53 af 53 lokalt, target-bygget med XC32 4.60, `.reset` =
-  `0xBD000200`. Intet kalder volumen-driveren endnu, og intet er prøvet på bænken.
+  `0xBD000200`. Skive A2 er også på branchen: `SvcVolume_InitExpanders` sætter indeks 0 og
+  portretning på begge kanaler og bruger budgettet pr. expander. Intet i `app.c` kalder volumen
+  endnu (skive C), og intet er prøvet på bænken.
 - **#54 er afklaret i et prøvebyg, men ikke prøvet på bænken (2026-12-04):** ingen buffer mister sin
   placering under XC32 v6.00, for de ydre objekter er selv `coherent` og ligger i kseg1 i begge
   compilere. BTL bygger med `-Wall -Werror` og 0 advarsler, når undtagelserne holdes til genereret
@@ -154,12 +156,13 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
    **#19 (volumen, mute, input, EEPROM og SYSTEM ERROR på target)** er delt i skiver (2026-12-04):
    - A. Gjort: `drv_i2c3`, `drv_volctl.c`, bus-guard for I²C3 og `SvcSystem_InitVolumeBus` (se loggen)
-   - **A2. Næste:** `svc_volume` skal kalde `DrvVolctl_Init` for begge kanaler med tabellens indeks 0
-     ved hver tænding, efter at U16/U20 har fået forsyning (D333's `SvcVolume_InitExpander`, #211).
-     Indtil da står benene i høj-Z, og relæerne styres ikke. `mock_drv_volctl` mangler `Init`.
-     Åbent: skal en fejlet init tælle i budgettet pr. expander (#14.2), og hvad sker der ved ON-trinet
-   - B. `drv_mbexp.c` oven på I²C2 (U26, Helios 1.0's registre, AI-bitten efter §9.62)
-   - C. Wiring i `app.c`: `svc_volume`, `svc_mute`, `svc_input`, `app_audio_ctrl` og IR-handlingerne
+   - A2. Gjort: `SvcVolume_InitExpanders` (som D333 #211 og #235, besluttet af Michael 2026-12-04, se
+     loggen)
+   - **B. Næste:** `drv_mbexp.c` oven på I²C2 (U26, Helios 1.0's registre, AI-bitten efter §9.62)
+   - C. Wiring i `app.c`: `svc_volume`, `svc_mute`, `svc_input`, `app_audio_ctrl` og IR-handlingerne.
+     Kontrakt fra A2: ved hver tænding `SvcVolume_Init()` og derefter `SvcVolume_InitExpanders()`,
+     når U16/U20 har forsyning. Lyden aktiveres først ved `SVCVOLUME_OK`, eller når en kanal er død
+     (så låser `svc_mute`, §9.32). Funktionen må kaldes hvert tick, for den holder selv kadencen
    - D. `app_health` med `expanderDeadL/R` og E2x, og `SvcVolume_Init` ved hver tænding
    - E. `AppUartcmd` med udfyldt deps-tabel (alle funktioner skal være sat, så den kommer sidst)
 4. **Bænkarbejdet (BNK-01–19):** Prioritér rækkefølgen, og vurdér for hver test, om Arduino og
@@ -221,6 +224,29 @@ Noter:
 
 ## Log
 
+### 2026-12-04 (#19 skive A2: `SvcVolume_InitExpanders`, HjemmePc)
+
+- **Beslutning (Michael):** init af expanderne følger D333. En fejlet init tæller i budgettet pr.
+  expander, og en død kanal låser mute (§9.32).
+- **`SvcVolume_InitExpanders()`** kalder `DrvVolctl_Init` med tabellens indeks 0, venstre først, og
+  stopper ved første fejl. Efter en lykket init følger skyggen hardwaren, og budgettet nulstilles.
+  Forskelle fra D333's `SvcVolume_InitExpander`:
+  - To kanaler. En kanal, der er klar, skrives ikke igen, mens den anden prøves.
+  - Funktionen holder selv kadencen (`CFG_HEALTH_EXPANDER_RETRY_MS`), så kalderen må spørge hvert
+    tick. I D333 ligger kadencen i `app.c`.
+  - Budgettet er det samme som skrivningernes (`CFG_HEALTH_EXPANDER_ATTEMPTS`, 10 forsøg over
+    4,5 s), ikke et særskilt init-budget.
+  - Ny status `SVCVOLUME_ERR_BUSY`: init afvises, mens en sekvens kører eller venter.
+  - `SvcVolume_Init` rydder "klar", for U16 og U20 mister forsyningen i standby.
+- En fejlet init sætter hverken `GetStatus` eller `TakeFault`. Returværdien er meldingen, som i D333.
+- **TDD:** 10 nye tests i `test_svc_volume`. Mod en tom stub fejlede 9 af den rigtige grund. Den
+  tiende (`InitExpandersSuccessResetsBudget`) er bevist ved mutation: uden nulstillingen bliver den rød.
+- `mock_drv_volctl` har fået `DrvVolctl_Init` med egen log, så `WriteRaw`-tællingen i de gamle tests
+  er uændret.
+- **Bevist:** host-suiten lokalt 53 af 53. Target-byg med XC32 4.60: `make exit 0`, ingen advarsler
+  i egen kode, `.reset` = `0xBD000200`.
+- **Ikke bevist:** intet er kørt på hardware. `app.c` kalder ikke funktionen endnu (skive C).
+
 ### 2026-12-04 (#19 skive A: `drv_i2c3` og `drv_volctl`, HjemmePc)
 
 - **`drv_i2c3`** er porteret fra D333 (`SW_U3_REBUILD/firmware/src/drv/drv_i2c3.c` @ `fe1787d`):
@@ -244,8 +270,8 @@ Noter:
   kalder `SvcSystem_InitVolumeBus` i `APP_Initialize`. TDD: rød på linket (`SvcSystem_InitVolumeBus`)
   og derefter på `test_Init_WiresI2c3BusGuardToIrSuspend`, før koden blev skrevet.
 - **Fund:** `svc_volume` kalder aldrig `DrvVolctl_Init`, så portretningen på U16/U20 sættes ikke
-  endnu. Kommentaren i `SvcVolume_Init` lagde opgaven hos driveren, men kaldet mangler. Det er
-  skive A2. PRD §9.32: en expander i høj-Z giver fuld output.
+  i skive A. Kommentaren i `SvcVolume_Init` lagde opgaven hos driveren, men kaldet manglede. Det er
+  løst i skive A2 (posten ovenfor). PRD §9.32: en expander i høj-Z giver fuld output.
 - **Bevist:** host-suiten lokalt 53 af 53 (52 før, plus `test_drv_volctl`). Target-byg fra
   kommandolinjen med XC32 4.60 efter `prjMakefilesGenerator.bat`: `make exit 0`, ingen advarsler i
   egen kode, `.reset` = `0xBD000200`. De to nye `.c`-filer og `drv_i2c3.h` er føjet til

@@ -932,6 +932,159 @@ void test_SvcVolume_InvalidChannelIsNeverDead(void)
     TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_COUNT));
 }
 
+/* ---------------------------------------------------------------- init af expanderne (#19, D333 #211) */
+
+static void AssertInit(uint32_t i, DrvVolctl_Channel_t ch)
+{
+    uint8_t zero[3];
+    TableBytes(0u, zero);
+    MockDrvVolctl_Write_t w = MockDrvVolctl_GetInit(i);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ch, w.ch, "kanal");
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(zero[0], w.b[0], "byte 1");
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(zero[1], w.b[1], "byte 2");
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(zero[2], w.b[2], "byte 3");
+}
+
+void test_SvcVolume_InitExpandersWritesIndex0LeftThenRight(void)
+{
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetInitCount());
+    AssertInit(0u, DRVVOLCTL_CH_LEFT);
+    AssertInit(1u, DRVVOLCTL_CH_RIGHT);
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvVolctl_GetWriteCount());
+    TEST_ASSERT_FALSE(SvcVolume_IsBusy());
+}
+
+void test_SvcVolume_InitExpandersIsDoneOncePerInit(void)
+{
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetInitCount());
+
+    /* U16 og U20 mister forsyningen i standby, så næste tænding skal skrive igen. */
+    SvcVolume_Init();
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(4u, MockDrvVolctl_GetInitCount());
+}
+
+/* Som sekvensen: der stoppes ved første fejl, så højre ikke røres, før venstre er klar. */
+void test_SvcVolume_InitExpandersStopsAtFirstFailure(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvVolctl_GetInitCount());
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+/* Kalderen må spørge hvert tick: bussen røres højst én gang pr. CFG_HEALTH_EXPANDER_RETRY_MS. */
+void test_SvcVolume_InitExpandersRetriesAtBudgetCadence(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+
+    MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS - 1u);
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvVolctl_GetInitCount());
+
+    MockDrvTime_AdvanceMs(1u);
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetInitCount());
+}
+
+void test_SvcVolume_InitExpandersSucceedsAfterTransientFailure(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_OK);
+    MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS);
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+
+    TEST_ASSERT_EQUAL_UINT32(3u, MockDrvVolctl_GetInitCount());
+    AssertInit(1u, DRVVOLCTL_CH_LEFT);
+    AssertInit(2u, DRVVOLCTL_CH_RIGHT);
+}
+
+/* En kanal, der er klar, skrives ikke igen, mens den anden prøves. */
+void test_SvcVolume_InitExpandersRetriesOnlyTheFailedChannel(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_RIGHT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetInitCount());
+
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_RIGHT, DRVVOLCTL_OK);
+    MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS);
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+
+    TEST_ASSERT_EQUAL_UINT32(3u, MockDrvVolctl_GetInitCount());
+    AssertInit(2u, DRVVOLCTL_CH_RIGHT);
+}
+
+/* FR-830: en init, der bliver ved med at fejle, bruger samme budget som skrivningerne. */
+void test_SvcVolume_InitExpandersDeadExactlyAtBudget(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_RIGHT, DRVVOLCTL_ERR_I2C);
+
+    for (uint32_t i = 1u; i < CFG_HEALTH_EXPANDER_ATTEMPTS; i++)
+    {
+        TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+        TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_RIGHT));
+        MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS);
+    }
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_RIGHT));
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+void test_SvcVolume_InitExpandersLeavesDeadChannelAlone(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    for (uint32_t i = 0u; i < CFG_HEALTH_EXPANDER_ATTEMPTS; i++)
+    {
+        (void)SvcVolume_InitExpanders();
+        MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS);
+    }
+    TEST_ASSERT_TRUE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+    const uint32_t before = MockDrvVolctl_GetInitCount();
+
+    MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS);
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_I2C, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(before, MockDrvVolctl_GetInitCount());
+}
+
+/* En lykket init nulstiller budgettet, så en senere skrivefejl starter forfra. */
+void test_SvcVolume_InitExpandersSuccessResetsBudget(void)
+{
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    for (uint32_t i = 1u; i < CFG_HEALTH_EXPANDER_ATTEMPTS; i++)
+    {
+        (void)SvcVolume_InitExpanders();
+        MockDrvTime_AdvanceMs(CFG_HEALTH_EXPANDER_RETRY_MS);
+    }
+    MockDrvVolctl_SetChannelInitReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_OK);
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+
+    MockDrvVolctl_SetChannelReturnValue(DRVVOLCTL_CH_LEFT, DRVVOLCTL_ERR_I2C);
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(10u));
+    SvcVolume_Tick();
+    TEST_ASSERT_FALSE(SvcVolume_IsExpanderDead(SVCVOLUME_CH_LEFT));
+}
+
+/* Midt i en sekvens står relæerne i overlap, så init må ikke skrive indeks 0 hen over den. */
+void test_SvcVolume_InitExpandersRefusedWhileSequenceRuns(void)
+{
+    TEST_ASSERT_EQUAL(SVCVOLUME_OK, SvcVolume_InitExpanders());
+    SvcVolume_Init();
+    TEST_ASSERT_TRUE(SvcVolume_RequestLevel(10u));
+    SvcVolume_Tick();
+    TEST_ASSERT_TRUE(SvcVolume_IsBusy());
+
+    TEST_ASSERT_EQUAL(SVCVOLUME_ERR_BUSY, SvcVolume_InitExpanders());
+    TEST_ASSERT_EQUAL_UINT32(2u, MockDrvVolctl_GetInitCount());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1009,5 +1162,15 @@ int main(void)
     RUN_TEST(test_SvcVolume_InitClearsDeadAndRetries);
     RUN_TEST(test_SvcVolume_InitClearsExpanderDead);
     RUN_TEST(test_SvcVolume_InvalidChannelIsNeverDead);
+    RUN_TEST(test_SvcVolume_InitExpandersWritesIndex0LeftThenRight);
+    RUN_TEST(test_SvcVolume_InitExpandersIsDoneOncePerInit);
+    RUN_TEST(test_SvcVolume_InitExpandersStopsAtFirstFailure);
+    RUN_TEST(test_SvcVolume_InitExpandersRetriesAtBudgetCadence);
+    RUN_TEST(test_SvcVolume_InitExpandersSucceedsAfterTransientFailure);
+    RUN_TEST(test_SvcVolume_InitExpandersRetriesOnlyTheFailedChannel);
+    RUN_TEST(test_SvcVolume_InitExpandersDeadExactlyAtBudget);
+    RUN_TEST(test_SvcVolume_InitExpandersLeavesDeadChannelAlone);
+    RUN_TEST(test_SvcVolume_InitExpandersSuccessResetsBudget);
+    RUN_TEST(test_SvcVolume_InitExpandersRefusedWhileSequenceRuns);
     return UNITY_END();
 }

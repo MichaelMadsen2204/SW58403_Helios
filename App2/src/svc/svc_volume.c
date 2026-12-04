@@ -90,6 +90,9 @@ static bool     s_dead[SVCVOLUME_CH_COUNT];
    hvor basen er den seneste talte fejl. Tæller ikke i IsBusy (svc_mute venter på IsBusy). */
 static bool     s_retryArmed;
 static uint32_t s_retryBaseMs;
+/* Kanalens expander har fået udgangstilstand og portretning siden Init (SvcVolume_InitExpanders).
+   Ryddes af Init, for U16 og U20 mister forsyningen i standby. */
+static bool     s_expanderReady[SVCVOLUME_CH_COUNT];
 
 static uint8_t ClampU8(uint8_t v, uint8_t lo, uint8_t hi)
 {
@@ -117,9 +120,8 @@ void SvcVolume_Init(void)
     s_failsafePending = false;
     s_running = SVCVOLUME_REQ_NONE;
 
-    /* Udgangspunktet er indeks 0. Target-driveren skal sætte expanderne dertil ved init, før
-       portene gøres til outputs (D333 #211); den del hører til drv_volctl.c, som ikke findes
-       endnu (#9 er kun logik). */
+    /* Udgangspunktet er indeks 0. SvcVolume_InitExpanders() sætter expanderne dertil, før portene
+       gøres til outputs (D333 #211). */
     for (uint8_t ch = 0u; ch < (uint8_t)SVCVOLUME_CH_COUNT; ch++)
     {
         TableBytes(0u, s_curBytes[ch]);
@@ -146,6 +148,7 @@ void SvcVolume_Init(void)
         s_failCount[ch] = 0u;
         s_failCountedMs[ch] = 0u;
         s_dead[ch] = false;
+        s_expanderReady[ch] = false;
     }
     s_retryArmed = false;
     s_retryBaseMs = 0u;
@@ -181,6 +184,76 @@ uint8_t SvcVolume_CalcIndex(uint8_t level, uint8_t balance, const SvcVolume_Cont
 }
 
 /* ------------------------------------------------------------------ tilstandsmaskinen */
+
+/* Tæl en fejlet skrivning i kanalens budget (se s_failCount). */
+static void CountFailure(SvcVolume_Channel_t ch)
+{
+    const uint32_t now = DrvTime_NowMs();
+    if ((s_failCount[ch] < CFG_HEALTH_EXPANDER_ATTEMPTS)
+        && ((s_failCount[ch] == 0u)
+            || ((uint32_t)(now - s_failCountedMs[ch]) >= CFG_HEALTH_EXPANDER_RETRY_MS)))
+    {
+        s_failCount[ch]++;
+        s_failCountedMs[ch] = now;
+        if (s_failCount[ch] >= CFG_HEALTH_EXPANDER_ATTEMPTS)
+        {
+            s_dead[ch] = true;
+        }
+    }
+    s_retryBaseMs = s_failCountedMs[ch];
+}
+
+/* true = kanalen må prøves nu: den er ikke død, og kadencen siden den seneste talte fejl er gået. */
+static bool InitAttemptDue(SvcVolume_Channel_t ch)
+{
+    if (s_dead[ch])
+    {
+        return false;
+    }
+    return (s_failCount[ch] == 0u)
+           || ((uint32_t)(DrvTime_NowMs() - s_failCountedMs[ch]) >= CFG_HEALTH_EXPANDER_RETRY_MS);
+}
+
+SvcVolume_Status_t SvcVolume_InitExpanders(void)
+{
+    /* Midt i en sekvens står relæerne i overlap. Indeks 0 må ikke skrives hen over den. */
+    if (SvcVolume_IsBusy())
+    {
+        return SVCVOLUME_ERR_BUSY;
+    }
+
+    uint8_t zero[SVCVOLUME_RELAY_BYTES];
+    TableBytes(0u, zero);
+
+    for (uint8_t i = 0u; i < (uint8_t)SVCVOLUME_CH_COUNT; i++)
+    {
+        const SvcVolume_Channel_t ch = (SvcVolume_Channel_t)i;
+
+        if (s_expanderReady[ch])
+        {
+            continue;
+        }
+        if (!InitAttemptDue(ch))
+        {
+            return SVCVOLUME_ERR_I2C;   /* død, eller kadencen er ikke gået: bussen røres ikke */
+        }
+        if (DrvVolctl_Init(ToDrvChannel(ch), zero[0], zero[1], zero[2]) != DRVVOLCTL_OK)
+        {
+            /* Driveren har ladet benene blive i høj-Z (D333 #211). Skyggen røres ikke: indeks 0
+               står ikke i hardwaren. */
+            CountFailure(ch);
+            return SVCVOLUME_ERR_I2C;
+        }
+
+        /* Hardwaren står på indeks 0, og skyggen følger den. En skygge, der strandede i et
+           overlap før standby, må ikke bære over i den første sekvens (D333 #211). */
+        TableBytes(0u, s_curBytes[ch]);
+        s_curIndex[ch] = 0u;
+        s_failCount[ch] = 0u;           /* budgettet gælder sammenhængende fejl (D333 #235) */
+        s_expanderReady[ch] = true;
+    }
+    return SVCVOLUME_OK;
+}
 
 static void StartSequence(SvcVolume_Req_t req)
 {
@@ -223,24 +296,6 @@ static void EnterFault(void)
     s_retryArmed = (s_running == SVCVOLUME_REQ_FAILSAFE)
                    && !s_dead[SVCVOLUME_CH_LEFT] && !s_dead[SVCVOLUME_CH_RIGHT];
     s_state = SVCVOLUME_STATE_SETTLE;
-}
-
-/* Tæl en fejlet skrivning i kanalens budget (se s_failCount). */
-static void CountFailure(SvcVolume_Channel_t ch)
-{
-    const uint32_t now = DrvTime_NowMs();
-    if ((s_failCount[ch] < CFG_HEALTH_EXPANDER_ATTEMPTS)
-        && ((s_failCount[ch] == 0u)
-            || ((uint32_t)(now - s_failCountedMs[ch]) >= CFG_HEALTH_EXPANDER_RETRY_MS)))
-    {
-        s_failCount[ch]++;
-        s_failCountedMs[ch] = now;
-        if (s_failCount[ch] >= CFG_HEALTH_EXPANDER_ATTEMPTS)
-        {
-            s_dead[ch] = true;
-        }
-    }
-    s_retryBaseMs = s_failCountedMs[ch];
 }
 
 static void WriteStep(void)

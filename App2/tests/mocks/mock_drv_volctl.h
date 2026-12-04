@@ -42,3 +42,9 @@ uint32_t MockDrvVolctl_GetWriteCount(void);
 
 /* Skrivning nr. i (0-baseret). Bytes optages, før en evt. fejl returneres. */
 MockDrvVolctl_Write_t MockDrvVolctl_GetWrite(uint32_t i);
+
+/* DrvVolctl_Init har sin egen log, så den ikke forskyder WriteRaw-tællingen. */
+void                  MockDrvVolctl_SetChannelInitReturnValue(DrvVolctl_Channel_t ch,
+                                                              DrvVolctl_Status_t value);
+uint32_t              MockDrvVolctl_GetInitCount(void);
+MockDrvVolctl_Write_t MockDrvVolctl_GetInit(uint32_t i);   /* 0-baseret */

@@ -12,6 +12,9 @@ static DrvVolctl_Status_t    s_failStatus = DRVVOLCTL_OK;
 static DrvVolctl_Status_t    s_channelReturn[DRVVOLCTL_CH_COUNT];
 static uint32_t              s_channelFailEvery[DRVVOLCTL_CH_COUNT];
 static uint32_t              s_channelWrites[DRVVOLCTL_CH_COUNT];
+static MockDrvVolctl_Write_t s_initLog[MOCK_DRV_VOLCTL_LOG_SIZE];
+static uint32_t              s_initCount = 0u;
+static DrvVolctl_Status_t    s_channelInitReturn[DRVVOLCTL_CH_COUNT];
 
 void MockDrvVolctl_Reset(void)
 {
@@ -20,7 +23,9 @@ void MockDrvVolctl_Reset(void)
         s_channelReturn[c] = DRVVOLCTL_OK;
         s_channelFailEvery[c] = 0u;
         s_channelWrites[c] = 0u;
+        s_channelInitReturn[c] = DRVVOLCTL_OK;
     }
+    s_initCount = 0u;
     for (uint32_t i = 0u; i < MOCK_DRV_VOLCTL_LOG_SIZE; i++)
     {
         s_log[i].ch = DRVVOLCTL_CH_LEFT;
@@ -66,6 +71,36 @@ MockDrvVolctl_Write_t MockDrvVolctl_GetWrite(uint32_t i)
 {
     MockDrvVolctl_Write_t empty = { DRVVOLCTL_CH_LEFT, { 0u, 0u, 0u }, 0u };
     return (i < MOCK_DRV_VOLCTL_LOG_SIZE) ? s_log[i] : empty;
+}
+
+void MockDrvVolctl_SetChannelInitReturnValue(DrvVolctl_Channel_t ch, DrvVolctl_Status_t value)
+{
+    if (ch < DRVVOLCTL_CH_COUNT)
+    {
+        s_channelInitReturn[ch] = value;
+    }
+}
+
+uint32_t MockDrvVolctl_GetInitCount(void) { return s_initCount; }
+
+MockDrvVolctl_Write_t MockDrvVolctl_GetInit(uint32_t i)
+{
+    MockDrvVolctl_Write_t empty = { DRVVOLCTL_CH_LEFT, { 0u, 0u, 0u }, 0u };
+    return (i < MOCK_DRV_VOLCTL_LOG_SIZE) ? s_initLog[i] : empty;
+}
+
+DrvVolctl_Status_t DrvVolctl_Init(DrvVolctl_Channel_t ch, uint8_t b1, uint8_t b2, uint8_t b3)
+{
+    if (s_initCount < MOCK_DRV_VOLCTL_LOG_SIZE)
+    {
+        s_initLog[s_initCount].ch = ch;
+        s_initLog[s_initCount].b[0] = b1;
+        s_initLog[s_initCount].b[1] = b2;
+        s_initLog[s_initCount].b[2] = b3;
+        s_initLog[s_initCount].atMs = DrvTime_NowMs();
+    }
+    s_initCount++;
+    return (ch < DRVVOLCTL_CH_COUNT) ? s_channelInitReturn[ch] : DRVVOLCTL_ERR_PARAM;
 }
 
 DrvVolctl_Status_t DrvVolctl_WriteRaw(DrvVolctl_Channel_t ch, uint8_t b1, uint8_t b2, uint8_t b3)

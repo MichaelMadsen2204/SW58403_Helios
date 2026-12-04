@@ -42,7 +42,7 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   1.8.8), men er ikke uploadet.
 - **#10's tegnsæt er færdigt (2026-12-04, `0cb3f08`):** navnevalideringen bruger tastaturtabellen i
   `cfg/cfg_name_keyboard`. Host og CI er grønne, og target-bygget er grønt.
-- Åbne issues: HITL #18–#26, #51 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
+- Åbne issues: HITL #18–#26, #51, #53–#55 (BTL 2.0) samt #1–#3. PR #52 (ADR 0001) er en kladde. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
   2026-12-04. Der er ingen åbne PR'er.
@@ -133,8 +133,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    `adr/0001-btl-2.0-forstudie.md`). **Besluttet 2026-12-04 (Michael): BTL 2.0 med selvopdatering**,
    bygget med XC32 v6.00, `-Os` og microMIPS, og med samme app-bin som BTL 1.0. Næste skridt:
    - PR #52 gøres klar og flettes (Michael).
-   - Bænkpunkterne i ADR'ens afsnit 6 deles i issues: microMIPS i opstarten, `coherent` under v6.00
-     og panelskiftet med TSEQ/CSEQ. Holder de ikke, er mulighed 2 (uden selvopdatering) udvejen.
+   - Bænkpunkterne i ADR'ens afsnit 6 er oprettet som issues (HITL): #53 microMIPS i opstarten og
+     `BOOTISA`, #54 `coherent` og `-Werror` under v6.00, #55 panelskiftet med TSEQ/CSEQ (afhænger af
+     #53). Holder de ikke, er mulighed 2 (uden selvopdatering) udvejen.
+   - #53 kan begynde på pc'en: prøvebyg i blandet tilstand (opstart og interrupts i MIPS32).
+   - #2 lukkes med henvisning til ADR'en, når PR #52 er flettet.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
      dokumenteres, når `drv_eeprom` får timeouts.

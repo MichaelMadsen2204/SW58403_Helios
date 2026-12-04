@@ -77,8 +77,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    3. Gjort 2026-12-04: bænkscriptet, reset-årsag i `[BOOT]` og #10's tegnsæt (se loggen).
       Reset-tolkningen bevises på BNK-04 (RCON-baseline ved kendt POR og MCLR).
    4. Gjort 2026-12-04: App2's postbuild læser `cfg/cfg_version.h` og har hex-vagt (se loggen).
-      Arbejds-pc'en skal have `python` på PATH, ellers bliver target-bygget rødt i post-steppet.
+      Arbejds-pc'en skal have `python` og `git` på PATH, ellers bliver target-bygget rødt i pre- eller
+      post-steppet. Makefilerne skal genereres igen dér (åbn projektet i MPLAB X).
       Tilbage af §9.61: den frosne BTL 1.0-hex og den samlede hex (#22).
+   5. På bænken bekræftes også det nye fra 2026-12-04: pre- og post-step fra MPLAB X IDE, at
+      `FW58403_Ver_0.<n>.bin` installeres via BTL 1.0 (kun testfilen på sticken), og at
+      `[BOOT] Helios 2.0 (test 0.<n> <commit>)` ses på UART.
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - Gjort 2026-12-04: #10's navnevalidering bruger tastaturets tegnsæt fra `cfg/cfg_name_keyboard`

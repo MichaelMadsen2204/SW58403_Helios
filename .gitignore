@@ -34,3 +34,6 @@ Desktop.ini
 
 # Gemte MPLAB X-byglogs
 **/build log/
+
+# Lokale datablade og FRM-kapitler fra Microchip (kan hentes igen, fx DS61130F)
+/Docs/

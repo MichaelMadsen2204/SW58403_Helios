@@ -7,6 +7,7 @@
 #include "mock_drv_eeprom.h"
 #include "svc/svc_settings.h"
 #include "cfg/cfg_settings.h"
+#include "cfg/cfg_name_keyboard.h"
 
 #include <string.h>
 
@@ -330,6 +331,72 @@ void test_SvcSettings_LoadInvalidNameGivesDefaultName(void)
     TEST_ASSERT_EQUAL_CHAR('N', s->inputNames[0][0]);
     TEST_ASSERT_EQUAL_CHAR('B', s->inputNames[1][1]);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, PeekByte(0x31u));   /* EEPROM rettes først ved næste gemning */
+}
+
+/* #10 (svar 2026-12-02): tastaturets tegnsæt er sandheden. Et tegn, som tastaturet ikke kan lave,
+   er korrupt EEPROM, også når navnefonten kunne vise det (små bogstaver, '@', '{', Ç). Backspace
+   står i tastaturtabellen, men er ikke et tegn. */
+void test_SvcSettings_LoadNameOutsideKeyboardGivesDefaultName(void)
+{
+    SeedV10();
+    const char lower[8]   = { 'a', 'b', 0, 0, 0, 0, 0, 0 };
+    const char at[8]      = { 'A', '@', 0, 0, 0, 0, 0, 0 };
+    const char star[8]    = { '*', 0, 0, 0, 0, 0, 0, 0 };
+    const char cedilla[8] = { (char)0xC7, 0, 0, 0, 0, 0, 0, 0 };
+    const char backsp[8]  = { 'A', 0x08, 0, 0, 0, 0, 0, 0 };
+    const char brace[8]   = { 'B', '{', 0, 0, 0, 0, 0, 0 };
+    MockDrvEeprom_Seed(0x20u + (0u * 8u), lower, sizeof(lower));
+    MockDrvEeprom_Seed(0x20u + (1u * 8u), at, sizeof(at));
+    MockDrvEeprom_Seed(0x20u + (2u * 8u), star, sizeof(star));
+    MockDrvEeprom_Seed(0x20u + (3u * 8u), cedilla, sizeof(cedilla));
+    MockDrvEeprom_Seed(0x20u + (4u * 8u), backsp, sizeof(backsp));
+    MockDrvEeprom_Seed(0x20u + (5u * 8u), brace, sizeof(brace));
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+    TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+
+    const CfgSettings_t* s = CfgSettings_GetAll();
+    const char input1[8] = { 'I', 'N', 'P', 'U', 'T', '1', 0, 0 };
+    const char input2[8] = { 'I', 'N', 'P', 'U', 'T', '2', 0, 0 };
+    const char input3[8] = { 'I', 'N', 'P', 'U', 'T', '3', 0, 0 };
+    const char input4[8] = { 'I', 'N', 'P', 'U', 'T', '4', 0, 0 };
+    const char input5[8] = { 'I', 'N', 'P', 'U', 'T', '5', 0, 0 };
+    const char phono[8]  = { 'P', 'H', 'O', 'N', 'O', 0, 0, 0 };
+    TEST_ASSERT_EQUAL_MEMORY(input1, s->inputNames[0], 8);
+    TEST_ASSERT_EQUAL_MEMORY(input2, s->inputNames[1], 8);
+    TEST_ASSERT_EQUAL_MEMORY(input3, s->inputNames[2], 8);
+    TEST_ASSERT_EQUAL_MEMORY(input4, s->inputNames[3], 8);
+    TEST_ASSERT_EQUAL_MEMORY(input5, s->inputNames[4], 8);
+    TEST_ASSERT_EQUAL_MEMORY(phono, s->inputNames[5], 8);
+    TEST_ASSERT_EQUAL_CHAR('G', s->inputNames[6][1]);   /* "NG" fra SeedV10 er urørt */
+}
+
+/* #10: hvert tegn, tastaturtabellen kan give, er gyldigt i et gemt navn, også som otte tegn uden
+   NUL. Tabellen i cfg er den eneste kilde for både tastatur og validering. */
+void test_SvcSettings_LoadAcceptsEveryKeyboardCharacter(void)
+{
+    uint32_t checked = 0u;
+    for (uint32_t row = 0u; row < CFG_NAME_KEYBOARD_ROWS; ++row)
+    {
+        for (uint32_t col = 0u; col < CFG_NAME_KEYBOARD_COLS; ++col)
+        {
+            const char c = k_CfgNameKeyboard_Layout[row][col];
+            if ((c == '\0') || (c == CFG_NAME_KEYBOARD_BACKSPACE))
+            {
+                continue;
+            }
+            MockDrvEeprom_Reset();
+            CfgSettings_Init();
+            SeedV10();
+            const char name[8] = { c, c, c, c, c, c, c, c };
+            MockDrvEeprom_Seed(0x20u, name, sizeof(name));
+            TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Init());
+            TEST_ASSERT_EQUAL(SVCSETTINGS_OK, SvcSettings_Load());
+            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(name, CfgSettings_GetAll()->inputNames[0], 8,
+                                             "tastaturtegn afvist ved load");
+            checked++;
+        }
+    }
+    TEST_ASSERT_TRUE(checked >= 60u);   /* 26 + 10 + 3 + mellemrum + 21 symboler, nogle gentaget */
 }
 
 void test_SvcSettings_LoadClampsVolumeLikeLegacy(void)
@@ -860,6 +927,8 @@ int main(void)
     RUN_TEST(test_SvcSettings_LoadBalanceAtMaxIsKept);
     RUN_TEST(test_SvcSettings_LoadPcmFilterAtMaxIsKept);
     RUN_TEST(test_SvcSettings_LoadInvalidNameGivesDefaultName);
+    RUN_TEST(test_SvcSettings_LoadNameOutsideKeyboardGivesDefaultName);
+    RUN_TEST(test_SvcSettings_LoadAcceptsEveryKeyboardCharacter);
     RUN_TEST(test_SvcSettings_LoadClampsVolumeLikeLegacy);
     RUN_TEST(test_SvcSettings_LoadReadErrorLeavesNotLoaded);
     RUN_TEST(test_SvcSettings_LoadNamesReadErrorLeavesCfgUntouched);

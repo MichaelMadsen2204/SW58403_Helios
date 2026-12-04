@@ -45,6 +45,7 @@ afhænger derfor ikke af MCC.
 | `test_smoke` | Rygtest af kæden. Må aldrig fjernes | #6 |
 | `test_mock_drv_time` | Tids-mocken og eksemplet på en driver-seam | NFR-014 |
 | `test_cfg_product` | Produktparametrene og headerens `_Static_assert`'er | #27, FR-200, FR-111 |
+| `test_cfg_name_keyboard` | Tastaturtabellen giver præcis det besluttede tegnsæt, backspace i 1.0's celler og glyffer i navnefontene | #10, GUI-002 |
 | `test_svc_power` | ON/OFF-tilstandsmaskinen: ON1–8, OFF1–4, sluk-årsager og tider | #7, TST-10, FR-106 |
 | `test_drv_ir_rc5` | RC5/RC5X-dekoderens kerne, S1-kontrakten og sample-skemaets grænsetider | TST-08, FR-700, §9.20 |
 | `test_mock_drv_ir_rc5` | Mocken af dekoderens API (frame i kø, Init-tæller) | #8, CONVENTIONS §11 |

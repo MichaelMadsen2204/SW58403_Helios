@@ -14,6 +14,7 @@
  */
 #include "svc_settings.h"
 #include "cfg/cfg_settings.h"
+#include "cfg/cfg_name_keyboard.h"
 #include "drv/drv_eeprom.h"
 #include <stdbool.h>
 #include <string.h>
@@ -42,13 +43,6 @@
 #define SVCSETTINGS_RSV_ZERO_DEFAULT       0u
 
 #define SVCSETTINGS_NAMES_LEN  (DRV_EEPROM_NAMES_COUNT * DRV_EEPROM_NAME_LEN)
-
-/* Tegn, som inputnavnenes fonte (Avenir18, Avenir64) kan vise (PRD GUI-002): ASCII og 1.0's
-   tastatur (Windows-1252, Å = 0xC5, Æ = 0xC6, Ø = 0xD8). Alt andet, fx en slettet byte, er korrupt. */
-#define SVCSETTINGS_NAME_ASCII_MIN   0x20u
-#define SVCSETTINGS_NAME_ASCII_MAX   0x7Eu
-#define SVCSETTINGS_NAME_LATIN_MIN   0xC5u
-#define SVCSETTINGS_NAME_LATIN_MAX   0xD8u
 
 _Static_assert(SVCSETTINGS_P0_AUTOSTBY == 14u, "Auto Standby er byte 0x0E i Page0 (FR-1000, #10)");
 _Static_assert(CFG_SETTINGS_INPUT_COUNT == DRV_EEPROM_NAMES_COUNT, "11 navne i model og EEPROM");
@@ -147,20 +141,39 @@ static void UnpackPage0(const uint8_t buf[DRV_EEPROM_PAGE0_LEN], CfgSettings_t* 
                                   CFG_SETTINGS_AUTOSTBY_MAX_H, CFG_SETTINGS_DEFAULT_AUTOSTBY);
 }
 
-/* Et navn er gyldigt, når hvert tegn før første NUL kan vises (§9.41 for navne). Legato stopper
-   ved første NUL, så resten af de 8 B er ligegyldige. */
+/* Et tegn, tastaturet kan lave (#10, beslutning 2026-12-02): cellerne i cfg's tastaturtabel, men
+   ikke backspace og tomme celler. */
+static bool IsKeyboardChar(char c)
+{
+    if ((c == '\0') || (c == CFG_NAME_KEYBOARD_BACKSPACE))
+    {
+        return false;
+    }
+    for (uint8_t row = 0u; row < CFG_NAME_KEYBOARD_ROWS; ++row)
+    {
+        for (uint8_t col = 0u; col < CFG_NAME_KEYBOARD_COLS; ++col)
+        {
+            if (k_CfgNameKeyboard_Layout[row][col] == c)
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* Et navn er gyldigt, når hvert tegn før første NUL er et tastaturtegn (§9.41 for navne). Alt
+   andet, fx en slettet byte 0xFF eller en afbrudt skrivning, er korrupt EEPROM. Legato stopper ved
+   første NUL, så fyldbytes efter et kort navn er ligegyldige. */
 static bool IsNameValid(const char name[CFG_SETTINGS_NAME_LEN])
 {
     for (uint8_t i = 0u; i < CFG_SETTINGS_NAME_LEN; ++i)
     {
-        const uint8_t c = (uint8_t)name[i];
-        if (c == 0u)
+        if (name[i] == '\0')
         {
             break;
         }
-        const bool ascii = (c >= SVCSETTINGS_NAME_ASCII_MIN) && (c <= SVCSETTINGS_NAME_ASCII_MAX);
-        const bool latin = (c >= SVCSETTINGS_NAME_LATIN_MIN) && (c <= SVCSETTINGS_NAME_LATIN_MAX);
-        if (!ascii && !latin)
+        if (!IsKeyboardChar(name[i]))
         {
             return false;
         }

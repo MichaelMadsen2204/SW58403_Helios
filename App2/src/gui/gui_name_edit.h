@@ -3,12 +3,13 @@
  * §9.28, GUI-002).
  *
  * Ren, Legato-fri tilstandsmaskine for én redigeringssession: et input (1–11) og en buffer på op
- * til GUINAMEEDIT_MAX_LEN tegn. Modulet ejer tastaturets layout (række og kolonne → tegn, med
- * backspace-cellerne), så opslag, tilføj, slet og grænsen på 8 tegn kan host-testes. gui_qwerty
- * og gui_rename_inputs (#21) leverer Legato-koden (cursor, tekstfelt og navigation).
+ * til GUINAMEEDIT_MAX_LEN tegn. Modulet slår tastetryk op i tastaturets layout (række og kolonne
+ * → tegn, med backspace-cellerne), så opslag, tilføj, slet og grænsen på 8 tegn kan host-testes.
+ * gui_qwerty og gui_rename_inputs (#21) leverer Legato-koden (cursor, tekstfelt og navigation).
  *
  * Mekanismen er [D333] gui_name_edit @ fe1787d. Layoutet er Helios 1.0's cQwertyTable
- * (Screen_Qwerty_Keypad.c:31-36), hvor Å, Æ og Ø allerede virker. '%' er et almindeligt tegn
+ * (Screen_Qwerty_Keypad.c:31-36), hvor Å, Æ og Ø allerede virker. Det ligger i
+ * cfg/cfg_name_keyboard, som også er svc_settings' navnevalidering (#10). '%' er et almindeligt tegn
  * (§9.28): tastaturet er uændret, og navnet bruges aldrig som format (gui_text).
  *
  * Forskel fra [D333]: Helios har 11 input. OK med et tomt navn beholder det gamle navn, som i 1.0

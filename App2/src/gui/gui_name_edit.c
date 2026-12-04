@@ -1,33 +1,18 @@
 /*
  * gui_name_edit.c — redigering af et inputnavn (se gui_name_edit.h).
  *
- * Layoutet er 1.0's cQwertyTable (Screen_Qwerty_Keypad.c:31-36): 6 rækker (3 alfa og 3 tal og
- * symboler) plus én tom række. 1.0 satte backspace-cellerne [2][10] og [5][10] til 0x08 i
- * initQwerty. Her står de som '\b' i tabellen, så der ikke skal rettes efter init (CONVENTIONS §5).
- * Å, Æ og Ø er Windows-1252 (0xC5, 0xC6, 0xD8) og skrives som hex-escapes, så tabellen ikke
- * afhænger af kildefilens tegnsæt (1.0-filen er Windows-1252, denne er UTF-8, NFR-017).
+ * Layoutet er 1.0's cQwertyTable og ligger i cfg/cfg_name_keyboard (#10), så tastaturet og
+ * valideringen af gemte navne i svc_settings bruger samme tabel.
  */
 #include "gui_name_edit.h"
 
 #include <stddef.h>
 
+#include "cfg/cfg_name_keyboard.h"   /* compile-time konstant (CONVENTIONS §1, undtagelsen) */
 
-#define GUINAMEEDIT_ROWS       7u     /* 6 brugte rækker + 1 tom (1.0: [7][12]) */
-#define GUINAMEEDIT_COLS       12u
-#define GUINAMEEDIT_BACKSPACE  '\b'   /* 0x08 (1.0 initQwerty) */
+
 #define GUINAMEEDIT_MIN_INP    1u
 #define GUINAMEEDIT_MAX_INP    CFG_SETTINGS_INPUT_COUNT
-
-static const char k_Layout[GUINAMEEDIT_ROWS][GUINAMEEDIT_COLS] =
-{
-    "QWERTYUIOP\xC5",      /* [0][10] = Å */
-    "ASDFGHJKL\xC6\xD8",   /* [1][9] = Æ, [1][10] = Ø */
-    " ZXCVBNM. \b",        /* [2][10] = backspace */
-    "1234567890+",
-    "!'#%&/()=?~",         /* [4][3] = '%' (§9.28) */
-    "<>$;:,.-_^\b",        /* [5][10] = backspace */
-    "",
-};
 
 static char    s_buf[GUINAMEEDIT_MAX_LEN + 1u];   /* +1 til NUL */
 static uint8_t s_count;
@@ -85,16 +70,16 @@ static bool Append(char c)
 
 GuiNameEdit_Result_t GuiNameEdit_Key(uint32_t row, uint32_t col)
 {
-    if ((row >= GUINAMEEDIT_ROWS) || (col >= GUINAMEEDIT_COLS))
+    if ((row >= CFG_NAME_KEYBOARD_ROWS) || (col >= CFG_NAME_KEYBOARD_COLS))
     {
         return GUINAMEEDIT_NONE;
     }
-    char c = k_Layout[row][col];
+    char c = k_CfgNameKeyboard_Layout[row][col];
     if (c == '\0')
     {
         return GUINAMEEDIT_NONE;
     }
-    bool changed = (c == GUINAMEEDIT_BACKSPACE) ? Backspace() : Append(c);
+    bool changed = (c == CFG_NAME_KEYBOARD_BACKSPACE) ? Backspace() : Append(c);
     return changed ? GUINAMEEDIT_CHANGED : GUINAMEEDIT_NONE;
 }
 

@@ -68,6 +68,8 @@ add_unity_test(test_mock_drv_time tests/test_mock_drv_time.c ${MOCK_DIR}/mock_dr
 
 # Produktparametrene (#27). Kun data, men testen oversætter headerens _Static_assert'er.
 add_unity_test(test_cfg_product tests/test_cfg_product.c)
+# Tastaturets tegnsæt: én tabel for qwerty-tastaturet og navnevalideringen (#10, GUI-002).
+add_unity_test(test_cfg_name_keyboard tests/test_cfg_name_keyboard.c ${SRC_DIR}/cfg/cfg_name_keyboard.c)
 
 # TST-10: power-tilstandsmaskinen (#7).
 add_unity_test(test_svc_power tests/test_svc_power.c ${SRC_DIR}/svc/svc_power.c
@@ -92,10 +94,10 @@ add_unity_test(test_app_volrepeat tests/test_app_volrepeat.c ${SRC_DIR}/app/app_
                ${MOCK_DIR}/mock_drv_time.c)
 
 # Persistens og Auto Standby (#10, TST-06): EEPROM bag drv_eeprom-seamen, mocket i RAM.
-add_unity_test(test_svc_settings tests/test_svc_settings.c ${SRC_DIR}/svc/svc_settings.c
+add_unity_test(test_svc_settings tests/test_svc_settings.c ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_name_keyboard.c
                ${SRC_DIR}/cfg/cfg_settings.c ${MOCK_DIR}/mock_drv_eeprom.c)
 add_unity_test(test_app_standby tests/test_app_standby.c ${SRC_DIR}/app/app_standby.c
-               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_name_keyboard.c ${SRC_DIR}/cfg/cfg_settings.c
                ${MOCK_DIR}/mock_drv_eeprom.c ${MOCK_DIR}/mock_drv_time.c)
 
 # SYSTEM ERROR: latch, undertrykkelse, højst 5 koder, kvittering og navigation (#14, TST-50, FR-830).
@@ -107,7 +109,7 @@ add_unity_test(test_svc_usb tests/test_svc_usb.c ${SRC_DIR}/svc/svc_usb.c
 add_unity_test(test_app_usbcmd tests/test_app_usbcmd.c ${SRC_DIR}/app/app_usbcmd.c
                ${SRC_DIR}/app/app_core.c ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c
                ${SRC_DIR}/svc/svc_debounce.c
-               ${SRC_DIR}/svc/svc_usb.c ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${SRC_DIR}/svc/svc_usb.c ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_name_keyboard.c ${SRC_DIR}/cfg/cfg_settings.c
                ${MOCK_DIR}/mock_drv_eeprom.c ${MOCK_DIR}/mock_drv_usbmsd.c ${MOCK_DIR}/mock_drv_sysio.c
                ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c ${MOCK_DIR}/mock_drv_dbglog.c
                ${MOCK_DIR}/mock_drv_time.c)
@@ -120,7 +122,7 @@ add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system
 # AC-kontrol med begge fejlskærme og bootloader-pinnen (#13, TST-53, TST-57).
 add_unity_test(test_app_core tests/test_app_core.c ${SRC_DIR}/app/app_core.c
                ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
-               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_settings.c
+               ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_name_keyboard.c ${SRC_DIR}/cfg/cfg_settings.c
                ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c
                ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c ${MOCK_DIR}/mock_drv_eeprom.c)
 
@@ -179,7 +181,7 @@ add_unity_test(test_gui_autostby_overlay tests/test_gui_autostby_overlay.c
 # Tekster, vælgerknapper og navneredigering (§9.28, §9.39, NFR-021, GUI-001, GUI-002).
 add_unity_test(test_gui_text tests/test_gui_text.c ${SRC_DIR}/gui/gui_text.c)
 add_unity_test(test_gui_selector tests/test_gui_selector.c ${SRC_DIR}/gui/gui_selector.c)
-add_unity_test(test_gui_name_edit tests/test_gui_name_edit.c ${SRC_DIR}/gui/gui_name_edit.c
+add_unity_test(test_gui_name_edit tests/test_gui_name_edit.c ${SRC_DIR}/gui/gui_name_edit.c ${SRC_DIR}/cfg/cfg_name_keyboard.c
                ${SRC_DIR}/gui/gui_text.c)
 # DAC-modulets drivere mod mock_drv_i2c2: registersekvenserne og AI-bitten (#15, TST-55, §9.62).
 add_unity_test(test_drv_es9039 tests/test_drv_es9039.c ${SRC_DIR}/drv/drv_es9039.c

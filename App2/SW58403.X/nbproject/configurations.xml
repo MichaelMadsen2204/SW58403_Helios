@@ -23,6 +23,7 @@
       </logicalFolder>
       <logicalFolder name="cfg" displayName="cfg" projectFiles="true">
         <itemPath>../src/cfg/cfg_health.h</itemPath>
+        <itemPath>../src/cfg/cfg_name_keyboard.h</itemPath>
         <itemPath>../src/cfg/cfg_product.h</itemPath>
         <itemPath>../src/cfg/cfg_settings.h</itemPath>
         <itemPath>../src/cfg/cfg_volume.h</itemPath>
@@ -535,6 +536,7 @@
         <itemPath>../src/app/app_volrepeat.c</itemPath>
       </logicalFolder>
       <logicalFolder name="f2" displayName="cfg" projectFiles="true">
+        <itemPath>../src/cfg/cfg_name_keyboard.c</itemPath>
         <itemPath>../src/cfg/cfg_settings.c</itemPath>
         <itemPath>../src/cfg/cfg_volume.c</itemPath>
       </logicalFolder>

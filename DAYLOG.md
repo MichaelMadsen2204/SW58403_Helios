@@ -136,7 +136,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - Bænkpunkterne i ADR'ens afsnit 6 er oprettet som issues (HITL): #53 microMIPS i opstarten og
      `BOOTISA`, #54 `coherent` og `-Werror` under v6.00, #55 panelskiftet med TSEQ/CSEQ (afhænger af
      #53). Holder de ikke, er mulighed 2 (uden selvopdatering) udvejen.
-   - #53 kan begynde på pc'en: prøvebyg i blandet tilstand (opstart og interrupts i MIPS32).
+   - **Valgt som næste opgave hjemme (2026-12-04): #53.** Prøvebyg i blandet tilstand (opstart og
+     interrupts i MIPS32, resten microMIPS). Metode fra forstudiet: kopiér `BTL/` til scratchpad
+     efter et CLI-byg, ret `xc32\v4.60` til `xc32\v6.00` og flagene i kopiens `nbproject/*.mk`, fjern
+     `-Werror`, byg med `make`, og mål hex'ens adresseområder. Repoets `BTL/` røres ikke.
    - #2 lukkes med henvisning til ADR'en, når PR #52 er flettet.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal

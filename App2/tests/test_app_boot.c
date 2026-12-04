@@ -384,6 +384,19 @@ void test_EnterStandby_ActiveUnblockedLink_NoSleepAndOnByLink(void)
     AssertOn(APPBOOT_CAUSE_LINK);
 }
 
+void test_EnterStandby_LinkActiveOnPinNotYetDebounced_NoDeepSleep(void)
+{
+    /* #51 fund 1, anden halvdel: linket er netop blevet aktivt, men er ikke debounced endnu. INT0
+       er allerede lav, så deep sleep ville aldrig vågne. Der søges i stedet. */
+    MockDrvSysio_SetLink12V(true);
+    TEST_ASSERT_FALSE(AppLink12v_IsActive());
+
+    AppBoot_EnterStandby();
+
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetDeepSleepCount());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
+}
+
 void test_EnterStandby_DeepSleepReturns_AwakeAndSearching(void)
 {
     /* Mocken vender tilbage fra deep sleep, som target kun gør, hvis sleep ikke blev indtaget. */
@@ -406,6 +419,35 @@ void test_EnterStandby_Idle_WaitsUntilWokenThenSearches(void)
     TEST_ASSERT_FALSE(MockDrvSysio_IsIdleArmed());
     TEST_ASSERT_TRUE(MockDrvIrRc5_IsReceiverEnabled());
     TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
+}
+
+void test_EnterStandby_Idle_LinkAlreadyReleasedAtArm_DoesNotWait(void)
+{
+    /* #51 fund 2: linket slippes efter det debouncede "aktivt", men før armeringen. Flanken er
+       væk, så niveauet skal læses efter armeringen. */
+    BlockLinkByManualOff();
+    MockDrvSysio_SetLink12V(false);
+    MockDrvSysio_SetIdleWakeAfterWaits(5u);   /* sikkerhedsnet, så en fejl ikke hænger testen */
+
+    AppBoot_EnterStandby();
+
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetIdleArmCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetIdleWaitCount());
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetIdleDisarmCount());
+    TEST_ASSERT_EQUAL_INT(APPBOOT_DECISION_PENDING, AppBoot_GetDecision());
+}
+
+void test_EnterStandby_Idle_ButtonHeldAtArm_StillWaits(void)
+{
+    /* #51 fund 2, beslutning 2026-12-04: en knap, der holdes ved armeringen, vækker ikke. Ellers
+       tænder et langt tryk på sluk enheden igen. Den skal slippes og trykkes igen (CN-flanker). */
+    BlockLinkByManualOff();
+    MockDrvSysio_SetOnOffButton(true);
+    MockDrvSysio_SetIdleWakeAfterWaits(5u);   /* CN ved slip og nyt tryk */
+
+    AppBoot_EnterStandby();
+
+    TEST_ASSERT_EQUAL_UINT32(5u, MockDrvSysio_GetIdleWaitCount());
 }
 
 void test_EnterStandby_Idle_PendingIrFrameWakes(void)
@@ -449,8 +491,11 @@ int main(void)
     RUN_TEST(test_StandbyMode_BlockedActiveLink_IsIdle);
     RUN_TEST(test_EnterStandby_DeepSleep_SleepsWithIrOff_NoIdle);
     RUN_TEST(test_EnterStandby_ActiveUnblockedLink_NoSleepAndOnByLink);
+    RUN_TEST(test_EnterStandby_LinkActiveOnPinNotYetDebounced_NoDeepSleep);
     RUN_TEST(test_EnterStandby_DeepSleepReturns_AwakeAndSearching);
     RUN_TEST(test_EnterStandby_Idle_WaitsUntilWokenThenSearches);
+    RUN_TEST(test_EnterStandby_Idle_LinkAlreadyReleasedAtArm_DoesNotWait);
+    RUN_TEST(test_EnterStandby_Idle_ButtonHeldAtArm_StillWaits);
     RUN_TEST(test_EnterStandby_Idle_PendingIrFrameWakes);
     return UNITY_END();
 }

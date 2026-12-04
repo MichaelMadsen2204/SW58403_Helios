@@ -144,7 +144,9 @@ AppBoot_Cause_t AppBoot_GetCause(void)
 
 AppBoot_Standby_t AppBoot_StandbyMode(void)
 {
-    if (AppLink12v_WantsOn())
+    /* Også et link, der er aktivt på pinnen, men ikke debounced endnu: INT0 er lav i begge tilfælde.
+       Var det en glitch, sover søgningen efter noise-guarden (#51 fund 1). */
+    if (AppLink12v_WantsOn() || (!AppLink12v_IsBlocked() && SvcSystem_IsLink12VActive()))
     {
         return APPBOOT_STANDBY_AWAKE;
     }
@@ -164,7 +166,12 @@ void AppBoot_EnterStandby(void)
     {
         AppIr_SetReceiverEnabled(true);
         SvcSystem_IdleArm();
-        while (!SvcSystem_IdleWoken() && !AppIr_HasPendingFrame())
+        /* #51 fund 2: armeringen rydder flagene, så en flanke før den er tabt. Et vækkende niveau,
+           der allerede er der efter armeringen, vækker derfor med det samme. Kun linket: en knap,
+           der holdes, skal slippes og trykkes igen, så et langt tryk på sluk ikke tænder igen
+           (beslutning 2026-12-04). */
+        bool alreadyWaking = !SvcSystem_IsLink12VActive();
+        while (!alreadyWaking && !SvcSystem_IdleWoken() && !AppIr_HasPendingFrame())
         {
             // CONVENTION-EXCEPTION: NFR-011, område 2 — selve sleep-kaldet er PRD §4.1's navngivne
             // undtagelse. Løkken ligger kun i IDLE og fortsætter ved et vækkeflag (NFR-010).

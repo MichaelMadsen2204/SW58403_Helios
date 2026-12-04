@@ -50,11 +50,12 @@ komplet ombygning (se `DAYLOG.md`).
 ## Fælles erfaringer
 
 Gennemgået til og med: USBH-011, SVC-009, BTL-017, WDT-005, MCC-011, I2C-005, GUI-002,
-HIL-010, PS-007, GIT-003, HOST-001.
+HIL-010, PS-007, GIT-003, HOST-001, PWR-001.
 
 Relevante filer i `D:/Github/claude-setup/knowledge/` for dette projekt: `mcc-harmony.md`,
 `legato-gui.md`, `usb-host.md`, `bootloader.md`, `usb-servicestick.md`, `i2c.md`,
-`watchdog.md`, `baenk-automatisering.md`, `powershell.md`, `git.md`, `host-tests.md`. Format og regler:
+`watchdog.md`, `baenk-automatisering.md`, `powershell.md`, `git.md`, `host-tests.md`, `power.md`.
+Format og regler:
 `knowledge/README.md`.
 
 ## Sessionsafslutning

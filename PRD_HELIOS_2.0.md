@@ -108,13 +108,16 @@ for koden. Modulopdelingen er vejledende. Forskelle fra [D333] står i klammer.
 | Lag | Indhold i Helios 2.0 (vejledende modulopdeling) |
 |---|---|
 | **GUI** | Én fil pr. skærm (`gui_<skærm>.c`, skærmkataloget i §4.10) og `gui_bridge.c`. Laget læser tilstand fra Application Layer og kalder aldrig services eller drivere. `touch_bridge.c` er appens `SYS_INP`-lytter (NFR-015) |
-| **Application** | `app_core` (runtime-flow, AC-check, watchdog, bootloader-aktivering FR-1100), `app_audio_ctrl` (policy for mute, volumen og input, lock-gate), `app_error` (fejlfiltrering og shutdown-policy), `app_health` (SYSTEM ERROR, FR-830), `app_display` (backlight-politik), `app_standby` (Auto Standby, FR-815, FR-816), `app_settings` (indstillinger fra GUI'en), `app_ir` og `app_commands` (IR-dispatch og kommando-mapping), `app_testcmd` og `app_uartcmd` (UART-testinterface, §4.12), `app_usbcmd` (USB-servicestick, §4.14) |
+| **Application** | `app_core` (runtime-flow, AC-check, watchdog, bootloader-aktivering FR-1100), `app_audio_ctrl` (policy for mute, volumen og input, lock-gate), `app_health` (fejlfiltrering og SYSTEM ERROR, FR-830), `app_display` (backlight-politik), `app_standby` (Auto Standby, FR-815, FR-816), `app_settings` (indstillinger fra GUI'en), `app_ir` og `app_commands` (IR-dispatch og kommando-mapping), `app_testcmd` og `app_uartcmd` (UART-testinterface, §4.12), `app_usbcmd` (USB-servicestick, §4.14) |
 | **Configuration** | `cfg_product` (Helios' konstanter, tabeller og FW-streng) [ingen produktvarianter som D333/G40], `cfg_settings` (RAM-kopi af brugerindstillingerne) |
 | **Service** | `svc_power` (on/off-sekvenser), `svc_volume` (relæ-volumen med make-before-break), `svc_input`, `svc_mute`, `svc_dac` (DAC-modulet), `svc_iostatus` [D333 `svc_ampstatus` uden effekttrinnets fejlbit FR-500/501: poll af `drv_mbexp` på `IO_EXP_INT`, hjerteslag (E13) samt DAC-status og modul-detektion via `drv_dacexp`], `svc_system` (AC-variant), `svc_backlight`, `svc_settings` (EEPROM-layout), `svc_usb` [også VBUS-overvågning, FR-1304] |
 | **Hardware** | `drv_i2c2`, `drv_i2c3`, `drv_mbexp` [mainboardets PCAL6524 på 0x23, U26 i Helios' diagram; rollen hedder `drv_u21` i D333], `drv_dacexp` [DAC-modulets PCAL6524 på 0x20; `drv_u26` i D333], `drv_es9039`, `drv_ak4118`, `drv_volctl` [to expandere, U16 og U20], `drv_eeprom`, `drv_ir_rc5`, `drv_backlight`, `drv_uart1`, `drv_uart_test`, `drv_dbglog`, `drv_usbmsd`, `drv_ddr` (DDR2-genkalibrering efter start af USB-PHY'en, USBH-010), `drv_ddr_memtest` (§9.50), `drv_btlversion`, `drv_sysio` (system-GPIO'er og reset-årsag), `drv_time` (`NowMs()`, NFR-014), [ny: `drv_adc` til `USB_VBUS_ANA` RE4, FR-1304] |
 
 - **Udgår** [Helios har dem ikke]: `app_fan`, `svc_fan` og `drv_u13` (blæser), effekttrinnets fejlbit
   i `svc_ampstatus` og `drv_u21` (erstattes af `drv_mbexp`).
+- **`app_error` udgår** (beslutning 2026-12-02, #14.1). [D333]'s version handler kun om
+  effekttrinnet. Helios har ingen temperatur- eller DC/HF-skærm, og I²C-fejl vises som koder på
+  SYSTEM ERROR-skærmen (FR-830), som i [D333].
 - **Navne (§11.5, beslutning 2026-11-27):** Expanderdriverne hedder efter funktion, så navnene ikke
   kan forveksles på tværs af produkter. Hver fil nævner komponentnummeret i diagrammet i sin
   kommentar.
@@ -184,7 +187,8 @@ for koden. Modulopdelingen er vejledende. Forskelle fra [D333] står i klammer.
   driverens egen kode-buffer.
 - **NFR-011:** Ingen blokerende delays i normal drift. Ventetider er state-machine-tilstande
   med sammenligning af tidsstempler. Undtagelser markeres `// CONVENTION-EXCEPTION:` og står
-  her. Område 2: sleep-kaldet og UART-drænet før sleep (§4.1). Område 4: DAC-init i ON5
+  her. Område 2: sleep-kaldet og UART-drænet før sleep (§4.1) samt AC-målingen (≈800 µs,
+  FR-108, §9.4; beslutning 2026-12-02, #13.2). Område 4: DAC-init i ON5
   (FR-400). Område 5: IR-bit-sampling i CN-ISR'en (§9.20), som [D333].
 - **NFR-012:** Alle I²C-transaktioner har eksplicit timeout og returnerer en statuskode
   (I2C-001/005; legacy: #3).
@@ -254,6 +258,14 @@ for koden. Modulopdelingen er vejledende. Forskelle fra [D333] står i klammer.
 
   - Alle kilder er dækket. `avenir48` mangler Æ, Ø, Å og `! ' ^ _ ~`, men viser kun store
     bogstaver, cifre og `%`.
+  - **Inputnavnenes tegnsæt er tastaturets** (beslutning 2026-12-02, #10): A–Z, 0–9, mellemrum,
+    `. + ! ' # % & / ( ) = ? ~ < > $ ; : , - _ ^` samt Å, Æ og Ø (`Screen_Qwerty_Keypad.c:32-37`).
+    - Tegnsættet står i én tabel i `cfg/`, som både tastaturet og valideringen bruger. `svc`
+      afhænger ikke af `gui`.
+    - Et navn valideres ved load mod tabellen. Et ugyldigt navn bliver til defaultnavnet.
+      Valideringen fanger korrupt EEPROM (0xFF, afbrudt skrivning), ikke tastaturet. Fyldbyten
+      efter et kort navn accepteres stadig.
+    - Fontene til inputnavne skal have alle tastaturets tegn (#21).
 - **GUI-001 (vedvarende valg-indikation, beslutning 2026-11-27):** Alle vælgerknapper bruger
   én teknik, som [D333]. Knappen er ikke toggleable. Valget vises ved at skifte released-image
   (valgt eller ikke valgt) ud fra modellens værdi, og det valgte valg i en eksklusiv vælger er
@@ -312,7 +324,10 @@ standby.
 - **Opvågning fra deep sleep er et reset.** Hele boot-stien køres, og `initAmp()` afgør,
   hvad der skal ske (`:588-630`):
   1. 12V-linket er aktivt (to samples med 50 ms imellem): ON.
-  2. Vækkekilden er ikke `DSINT0` (fx første nettilslutning): tilbage i sleep.
+  2. Vækkekilden er ikke `DSINT0` (fx første nettilslutning), og tilstanden er ikke
+     `APP_LEFT_AC_ERROR`: OFF-sekvensen og sleep (`:600-607`). `wakeUp()` kaldes dog én gang før (`:630`), så det er et øjebliksbillede:
+     knappen og 12V-linket tjekkes med 20 ms debounce, og IR polles kun, hvis IR-linjen er lav
+     i netop det øjeblik. Noise-guarden når ikke at virke.
   3. Ellers kaldes `wakeUp()`, som leder efter en gyldig årsag: IR-kode `KeyOnOff`
      (poll i 500 ms), knap (20 ms debounce) eller 12V-link (20 ms debounce, kun hvis det
      ikke er blokeret). En noise-guard sender enheden tilbage i sleep, hvis der ikke er
@@ -421,7 +436,15 @@ tidsstempler, ikke `SYS_TIME`-callbacks. Trin, rækkefølge og tider er Helios' 
   `AC_RESULT` og `AC_RESET` (§9.4).
   - **Venstre forsyning mangler:** `leftPowerMissingScreen`.
   - **Spændingen afviger fra settingen:** `wrongAcVoltageScreen`.
-  - **I begge fejltilfælde:**
+  - **Settingen kan ikke læses** (EEPROM-fejl): `wrongAcVoltageScreen`, `SP_RELAY` sættes ikke,
+    og der tændes ikke (beslutning 2026-12-02, #13.4). Hverken [D333]'s DEGRADED eller legacys
+    HIGH.
+    - Gentjekket læser settingen igen hver gang. Der laves reset, når den kan læses og matcher
+      eller er uprogrammeret (`0xFF`).
+    - Kommer venstre forsyning, mens settingen stadig ikke kan læses, skiftes der fra
+      `leftPowerMissingScreen` til fejlen for ulæselig setting. Er settingen læsbar, men matcher
+      den ikke, bliver det en almindelig mismatch, og EEPROM læses ikke mere.
+  - **I alle fejltilfælde:**
     - Displayet tændes direkte, uden tænd-sekvensen, så de analoge trin aldrig tændes.
     - ON/STBY-LED'en skifter hvert 1000 ms.
     - Der gentjekkes hvert 200 ms, og der laves et software-reset ved match.
@@ -433,11 +456,12 @@ tidsstempler, ikke `SYS_TIME`-callbacks. Trin, rækkefølge og tider er Helios' 
 - **FR-120 (standby, Helios-specifik):**
   - **Efter OFF:** deep sleep, vækkes af INT0.
   - **Efter en manuel sluk med aktivt 12V-link:** IDLE, vækkes af CN på knap og IR.
-  - **Efter opvågning fra deep sleep** træffes boot-beslutningen som i legacy:
+  - **Efter opvågning fra deep sleep** træffes boot-beslutningen:
     - 12V-linket er aktivt: ON.
-    - Vækkekilden er ikke `DSINT0`: tilbage i sleep.
     - Ellers søges der en gyldig årsag (IR `KeyOnOff`, knap eller 12V-link) inden for
-      noise-guarden på 500 ms, som evalueres i hvert tick (§9.6).
+      noise-guarden på 500 ms, som evalueres i hvert tick (§9.6). Det gælder uanset vækkekilden,
+      også uden `DSINT0` (beslutning 2026-12-02, #13.3). Legacy tager uden `DSINT0` kun et
+      øjebliksbillede (§4.1).
   - **Opvågning fra IDLE** behandles i main-loopet. ISR'en sætter kun et flag (NFR-010).
 - **FR-121 (politik for 12V-linket):**
   - Et aktivt link (debounced) tænder, hvis det ikke er blokeret.
@@ -860,16 +884,17 @@ er tilsluttet, uden at se på lock.
 - FR-106 har derfor ingen fejl-triggere fra legacy.
 
 **Krav til 2.0.** Mekanismen er [D333]'s `drv_es9039`, `drv_ak4118`, `drv_u26`, `svc_dac` og
-`app_audio_ctrl` (§8). Registersekvenserne er legacy's, som [D333] har kopieret 1:1. Inputs,
-tabeller og tider er Helios' egne.
+`app_audio_ctrl` (§8). Registersekvenserne er [D333]'s, som næsten er legacy's. Hvor de to er
+uenige, gælder listen under FR-400. Inputs, tabeller og tider er Helios' egne.
 
 - **FR-203 (DAC-sekvens ved digitalt skift):** Sekvensen er en del af transition-mute'en
   (FR-202) og blokerer aldrig (NFR-011).
   1. DAC-kanalen mutes (register 86 = 0xFF), og ventetiden på 75 + 100 ms er tilstande.
-  2. **USB (input 7):** receiver = I2S, S/PDIF-valg = 0x04 og format = I2S-PCM.
+  2. **USB (input 7):** receiver = I2S, S/PDIF-valg = 0x04, format = I2S-PCM og BCK normal
+     (register 58 = 0x01), så et afbrudt S/PDIF-skift ikke efterlader BCK inverteret.
   3. **S/PDIF (input 8–11):** receiver = S/PDIF, register 89 = `(inp − 2) · 16 + 4`,
-     format = S/PDIF, DIR register 3 = `0x48 + inp − 8`, register 89 igen og
-     BCK-invert-toggle (2 × 5 ms) og 30 ms.
+     format = S/PDIF, DIR register 3 = `0x48 + inp − 8` og BCK-invert-toggle (2 × 5 ms) og
+     30 ms. Register 89 skrives én gang, som [D333]. Legacy skriver det igen.
   4. Kanalen efterlades mutet. Den unmutes kun i `svc_mute` (§9.13, FR-404).
 
   En fejlet skrivning prøves igen efter §9.19.
@@ -882,6 +907,17 @@ tabeller og tider er Helios' egne.
 
   Init blokerer i ca. 800 ms med watchdog-strobe under ventetiden, som [D333]. Det er en
   undtagelse fra NFR-011.
+
+  **Hvor [D333] og legacy er uenige** (beslutning 2026-12-02, #15):
+  - **Register 83 (volume-down-rate) = 0x01** som legacy (`Dac_Control.c:212`). [D333] skriver
+    0xFF, og forskellen i mute-rampen kan høres.
+  - **Edge-registeret 0x60 på DAC-modulets expander skrives ikke**, som [D333]. Legacy sætter
+    any-change på alle porte (`Dac_Control.c:1011-1016`).
+  - **Register 89 skrives én gang** ved S/PDIF-skift (FR-203), som [D333].
+  - **Init sætter kun I2S**, som [D333]. Legacy's `dacSetup()` sætter både S/PDIF og I2S
+    (`:214-216`).
+  - **Ny i 2.0:** Init skriver også register 58 = 0x01 (BCK normal). Det gør hverken [D333] eller
+    legacy (review af PR #43).
 - **FR-401 (PCM-filter):**
   - Filter 1–7 skrives til register 88 efter tabellen i §4.6. En ugyldig værdi giver
     filter 4.
@@ -1263,8 +1299,10 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
 - **FR-880 (skærmskift og baglys, Helios-specifik):** Ved skift til action eller simple view holdes
   baglyset uændret i `T_SCREENSWAP` (300 ms) efter `OnShow`. Først derefter sættes modens
   intensitet. Ved touch på simple view slukkes baglyset før skiftet.
-- **FR-881 (fade, Helios-specifik):** Ved ON og OFF fades baglyset ind og ud over 40 × 50 ms.
-  2.0 kører fade'en fra tick og blokerer ikke (§9.31).
+- **FR-881 (fade, Helios-specifik):** Baglyset fades ind i ON3 og ud i ON6, hver gang over
+  40 × 50 ms, som 1.0 (`On_Off_Control.c:919`, `:1059`; beslutning 2026-12-02, #17.1). Begge
+  ligger i ON-sekvensen, og der er ingen fade ved OFF. 2.0 kører fade'en fra tick og blokerer
+  ikke (§9.31).
 - **FR-882 (menu):** Når menuen åbnes, stoppes display-timerne, og baglyset sættes til 100 %.
   Mute og genskrivning af niveauet følger FR-314. Når menuen forlades, vises action.
 - **FR-815 (`autoStandby`-menuskærm):** Følger [D333] FR-815.
@@ -1328,8 +1366,20 @@ A–Z, ÆØÅ, cifre og symboler. Navnet gemmes ved OK.
     OK-læsning. Hjerteslaget er TIM-80 (1000 ms) som [D333]'s U21-hjerteslag, så E13 latcher efter
     ca. 5 fejlede læsninger i træk. I 1.0 læses U26 kun ved moduldetektion
     og INT-poll (§4.6).
-  - **E21/E22:** Budgettet følger [D333] #235 pr. expander. En død expander eller en låst I2C3 låser
-    output-mute på U26 resten af tænd-cyklussen (§9.32).
+  - **E21/E22:** Et budget pr. expander i `svc_volume` (beslutning 2026-12-02, #14.2). En død
+    expander eller en låst I2C3 låser output-mute på U26 resten af tænd-cyklussen (§9.32).
+    - Kun volumenskrivningerne til U16 og U20 tæller. Audio-sekvensernes skrivninger
+      (input-relæer, −6 dB, output-mute) går til U26 på I2C2 og dækkes af E11–E13 (#12.1).
+    - En fejlet failsafe prøves igen hvert 500 ms (`CFG_HEALTH_EXPANDER_RETRY_MS`). En fejl
+      tæller højst én gang pr. 500 ms, så `T_bus` < budgettet, selvom brugeren drejer hurtigt
+      (`_Static_assert`).
+    - Tællingen nulstilles, når kanalens sidste skrivning i en sekvens lykkes. Ved forsøg nr. 10
+      er expanderen død, tidligst 4,5 s efter første fejl. Derefter stopper genforsøgene, og kun
+      `Init` rydder.
+    - **Afvigelser fra [D333] #235:** Forsøgene er genforsøg af failsafe under drift og ikke
+      init-forsøg. En død kanal er låst til `Init`.
+    - **Kendt begrænsning:** Er både U16 og U20 døde, vises kun E21, fordi sekvensen skriver U16
+      først og afbrydes (accepteret, review af PR #46).
   - **Undertrykkelse:** E13 vises ikke, når E11/E12 er sat. E21/E22 vises ikke, når E23/E24 er sat.
     Begge regler kræver, at `T_bus` er mindre end det andet kriterium (`_Static_assert`, som
     [D333]).
@@ -1384,7 +1434,7 @@ beholder deres indstillinger. Auto Standby er den eneste nye byte.
 | 0x0F | reserveret. 1.0's defaults skriver 0 | 0 | |
 | 0x10–0x15 | level match for input 1–6 (0–8) | 0 | FR-860 |
 | 0x16–0x1F | reserveret. 1.0's defaults skriver 0 | 0 | |
-| 0x20–0x77 | 11 inputnavne à 8 B, `0x20 + 8 × (n − 1)` | default-navne | §4.10 |
+| 0x20–0x77 | 11 inputnavne à 8 B, `0x20 + 8 × (n − 1)` | default-navne. Valideres ved load mod tastaturets tegnsæt (GUI-002) | §4.10 |
 | 0x78–0x7F | ledig, aldrig skrevet af 1.0 | | |
 | 0x80–0x83 | serienummer, ét ciffer pr. byte | | §4.10 |
 | 0x84–0x85 | boot-tæller, 16 bit LE | | §9.40 |
@@ -1578,6 +1628,8 @@ filnavne, titel og etiketter er Helios 1.0's.
 **FR-1301 (kommandosæt og validering, §9.55):**
 - **Kommandoerne** er `FW`, `VOLTAGE=HIGH|LOW` (FR-111) og `BOOT`. `=` og `:` gælder begge, og der
   skelnes ikke mellem store og små bogstaver. Der er ingen `SN:` og ingen `ERROR` (§9.58).
+  1.0's skabelon virker: mellemrum som skilletegn, tom `FW:`/`BOOT=` og kommentarlinjer med `#`
+  eller `;`, som ignoreres uanset længde (§9.55).
 - **Hele filen parses, før noget udføres.** Det, der afviser hele filen uden EEPROM-skrivning, er:
   - en ugyldig, for lang (over 64 tegn) eller ikke-printbar linje,
   - en UTF-8-BOM,
@@ -1585,7 +1637,8 @@ filnavne, titel og etiketter er Helios 1.0's.
 - Forudsigelige afvisninger afgøres før første skrivning, og udførelsen stopper ved første
   skrivefejl (§9.54).
 - **VOLTAGE** skrives kun ved en ændring og slår igennem ved næste tænding. Firmwaren resetter
-  aldrig selv (§9.53). Der er ingen EEPROM-sletning eller fabriksreset via stick.
+  aldrig selv, undtagen på fejlskærmen for ulæselig setting (§9.53). Der er ingen
+  EEPROM-sletning eller fabriksreset via stick.
 
 **FR-1302 (kvitteringen `584_ACK.RTF`, §9.56, §9.57):**
 - **Den gamle kvittering** fjernes ved hvert behandlet mount, før kommandofilen læses. Den nye skrives
@@ -1717,6 +1770,7 @@ FR-830's 10 koder kan ikke ligge i én byte. Derfor vælger `vv` en side:
   E13 sammen med E11 og en kvitteret E31, som skærmen ikke viser. Visningsreglerne host-testes i
   `app_health` (FR-830).
 - `$C:02;` til `$C:99;` kvitteres kun med `#C:vv;`, som `$6` og `$8`.
+- Kan fejlbyten ikke hentes, svares `uart health error` (§9.50).
 
 ---
 
@@ -1744,7 +1798,7 @@ op er Helios-specifikke.
 | TST-50 | `app_health`: latch, undertrykkelse, højst 5 koder, kvittering og navigation. Skal også dække `_Static_assert` for `T_bus` | FR-830 |
 | TST-51 | Boot-beslutning efter opvågning fra deep sleep, med noise-guarden på 500 ms | FR-120, §9.6 |
 | TST-52 | 12V-linket: tænd, faldende flanke og blokering efter en manuel sluk | FR-121 |
-| TST-53 | AC-kontrol: majoritet af samples og begge fejlskærme | FR-108, §9.4 |
+| TST-53 | AC-kontrol: majoritet af samples, begge fejlskærme og ulæselig setting med gentjek | FR-108, §9.4 |
 | TST-54 | Green bias | FR-410 |
 | TST-55 | DAC-modul: init, filtre, status, Fs-visning, moduldetektion og retry med eskalering til E31 | FR-400–403, FR-406, FR-407, §9.19 |
 | TST-56 | Servicestick: parsing af kommandofilen, kvittering og afviste linjer | FR-1300–1303, §9.55–9.58 |
@@ -2354,6 +2408,9 @@ adfærd, er markeret **(adfærd)**.
     FR-1200. HIL-003 kræver dem. 1.0 har ingen af dem.
     - **`$C:00;`** og **`$C:01;`** svarer `#C:xx;` med FR-830's fejlflag som bitmaske i to sider
       (§6). [D333]'s `$C` svarer med effekttrinnets fejlbyte, som Helios ikke har.
+      - Kan `app_health` ikke give fejlbyten, svares `uart health error` i stedet for en
+        kvittering, som ellers ville ligne en gyldig maske (beslutning 2026-12-02, #11.2). Teksten
+        følger 1.0's `uart …`-form som §9.64. Vejen kan kun nås ved en programmeringsfejl.
     - **`$E:00;`** sletter hele EEPROM'en til 0xFF, så første boot kan testes ([D333] §9.15). Der
       kræves en power-cycle bagefter. Som i [D333] sendes kvitteringen efter sletningen, og den
       efterfølges af én resultatlinje: `EEPROM erased to 0xFF - power-cycle now` eller
@@ -2432,6 +2489,9 @@ adfærd, er markeret **(adfærd)**.
         ikke afklaret.
     - **2.0:** Værdien gemmes og slår igennem ved næste tænding (FR-108, FR-111). Kvitteringen siger
       `ACTION: Power-cycle required`, og firmwaren resetter aldrig selv.
+    - **Undtagelse (accepteret, review af PR #47):** På fejlskærmen for ulæselig setting (FR-108)
+      læser gentjekket EEPROM igen. Indtil første gentjek, hvor settingen kan læses, giver en
+      stick-VOLTAGE, der matcher nettet, derfor et selv-reset (`app_usbcmd.c`, med test).
     - **Synlig adfærd:** På mismatch-skærmen skal netstikket tages, før den rettede værdi virker. I
       1.0 skete det af sig selv. I RUNNING ændrer en stick aldrig noget midt i musikken.
 54. **Kvitteringen viser det gemte** (beslutning 2026-11-27, §4.14), som [D333] FR-1301 og
@@ -2463,14 +2523,22 @@ adfærd, er markeret **(adfærd)**.
     - **2.0:** Som [D333] FR-1301, uden Helios' ekstra stavemåder:
       - Kommandoerne er `FW`, `VOLTAGE=HIGH|LOW` og `BOOT`. `=` og `:` gælder begge, og der skelnes
         ikke mellem store og små bogstaver. `ERROR` kommer ikke med (§9.58).
+      - **1.0's skabelon virker** (#16, `app_usbcmd.c`):
+        - Uden `=` eller `:` skiller første mellemrum eller tab, så `VOLTAGE LOW` gælder, som i
+          1.0's `parse_kv` (`app_usb_cmd.c:87-96`). Linje, nøgle og værdi trimmes for mellemrum og
+          tab.
+        - `FW` og `BOOT` gælder også med tom værdi (`FW:`, `BOOT=`). En værdi efter dem er en fejl.
+        - Linjer, der starter med `#` eller `;`, er kommentarer, som i 1.0 (`:87`). De ignoreres
+          uanset længde og tæller med i linjenumrene.
       - Hele filen parses, før noget udføres. Én ugyldig, for lang (over 64 tegn) eller
         ikke-printbar linje afviser hele filen med `ERROR: Invalid command at line <n>: <linje>`.
       - Modstridende VOLTAGE afvises. En tom fil giver `No commands found`. En fil over 1 KB afvises
         uden udførelse.
       - En UTF-8-BOM afvises synligt som en ugyldig linje 1.
       - Tomme linjer ignoreres, men tæller med i linjenumrene.
-    - **Synlig adfærd:** En fil med `VOLT`, `1`, `0`, små bogstaver i 1.0's forstand eller en ukendt
-      linje afvises nu synligt i kvitteringen, hvor 1.0 enten udførte den eller sprang den over.
+    - **Synlig adfærd:** En fil med `VOLT`, `1`, `0` eller en ukendt linje afvises nu synligt i
+      kvitteringen, hvor 1.0 enten udførte den eller sprang den over. Små bogstaver i nøglen, som 1.0
+      afviste tavst, accepteres nu.
       Servicevejledningen skal kun bruge `VOLTAGE=HIGH` og `VOLTAGE=LOW`.
 56. **(adfærd) Kvitteringen får [D333]'s ramme med 1.0's tekster** (beslutning 2026-11-27, §4.14),
     FR-1302 og SVC-007.

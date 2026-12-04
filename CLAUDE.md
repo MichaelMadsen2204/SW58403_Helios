@@ -65,7 +65,7 @@ komplet ombygning (se `DAYLOG.md`).
 
 ## Fælles erfaringer
 
-Gennemgået til og med: USBH-011, SVC-009, BTL-017, WDT-005, MCC-011, I2C-005, GUI-002,
+Gennemgået til og med: USBH-012, SVC-009, BTL-017, WDT-005, MCC-011, I2C-005, GUI-002,
 HIL-011, PS-007, GIT-003, HOST-001, PWR-001.
 
 Relevante filer i `D:/Github/claude-setup/knowledge/` for dette projekt: `mcc-harmony.md`,

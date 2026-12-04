@@ -259,8 +259,12 @@ Noter:
   `20`), hver Set skriver kun sin egen byte (`0x04` eller `0x06`, uden AI), timeout 25 ms (D333 #60)
   og host-test mod `mock_drv_i2c2`. At `0x20` i `0x62` er faldende kant på P1_2, er efter
   hukommelsen og skal slås op i PCAL6524-databladet.
-- **Mulig tilføjelse til CONVENTIONS §6 (afventer Michael):** reglen ovenfor som krav til enhver
-  læsning, hvis fejl har en følge ud over selve kaldet.
+- **Reglen står i CONVENTIONS §6** (godkendt af Michael 2026-12-04): "En enkelt fejl må ikke få en
+  mærkbar følge, når et nyt forsøg kunne have løst den". Den er mærket som en Helios-tilføjelse,
+  for §6 er ellers D333's tekst.
+- **USBH-012 er skrevet ind i `claude-setup`** (godkendt af Michael 2026-12-04): v6.00 afviser
+  `coherent` på struct-felter, men feltet følger det ydre objekt. Den gælder Helios' BTL 2.0 (#54),
+  og vandmærket i `CLAUDE.md` er flyttet til USBH-012.
 
 ### 2026-12-04 (#19 skive A2: `SvcVolume_InitExpanders`, HjemmePc)
 
@@ -347,8 +351,7 @@ Noter:
   undtagelserne ændrer ikke koden.
 - **Ikke bevist:** intet er kørt på hardware. Kriterie 4 står tilbage. At DMA faktisk læser rigtigt
   gennem `win` og `buf`, er kun vist ved adresserne.
-- **Mulig fælles erfaring (afventer Michael):** v6.00 afviser `coherent` på struct-felter, men
-  feltet følger det ydre objekt, og 4.60 flyttede heller ikke feltet. Tjek det ydre objekts adresse.
+- **Fælles erfaring:** skrevet ind som USBH-012 samme dag (se posten "Robusthed").
 
 ### 2026-12-04 (Kontraktvagten `check_btl_contract`, #22, hjemme)
 

@@ -1167,6 +1167,25 @@ der lukker uden brugersynlig kode og heler ved første succes.
 **Eksempel:** `svc_dac.c`s input-valg (`IsSelectRetryable`): NACK går pending og eskalerer (E31)
 først, når `SVCDAC_SELECT_RETRIES` er brugt; #97-gaten i samme modul lukker fortsat på ét NACK.
 
+**En enkelt fejl må ikke få en mærkbar følge, når et nyt forsøg kunne have løst den (Helios,
+2026-12-04, #19).** Princippet ovenfor gælder ikke kun fejlkoder. En enkelt fejlet læsning eller
+skrivning må heller ikke give SYSTEM ERROR, lydudfald, tabte indstillinger eller en anden følge,
+som brugeren mærker, eller som varer ud over selve kaldet. For hver I²C-adgang afgøres det, hvad
+én fejl koster:
+- Har fejlen en følge, og er adgangen absolut og idempotent (de samme bytes fra samme
+  registeradresse), prøves den igen med et bundet antal forsøg, dér hvor følgen ellers ville opstå.
+  Det er oftest i driveren.
+- En adgang, der kun sker én gang (fx indlæsning ved boot), har ingen senere lejlighed til at
+  rette sig selv. Den skal derfor selv have forsøgene.
+- En adgang, der gentages af sig selv (poll, hjerteslag), og hvis kriterium er tid eller antal,
+  behøver ingen ekstra forsøg.
+- Forsøgene har et loft, og loftets pris i blokerende tid står ved koden (§4). Reglen ophæver
+  ikke budget-kravet nedenfor: en vedvarende fejl skal stadig eskalere.
+**Eksempler:** `drv_volctl.c` prøver en skrivning tre gange ved forbigående fejl, så én fejl ikke
+afbryder make-before-break og kører relæerne til indeks 0. `DrvEeprom_Read` prøver hver chunk tre
+gange, også ved NACK, fordi indstillingerne læses én gang ved boot, og EEPROM'en NACK'er under sin
+skrivecyklus.
+
 **En fejlet skrive-operation beviser ikke, at intet blev skrevet (0.48).** Melder driveren fejl
 efter datafasen (fx ACK-poll, timeout efter abort), kan skrivningen være landet. Har kalderen
 rollback eller atomicitet at tage hensyn til, behandles fejlen som en mulig skrivning.

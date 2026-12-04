@@ -130,9 +130,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      - reg 58 ved USB efter afbrudt S/PDIF
      - filterskift ved lukket gate
 7. **Forstudie for BTL 2.0 (#2):** ADR-udkastet ligger i kladde-PR #52 (`docs/btl2-forstudie`,
-   `adr/0001-btl-2.0-forstudie.md`). **Michael skal vælge** mellem de tre muligheder i afsnit 7.
-   Udkastet anbefaler BTL 2.0 med selvopdatering, bygget med XC32 v6.00, `-Os` og microMIPS. Første
-   skridt efter et ja er bænkpunkterne i ADR'ens afsnit 6.
+   `adr/0001-btl-2.0-forstudie.md`). **Besluttet 2026-12-04 (Michael): BTL 2.0 med selvopdatering**,
+   bygget med XC32 v6.00, `-Os` og microMIPS, og med samme app-bin som BTL 1.0. Næste skridt:
+   - PR #52 gøres klar og flettes (Michael).
+   - Bænkpunkterne i ADR'ens afsnit 6 deles i issues: microMIPS i opstarten, `coherent` under v6.00
+     og panelskiftet med TSEQ/CSEQ. Holder de ikke, er mulighed 2 (uden selvopdatering) udvejen.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
      dokumenteres, når `drv_eeprom` får timeouts.

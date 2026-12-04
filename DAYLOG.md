@@ -30,12 +30,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   `app.c` med #18's skive (tænd/sluk, AC-check, `[BOOT]`, `#0:01;`/`#0:00;`, standby i deep sleep og
   IDLE) er target-bygget (2026-12-03, `.reset` = `0xBD000200`), men endnu ikke prøvet på bænken. På
   arbejds-pc'en blokerer Defender ASR-reglen `01443614-…` nybyggede test-`.exe` (HOST-001).
-- ⚠️ **Standby har kendte fejl (#51, fra review 2026-12-03, ikke rettet):** deep sleep med aktivt,
-  ikke-blokeret link hænger, IDLE kan tabe en flanke, og der er en race før `wait`. Skal løses før
-  BNK-02.
+- ⚠️ **Standby (#51) er delvist rettet (2026-12-04, kun host):** fund 1 (deep sleep med aktivt,
+  ikke-blokeret link, også før debounce) og fund 2 (IDLE med et link, der allerede er sluppet) er
+  rettet i `4aee8ef` og `c14cd77`. **Racen før `wait` (fund 3) er ikke rettet** og skal løses før
+  BNK-02. Fund 4 (DMT i IDLE) venter på NFR-013.
 - Åbne issues: HITL #18–#26, #51 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
-  #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). **Åben PR: #50** (PRD-rettelser).
+  #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
+  2026-12-04. Der er ingen åbne PR'er.
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
@@ -43,14 +45,19 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 
 ## Næste skridt
 
-0. **I morgen (2026-12-04, hjemme, ingen bænk), i denne rækkefølge:**
-   1. Gennemlæs og flet PR #50 (punkt 2).
-   2. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1). Hjemme-pc'en kan køre hele
-      host-suiten lokalt.
-   3. Forbered bænken: en Arduino-sketch og et script til BNK-01/02 (knap, IR og 12V-link som
+0. **Næste session:**
+   1. **#51 skive C (racen før `wait`):** `DrvSysio_IdleWaitUnless(bool (*wakePending)(void))`,
+      som hæver CPU-prioriteten til 7, tjekker `s_idleWake` og callback'et (`AppIr_HasPendingFrame`)
+      og kun kører `POWER_LowPowerModeEnter(IDLE)`, når intet er vågent. Bagefter sænkes
+      prioriteten. MCC's `POWER_LowPowerModeEnter` rører ikke interrupts (`plib_power.c:74-113`).
+      **Tjek først i PIC32 FRM (power-saving)**, at et aktiveret interrupt med prioritet ≤ CPU's
+      vækker fra IDLE og fortsætter efter `WAIT` uden at hoppe til ISR'en. Host-testen kan kun
+      vise, at løkken bruger funktionen. Selve racen bevises på BNK-02.
+   2. Target-byg A+B+C med XC32 4.60 og tjek `.reset`. Tjek CI på `4aee8ef` og `c14cd77`.
+   3. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1).
+   4. Forbered bænken: en Arduino-sketch og et script til BNK-01/02 (knap, IR og 12V-link som
       stimulus, UART-oraklet som facit), så 5b/5c og #51 kan testes automatisk.
-   Andre muligheder uden bænk: #51 med TDD (rettelsen af `test_StandbyMode_ActiveUnblockedLink_IsDeepSleep`
-   og en egen sleep-primitiv), #19 (target-byg kun med XC32 4.60), punkt 8 og #2.
+   5. Ret `App2/src/app/app_uartcmd.c:76-77` ("ikke i PRD'en endnu"), nu da PR #50 er flettet.
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - #10: navnevalidering = tastaturets tegnsæt fra én tabel i `cfg/` (svc må ikke afhænge af gui);
@@ -132,6 +139,31 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (PR #50 flettet, #51 skive A og B, hjemme)
+
+- **PR #50:** Gennemlæst mod 1.0-koden og App2 på main, og der var ingen indholdsfejl. Rettet
+  (`c12d4bf`): §4.1 legacy sover kun uden `APP_LEFT_AC_ERROR` (`On_Off_Control.c:600`), og FR-1301
+  er ombrudt. Flettet af Michael.
+- **#51 med TDD:** Stederne A, B og C er aftalt. C ligger i `drv_sysio`, så host-testen kun kan vise,
+  at løkken bruger funktionen.
+  - **A (`4aee8ef`):** Et aktivt link, der ikke er blokeret, giver `APPBOOT_STANDBY_AWAKE`: ingen
+    sleep, og søgningen tænder på linket (beslutning 2026-12-04, FR-121).
+    `test_StandbyMode_ActiveUnblockedLink_IsDeepSleep` er vendt om til `…_IsAwake`. `app.c` logger
+    `[STBY] ingen sleep (link aktivt)`.
+  - **B (`c14cd77`):** IDLE læser linkets niveau efter `IdleArm` og venter ikke, hvis linket
+    allerede er sluppet. Deep sleep springes også over, når linket er aktivt på pinnen, men endnu
+    ikke debounced (INT0 er allerede lav). Var det en glitch, sover søgningen efter noise-guarden.
+  - **Beslutning 2026-12-04:** En knap, der holdes ved IDLE-armeringen, vækker ikke. Ellers tænder
+    et langt tryk på sluk enheden igen, fordi søgningen starter med "ikke trykket". Knappen skal
+    slippes og trykkes igen (CN-flanker), som 1.0's flankeadfærd. Låst fast i
+    `test_EnterStandby_Idle_ButtonHeldAtArm_StillWaits`.
+  - Host: 48 af 48 grønne. Ikke target-bygget og ikke prøvet på bænken.
+- **Bænk (BNK-02):** Tjek, at sluk med knap og derefter link fra forstærkeren under OFF giver
+  `[STBY] ingen sleep (link aktivt)` og `#0:01;`, og at et langt tryk på sluk ikke tænder igen.
+- **Hooken** blokerede `git branch -d docs/prd-2.0`, selvom claude-setup er pullet med rettelsen
+  `a7053f8`. Den installerede kopi under `~/.claude/hooks/` er ikke opdateret. Slet den lokale
+  `docs/prd-2.0` i hånden.
 
 ### 2026-12-03 (Sessionsafslutning, fuld, `feat/app2-target-build`)
 

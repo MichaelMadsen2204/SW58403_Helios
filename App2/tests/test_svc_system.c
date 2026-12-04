@@ -9,12 +9,14 @@
 #include "cfg/cfg_product.h"
 #include "mock_drv_sysio.h"
 #include "mock_drv_i2c2.h"
+#include "mock_drv_i2c3.h"
 #include "mock_drv_uart1.h"
 
 void setUp(void)
 {
     MockDrvSysio_Reset();
     MockDrvI2C2_Reset();
+    MockDrvI2C3_Reset();
     MockDrvUart1_Reset();
 }
 
@@ -195,6 +197,15 @@ void test_InitControlBus_InitsI2c2OnceWithoutTransfer(void)
     SvcSystem_InitControlBus();
     TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C2_GetInitCount());
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C2_GetCount());
+}
+
+/* MCC-004 på volumenbussen: samme fælde som på I²C2 (#19). */
+void test_InitVolumeBus_InitsI2c3OnceWithoutTransfer(void)
+{
+    SvcSystem_InitVolumeBus();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvI2C3_GetInitCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C3_GetCount());
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C2_GetInitCount());
 }
 
 /* ===================== Standby (FR-120) ===================== */
@@ -382,6 +393,7 @@ int main(void)
     RUN_TEST(test_Inputs_PassThroughDriverLevels);
     RUN_TEST(test_SetIrSource_WritesIrSourcePin);
     RUN_TEST(test_InitControlBus_InitsI2c2OnceWithoutTransfer);
+    RUN_TEST(test_InitVolumeBus_InitsI2c3OnceWithoutTransfer);
     RUN_TEST(test_EnterDeepSleep_DrainsUartThenSleeps);
     RUN_TEST(test_EnterDeepSleep_DeadTx_StillSleeps);
     RUN_TEST(test_IdleArm_DrainsUartThenArms);

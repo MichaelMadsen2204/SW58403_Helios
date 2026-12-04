@@ -12,6 +12,7 @@
 #include "app_ir.h"
 #include "drv/drv_ir_rc5.h"
 #include "drv/drv_i2c2.h"
+#include "drv/drv_i2c3.h"
 #include "drv/drv_time.h"
 #include "svc/svc_power.h"
 
@@ -46,7 +47,7 @@ void AppIr_Init(void)
 
     /* Rækkefølge (0.26 krav 3, D333 #280): DrvIrRc5_Init tænder IR-ISR'en, før guarden er wiret.
        Det er kun sikkert, fordi AppIr_Init kaldes fra APP_Initialize, hvor interrupts er slukket,
-       så ingen I²C2-transfer kan være i gang. Der må ikke startes en transfer mellem de to kald. */
+       så ingen I²C-transfer kan være i gang. Der må ikke startes en transfer mellem kaldene. */
 
     /* D333 #97: en I²C2-transfer suspenderer IR-afkodningen, så ISR'ens blokerende sampling ikke
        fryser en interruptdrevet transfer midt i en byte. drv_i2c2 kender ikke IR. */
@@ -54,6 +55,13 @@ void AppIr_Init(void)
     // og drv_ir_rc5 kender ikke hinanden; App overdrager kun en funktionspeger og fortolker intet.
     // Dækket af test_app_ir.c:test_Init_WiresI2c2BusGuardToIrSuspend.
     DrvI2C2_SetBusGuard(DrvIrRc5_SuspendDecode);
+
+    /* D333 #201: samme rodårsag på volumenbussen. Guarden tæller dybde, så de to busser kan dele
+       den. */
+    // CONVENTION-EXCEPTION: peer-driver-wiring via App-laget (§1, 0.26, som D333 #264). drv_i2c3
+    // og drv_ir_rc5 kender ikke hinanden; App overdrager kun en funktionspeger og fortolker intet.
+    // Dækket af test_app_ir.c:test_Init_WiresI2c3BusGuardToIrSuspend.
+    DrvI2C3_SetBusGuard(DrvIrRc5_SuspendDecode);
 }
 
 AppIrcmd_Action_t AppIr_Tick(const AppIrcmd_Context_t* ctx)

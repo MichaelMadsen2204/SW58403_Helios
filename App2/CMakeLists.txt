@@ -80,7 +80,7 @@ add_unity_test(test_mock_drv_ir_rc5 tests/test_mock_drv_ir_rc5.c ${MOCK_DIR}/moc
 add_unity_test(test_app_ircmd tests/test_app_ircmd.c ${SRC_DIR}/app/app_ircmd.c)
 add_unity_test(test_app_ir tests/test_app_ir.c ${SRC_DIR}/app/app_ir.c ${SRC_DIR}/app/app_ircmd.c
                ${SRC_DIR}/svc/svc_power.c ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c
-               ${MOCK_DIR}/mock_drv_ir_rc5.c ${MOCK_DIR}/mock_drv_i2c2.c)
+               ${MOCK_DIR}/mock_drv_ir_rc5.c ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_i2c3.c)
 
 # Generisk tick-debouncer (#8; genbruges af TST-57).
 add_unity_test(test_svc_debounce tests/test_svc_debounce.c ${SRC_DIR}/svc/svc_debounce.c)
@@ -88,6 +88,10 @@ add_unity_test(test_svc_debounce tests/test_svc_debounce.c ${SRC_DIR}/svc/svc_de
 # Volumen, level match og make-before-break (#9, TST-02, FR-301).
 add_unity_test(test_svc_volume tests/test_svc_volume.c ${SRC_DIR}/svc/svc_volume.c
                ${SRC_DIR}/cfg/cfg_volume.c ${MOCK_DIR}/mock_drv_volctl.c ${MOCK_DIR}/mock_drv_time.c)
+
+# Volumen-expanderne mod mock_drv_i2c3: registre, AI-bit og init-rækkefølge (#19, FR-300, §9.62).
+add_unity_test(test_drv_volctl tests/test_drv_volctl.c ${SRC_DIR}/drv/drv_volctl.c
+               ${MOCK_DIR}/mock_drv_i2c3.c)
 
 # Tryk-hold-gentagelse for volumen (#9, TST-02, FR-304).
 add_unity_test(test_app_volrepeat tests/test_app_volrepeat.c ${SRC_DIR}/app/app_volrepeat.c
@@ -111,32 +115,32 @@ add_unity_test(test_app_usbcmd tests/test_app_usbcmd.c ${SRC_DIR}/app/app_usbcmd
                ${SRC_DIR}/svc/svc_debounce.c
                ${SRC_DIR}/svc/svc_usb.c ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_name_keyboard.c ${SRC_DIR}/cfg/cfg_settings.c
                ${MOCK_DIR}/mock_drv_eeprom.c ${MOCK_DIR}/mock_drv_usbmsd.c ${MOCK_DIR}/mock_drv_sysio.c
-               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c ${MOCK_DIR}/mock_drv_dbglog.c
+               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_i2c3.c ${MOCK_DIR}/mock_drv_uart1.c ${MOCK_DIR}/mock_drv_dbglog.c
                ${MOCK_DIR}/mock_drv_time.c)
 
 # System-indgange, AC-majoritet og systemhandlinger (#13, TST-53).
 add_unity_test(test_svc_system tests/test_svc_system.c ${SRC_DIR}/svc/svc_system.c
                ${MOCK_DIR}/mock_drv_sysio.c
-               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c)
+               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_i2c3.c ${MOCK_DIR}/mock_drv_uart1.c)
 
 # AC-kontrol med begge fejlskærme og bootloader-pinnen (#13, TST-53, TST-57).
 add_unity_test(test_app_core tests/test_app_core.c ${SRC_DIR}/app/app_core.c
                ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
                ${SRC_DIR}/svc/svc_settings.c ${SRC_DIR}/cfg/cfg_name_keyboard.c ${SRC_DIR}/cfg/cfg_settings.c
                ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c
-               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c ${MOCK_DIR}/mock_drv_eeprom.c)
+               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_i2c3.c ${MOCK_DIR}/mock_drv_uart1.c ${MOCK_DIR}/mock_drv_eeprom.c)
 
 # 12V-linket: tænd, faldende flanke og blokering efter en manuel sluk (#13, TST-52).
 add_unity_test(test_app_link12v tests/test_app_link12v.c ${SRC_DIR}/app/app_link12v.c
                ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c ${SRC_DIR}/svc/svc_debounce.c
                ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c
-               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c)
+               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_i2c3.c ${MOCK_DIR}/mock_drv_uart1.c)
 
 # Boot-beslutningen efter opvågning med noise-guarden på 500 ms (#13, TST-51).
 add_unity_test(test_app_boot tests/test_app_boot.c ${SRC_DIR}/app/app_boot.c
                ${SRC_DIR}/app/app_link12v.c ${SRC_DIR}/svc/svc_system.c ${SRC_DIR}/svc/svc_power.c
                ${SRC_DIR}/svc/svc_debounce.c ${MOCK_DIR}/mock_drv_time.c ${MOCK_DIR}/mock_drv_sysio.c
-               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_uart1.c
+               ${MOCK_DIR}/mock_drv_i2c2.c ${MOCK_DIR}/mock_drv_i2c3.c ${MOCK_DIR}/mock_drv_uart1.c
                ${SRC_DIR}/app/app_ir.c ${SRC_DIR}/app/app_ircmd.c ${MOCK_DIR}/mock_drv_ir_rc5.c)
 
 # UART-testinterfacet (#11, TST-07): drivere mod mock_drv_uart1, App-modulerne mod

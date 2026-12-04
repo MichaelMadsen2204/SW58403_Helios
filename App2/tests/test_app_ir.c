@@ -17,6 +17,7 @@
 #include "mock_drv_sysio.h"
 #include "mock_drv_ir_rc5.h"
 #include "mock_drv_i2c2.h"
+#include "mock_drv_i2c3.h"
 
 #define T0_MS  1000u   /* starttid; ≠ 0, så et ændret tidsstempel kan ses */
 #define LVL    20u
@@ -34,6 +35,7 @@ void setUp(void)
     MockDrvSysio_Reset();
     MockDrvIrRc5_Reset();
     MockDrvI2C2_Reset();
+    MockDrvI2C3_Reset();
     SvcPower_Init();
     AppIr_Init();
 
@@ -387,6 +389,17 @@ void test_Init_DoesNotTransferOnI2c2(void)
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C2_GetCount());
 }
 
+/* D333 #201: volumenbussen får samme guard som kontrolbussen. */
+void test_Init_WiresI2c3BusGuardToIrSuspend(void)
+{
+    TEST_ASSERT_TRUE(MockDrvI2C3_GetBusGuard() == DrvIrRc5_SuspendDecode);
+}
+
+void test_Init_DoesNotTransferOnI2c3(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(0u, MockDrvI2C3_GetCount());
+}
+
 void test_Tick_NoFrame_ReturnsNoneAndTouchesNothing(void)
 {
     MockDrvTime_SetMs(T0_MS);
@@ -464,6 +477,8 @@ int main(void){
     RUN_TEST(test_Init_StartsIrDriverOnce);
     RUN_TEST(test_Init_WiresI2c2BusGuardToIrSuspend);
     RUN_TEST(test_Init_DoesNotTransferOnI2c2);
+    RUN_TEST(test_Init_WiresI2c3BusGuardToIrSuspend);
+    RUN_TEST(test_Init_DoesNotTransferOnI2c3);
     RUN_TEST(test_Tick_NoFrame_ReturnsNoneAndTouchesNothing);
     RUN_TEST(test_Tick_Frame_IsHandledLikeHandleFrame);
     RUN_TEST(test_Tick_StandbyOnOff_GivesPowerOn);

@@ -426,6 +426,7 @@
         <itemPath>../src/drv/drv_eeprom.h</itemPath>
         <itemPath>../src/drv/drv_es9039.h</itemPath>
         <itemPath>../src/drv/drv_i2c2.h</itemPath>
+        <itemPath>../src/drv/drv_i2c3.h</itemPath>
         <itemPath>../src/drv/drv_ir_rc5.h</itemPath>
         <itemPath>../src/drv/drv_mbexp.h</itemPath>
         <itemPath>../src/drv/drv_sysio.h</itemPath>
@@ -935,6 +936,8 @@
         <itemPath>../src/drv/drv_uart1.c</itemPath>
         <itemPath>../src/drv/drv_eeprom.c</itemPath>
         <itemPath>../src/drv/drv_i2c2.c</itemPath>
+        <itemPath>../src/drv/drv_i2c3.c</itemPath>
+        <itemPath>../src/drv/drv_volctl.c</itemPath>
       </logicalFolder>
       <logicalFolder name="f4" displayName="gui" projectFiles="true">
         <itemPath>../src/gui/gui_action_timeout.c</itemPath>

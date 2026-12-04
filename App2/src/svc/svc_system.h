@@ -50,6 +50,10 @@ void SvcSystem_SetIrSource(bool front);
  * Kaldes én gang i APP_Initialize, før første I²C2-transfer. */
 void SvcSystem_InitControlBus(void);
 
+/* Volumenbussen I²C3 (U16, U20): registrér driverens PLIB-callback (MCC-004, #19).
+ * Kaldes én gang i APP_Initialize, før første I²C3-transfer. */
+void SvcSystem_InitVolumeBus(void);
+
 /* --- Standby (FR-120). Valget mellem deep sleep og IDLE og løkken ligger i app_boot. ---
  * UART1 drænes før sleep, så den sidste linje (fx "#0:00;") er ude (PRD §4.1). */
 

@@ -8,6 +8,7 @@
 #include "svc_system.h"
 #include "drv/drv_sysio.h"
 #include "drv/drv_i2c2.h"
+#include "drv/drv_i2c3.h"
 #include "drv/drv_uart1.h"
 #include "cfg/cfg_product.h"
 
@@ -65,6 +66,7 @@ bool SvcSystem_IsOnOffButtonPressed(void)   { return DrvSysio_GetOnOffButton(); 
 bool SvcSystem_IsBootloaderRequested(void)  { return DrvSysio_GetActivateBootloader(); }
 void SvcSystem_SetIrSource(bool front)      { DrvSysio_SetIrSource(front); }
 void SvcSystem_InitControlBus(void)         { DrvI2C2_Init(); }
+void SvcSystem_InitVolumeBus(void)          { DrvI2C3_Init(); }
 void SvcSystem_SoftwareReset(void)          { DrvSysio_SoftwareReset(); }
 
 void SvcSystem_EnterDeepSleep(void)

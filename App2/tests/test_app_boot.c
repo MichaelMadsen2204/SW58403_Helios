@@ -14,6 +14,7 @@
 #include "mock_drv_sysio.h"
 #include "mock_drv_ir_rc5.h"
 #include "mock_drv_i2c2.h"
+#include "mock_drv_i2c3.h"
 #include "mock_drv_uart1.h"
 #include "app/app_ir.h"
 
@@ -25,6 +26,7 @@ void setUp(void)
     MockDrvSysio_Reset();
     MockDrvIrRc5_Reset();
     MockDrvI2C2_Reset();
+    MockDrvI2C3_Reset();
     MockDrvUart1_Reset();
     SvcPower_Init();
     s_t0 = 2000u;

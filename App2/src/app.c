@@ -236,6 +236,7 @@ void APP_Initialize(void)
 
     /* --- Service Layer --- */
     SvcSystem_InitControlBus();      /* MCC-004: før første I²C2-transfer */
+    SvcSystem_InitVolumeBus();       /* MCC-004: før første I²C3-transfer */
     if (SvcSettings_Init() != SVCSETTINGS_OK)
     {
         DrvDbglog_Puts("[BOOT] EEPROM-driver ikke klar\r\n");   /* gæld: #19 */

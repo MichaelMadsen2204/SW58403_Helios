@@ -32,7 +32,7 @@
  * Nulstil toggle-, hold- og accept-tilstanden, start drv_ir_rc5 (CN-ISR'en) og wire
  * DrvIrRc5_SuspendDecode som bus-guard i drv_i2c2. Kaldes fra APP_Initialize, hvor interrupts
  * endnu ikke er tændt, så ingen I²C2-transfer kan være i gang, før guarden er wiret.
- * I²C3 (volumenbussen) får samme guard, når drv_i2c3 kommer (gæld: #19).
+ * I²C3 (volumenbussen) får samme guard (D333 #201).
  */
 void AppIr_Init(void);
 

@@ -7,8 +7,8 @@
  * af svc_volume og cfg_volume (CONVENTIONS §1, §7).
  *
  * Seam: svc_volume kender kun denne header. På host linkes tests/mocks/mock_drv_volctl.c.
- * Target-implementationen (drv_volctl.c oven på I2C3) er ikke skrevet endnu (#9 er kun logik).
- * Headeren må ikke inkludere Harmony.
+ * drv_volctl.c ligger oven på drv_i2c3 og er selv fri for Harmony, så den testes på host mod
+ * mock_drv_i2c3 (test_drv_volctl). Headeren må ikke inkludere Harmony.
  */
 #pragma once
 
@@ -17,6 +17,7 @@
 #define DRV_VOLCTL_ADDR_LEFT   0x22u   /* U16 */
 #define DRV_VOLCTL_ADDR_RIGHT  0x23u   /* U20 */
 #define DRV_VOLCTL_REG_OUTPUT  0x84u   /* output-port 0 med autoincrement */
+#define DRV_VOLCTL_REG_CONFIG  0x8Cu   /* config-port 0 (0 = output) med autoincrement (§9.62) */
 
 typedef enum
 {
@@ -29,7 +30,22 @@ typedef enum
 {
     DRVVOLCTL_OK = 0,
     DRVVOLCTL_ERR_I2C,       /* skrivningen fejlede (NACK eller timeout); udfaldet er ukendt */
+    DRVVOLCTL_ERR_PARAM,     /* ugyldig kanal; intet er sendt */
 } DrvVolctl_Status_t;
+
+/*
+ * Sæt en kendt udgangstilstand på én kanal, og gør derefter portene til outputs (D333 #211).
+ *
+ * PCAL6524 vågner med 0xFF i både output- og config-registrene, så alle 24 ben er høj-Z. Skrives
+ * portretningen alene, som 1.0's u16InitIoExp og u20InitIoExp gør, driver benene 0xFF ud, og den
+ * kombination findes ikke i volumentabellen. Derfor skrives output-registret først, mens benene
+ * er høj-Z, og portretningen bagefter. Begge skrivninger har AI-bitten (§9.62).
+ *
+ * b1, b2 og b3 vælges af svc_volume, som ejer tabellen (CONVENTIONS §7). Fejler
+ * output-skrivningen, gøres benene ikke til outputs, for indholdet er ukendt. Synkron og bundet i
+ * tid. Kaldes fra main-loopet, efter at expanderne har fået forsyning (de mister den i standby).
+ */
+DrvVolctl_Status_t DrvVolctl_Init(DrvVolctl_Channel_t ch, uint8_t b1, uint8_t b2, uint8_t b3);
 
 /*
  * Skriv de tre relæ-bytes for én kanal i én I²C-transaktion. Synkron og bundet i tid; må kun

@@ -7,6 +7,7 @@ Kontrakt-testene til sidst læser repoets egne filer (cfg_version.h og BTL 1.0's
 Brug:  python3 tools/test_postbuild_app.py      (ctest: postbuild_app_selftest)
 """
 import contextlib
+import hashlib
 import io
 import os
 import re
@@ -54,6 +55,13 @@ TEST_TEXT = "2.0 (test 0.431 0123456)"
 TEXT_ADDR = 0x1D000300  # her ligger versionsteksten i det syntetiske image
 AUTO = object()
 
+# En syntetisk frossen bootloader: kode i boot flash og et config-ord (PRD §9.61).
+BTL_SEGMENTS = [(0x1FC00000, b"\xB0\xB1\xB2\xB3"), (0x1FC0FFC8, b"\xB9\xFE\x74\x5F")]
+BTL_HEX = make_hex(BTL_SEGMENTS)
+BTL_NAME = "btl_Helios_v1.0_271ed26.hex"
+FULL_TEST = "Helios_full_FW0.431_BTL1.0.hex"
+FULL_RELEASE = "Helios_full_FW2.0_BTL1.0.hex"
+
 
 def quiet(func, *args):
     out = io.StringIO()
@@ -63,14 +71,21 @@ def quiet(func, *args):
 
 
 class Sandbox:
-    """Temp-mappe med dist, versionsheader, BTL-kilde og genereret header.
+    """Temp-mappe med dist, versionsheader, BTL-kilde, genereret header og frossen BTL-hex.
 
     Som i et rigtigt byg kører pre-steppet først (prebuild=True), og image'et indeholder den
     versionstekst, pre-steppet skrev (image_text=AUTO). run() returnerer (exit-kode, udskrift)."""
 
     def __init__(self, tmp, hex_text=AUTO, version_h=VERSION_H, btl_c=BTL_C, state=TEST_STATE,
-                 prebuild=True, image_text=AUTO):
+                 prebuild=True, image_text=AUTO, btl_hex=BTL_HEX, btl_sha=AUTO, btl_name=BTL_NAME):
         self.state = state
+        self.release = Path(tmp) / "release"
+        self.release.mkdir()
+        if btl_hex is not None:
+            (self.release / btl_name).write_bytes(btl_hex.encode("ascii"))
+        if btl_sha is AUTO:
+            btl_sha = hashlib.sha256((btl_hex or "").encode("ascii")).hexdigest()
+        self.btl_sha = btl_sha
         self.dist = Path(tmp) / "dist"
         self.dist.mkdir()
         self.header = Path(tmp) / "cfg_version.h"
@@ -97,10 +112,14 @@ class Sandbox:
 
     def run(self, base=BASE):
         return quiet(pb.run, self.dist, base, self.header, self.btl, lambda root: self.state,
-                     self.build_header)
+                     self.build_header, self.release, self.btl_sha)
 
     def bins(self):
         return sorted(p.name for p in self.dist.iterdir() if not p.name.endswith(".hex"))
+
+    def fulls(self):
+        """Alle hex-filer i dist ud over bygget egen app-hex."""
+        return sorted(p.name for p in self.dist.glob("*.hex") if p.name != f"{BASE}.hex")
 
 
 class ParseHex(unittest.TestCase):
@@ -200,12 +219,6 @@ class Run(unittest.TestCase):
         self.assertEqual(bytes(0x1FC), data[4:0x200])  # hullet er fyldt med 0x00 som objcopy
         self.assertEqual(b"\xA0\xB1\xC2\xD3\xE4", data[0x200:0x205])
         self.assertEqual(TEST_TEXT.encode("ascii") + b"\x00", data[0x300:])
-
-    def test_groent_byg_siger_at_den_samlede_hex_mangler(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            rc, out = Sandbox(tmp).run()
-        self.assertEqual(0, rc, out)
-        self.assertIn(f"#{pb.FULL_HEX_ISSUE}", out)
 
     def test_gammel_bin_slettes_ved_groent_byg(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -482,8 +495,136 @@ class BuildText(unittest.TestCase):
             self.assertEqual([], box.bins())
 
 
+class FullHex(unittest.TestCase):
+    """Den samlede hex: den frosne BTL 1.0-hex og app-hex'en i én fil (#22, PRD §9.61, BTL-013)."""
+
+    def test_groent_byg_skriver_den_samlede_hex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            rc, out = box.run()
+            self.assertEqual(0, rc, out)
+            self.assertEqual([FULL_TEST], box.fulls())
+            full = (box.dist / FULL_TEST).read_bytes().decode("ascii")
+            app_mem, _ = pb.parse_hex((box.dist / f"{BASE}.hex").read_text(encoding="ascii"))
+        mem, errors = pb.parse_hex(full)
+        self.assertEqual([], errors)
+        btl_mem, _ = pb.parse_hex(BTL_HEX)
+        self.assertEqual({**btl_mem, **app_mem}, mem)
+        self.assertEqual(1, full.upper().count(EOF))
+        self.assertIn(FULL_TEST, out)
+
+    def test_den_samlede_hex_har_crlf_som_mplabs_egen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            box.run()
+            raw = (box.dist / FULL_TEST).read_bytes()
+        self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"))
+        self.assertTrue(raw.endswith(b"\r\n"))
+
+    def test_release_faar_releaseversionen_i_navnet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, state=RELEASE_STATE)
+            rc, out = box.run()
+            self.assertEqual(0, rc, out)
+            self.assertEqual([FULL_RELEASE], box.fulls())
+
+    def test_tekstfilen_naevner_den_samlede_hex_og_den_frosne_btl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            box.run()
+            text = (box.dist / TEST_FILES[1]).read_text(encoding="utf-8")
+        self.assertIn(FULL_TEST, text)
+        self.assertIn(BTL_NAME, text)
+
+    def assert_red(self, box, needle):
+        (box.dist / FULL_RELEASE).write_bytes(b"gammel")
+        rc, out = box.run()
+        self.assertEqual(1, rc, out)
+        self.assertIn(needle, out)
+        self.assertEqual([], box.bins())
+        self.assertEqual([], box.fulls())
+
+    def test_manglende_frossen_hex_er_fejl_og_efterlader_intet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assert_red(Sandbox(tmp, btl_hex=None), "ingen frossen")
+
+    def test_to_frosne_hex_filer_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            (box.release / "btl_Helios_v1.1_0123abc.hex").write_bytes(BTL_HEX.encode("ascii"))
+            self.assert_red(box, "præcis én")
+
+    def test_frossen_hex_med_forkert_navn_taeller_ikke(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assert_red(Sandbox(tmp, btl_name="btl_Helios_1.0.hex"), "ingen frossen")
+
+    def test_frossen_hex_med_forkert_sha_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assert_red(Sandbox(tmp, btl_sha="0" * 64), "SHA-256")
+
+    def test_frossen_hex_med_andre_linjeskift_er_fejl(self):
+        # .gitattributes holder *.hex binær. Uden den ville en checkout ændre filen.
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp)
+            path = box.release / BTL_NAME
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+            self.assert_red(box, "SHA-256")
+
+    def test_frossen_hex_med_data_uden_for_boot_flash_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = make_hex(BTL_SEGMENTS + [(0x1D100000, b"\x01")])
+            self.assert_red(Sandbox(tmp, btl_hex=bad), "uden for boot flash")
+
+    def test_ugyldig_frossen_hex_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assert_red(Sandbox(tmp, btl_hex=make_hex(BTL_SEGMENTS, eof=False)), "bootloader")
+
+    def test_tom_frossen_hex_er_fejl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assert_red(Sandbox(tmp, btl_hex=EOF + "\n"), "ingen data")
+
+    def test_roedt_app_byg_efterlader_ingen_samlet_hex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, hex_text=make_hex([(0x1D000200, b"\xA0\xB1\xC2\xD3")]))
+            self.assert_red(box, "laveste adresse")
+
+    def test_debug_byg_laver_ingen_samlet_hex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            box = Sandbox(tmp, hex_text=None)
+            rc, out = box.run(base="SW58403.X.debug")
+            self.assertEqual(0, rc, out)
+            self.assertEqual([], box.fulls())
+
+    def test_overlap_mellem_delene_er_fejl(self):
+        merged, errors = pb.merge_full_hex(BTL_HEX, make_hex([(0x1FC00002, b"\x77")]))
+        self.assertIsNone(merged)
+        self.assertTrue(any("overlap" in e for e in errors), errors)
+
+    def test_app_del_uden_indledende_ela_er_fejl(self):
+        # En ren tekstfletning: uden ELA først ville appens data arve bootloaderens sidste base.
+        app = "\n".join(GOOD_HEX.splitlines()[1:]) + "\n"
+        merged, errors = pb.merge_full_hex(BTL_HEX, app)
+        self.assertIsNone(merged)
+        self.assertTrue(any("ELA" in e for e in errors), errors)
+
+    def test_eof_med_smaa_bogstaver_fjernes_ogsaa(self):
+        merged, errors = pb.merge_full_hex(BTL_HEX.replace(EOF, EOF.lower()), GOOD_HEX)
+        self.assertEqual([], errors)
+        self.assertEqual(1, merged.upper().count(EOF))
+
+
 class RepoContract(unittest.TestCase):
     """Repoets egne filer: postbuild kan læse dem, og de er enige."""
+
+    def test_repoets_frosne_btl_hex_er_den_laaste(self):
+        path, btl_version, text, errors = pb.find_frozen_btl(pb.FROZEN_BTL_DIR, pb.FROZEN_BTL_SHA256)
+        self.assertEqual([], errors)
+        self.assertEqual("1.0", btl_version)
+        merged, errors = pb.merge_full_hex(text, GOOD_HEX)
+        self.assertEqual([], errors)
+        mem, _ = pb.parse_hex(merged)
+        # DEVCFG1 i BTL 1.0 (PRD §4.13: FWDTEN=OFF, FNOSC=SPLL, POSCMOD=HS), lille endian.
+        self.assertEqual(bytes.fromhex("B9FE745F"), bytes(mem[0x1FC0FFC8 + i] for i in range(4)))
 
     def test_repoets_header_og_btl_kilde_kan_laeses(self):
         prefix, version, errors = pb.read_naming(pb.VERSION_HEADER, pb.BTL_FILENAME_SOURCE)

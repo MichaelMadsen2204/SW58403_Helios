@@ -48,8 +48,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   Metoden ligger i `tools/btl2/` (`proevebyg.ps1`, `hexmap.py`).
 - **App2 har postbuild med hex-vagt (2026-12-04):** target-bygget danner app-bin'en ud fra
   `cfg/cfg_version.h` og afviser et forkert placeret image eller et navn, BTL 1.0 overser (FR-1101).
-  Bevist på host og i et target-byg, men bin'en er ikke installeret via BTL 1.0 på bænken. Den samlede
-  hex med den frosne BTL 1.0-hex mangler (#22).
+  Bevist på host og i et target-byg, men bin'en er ikke installeret via BTL 1.0 på bænken.
+- **Samlet hex (#22, 2026-12-04):** postbuild fletter `Helios_full_FW<version>_BTL1.0.hex` af den
+  frosne `BTL/release/btl_Helios_v1.0_271ed26.hex` og app-hex'en. Den frosne hex er låst med SHA-256.
+  Target-bygget, men ikke programmeret på et apparat. Den frosne fil er et lokalt byg og er ikke
+  sammenlignet med release-filen (se `BTL/release/README.md`). `check_btl_contract` mangler stadig.
 - **Releasenavnet er reserveret til en release (2026-12-04, Michael):** `FW58403_Ver_2.0.bin` dannes
   kun fra et rent commit med tagget `v2.0`. Alle andre byg hedder `FW58403_Ver_0.<antal commits>.bin`
   med en `.txt` ved siden af. Bænk-sticken må ikke indeholde en releasefil samtidig, for BTL 1.0
@@ -79,7 +82,13 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    4. Gjort 2026-12-04: App2's postbuild læser `cfg/cfg_version.h` og har hex-vagt (se loggen).
       Arbejds-pc'en skal have `python` og `git` på PATH, ellers bliver target-bygget rødt i pre- eller
       post-steppet. Makefilerne skal genereres igen dér (åbn projektet i MPLAB X).
-      Tilbage af §9.61: den frosne BTL 1.0-hex og den samlede hex (#22).
+      Gjort 2026-12-04: den frosne BTL 1.0-hex og den samlede hex (#22, se loggen).
+   6. **Arbejds-pc'en, #22:** sammenlign den frosne hex med release-filen (kommandoen står i
+      `BTL/release/README.md`). På bænken: chip-slet et apparat, programmér
+      `Helios_full_FW0.<n>_BTL1.0.hex` med ipecmd (`-M -OL`, BTL-013), og se `[BOOT]` på UART.
+   7. **#22, tilbage på pc'en:** `check_btl_contract` porteres fra D333 som ctest mod
+      `BTL/src/config/default/bootloader/bootloader_common.h` og `App2/src/drv/drv_sysio.c`. App2 har
+      intet `.persist`-slot endnu, så den del af D333's vagt venter, til slottet findes.
    5. På bænken bekræftes også det nye fra 2026-12-04: pre- og post-step fra MPLAB X IDE, at
       `FW58403_Ver_0.<n>.bin` installeres via BTL 1.0 (kun testfilen på sticken), og at
       `[BOOT] Helios 2.0 (test 0.<n> <commit>)` ses på UART.
@@ -181,6 +190,27 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Samlet hex med frossen BTL 1.0, #22, hjemme)
+
+- **Frossen hex:** `BTL/release/btl_Helios_v1.0_271ed26.hex` er dagens CLI-byg af `BTL/` (XC32 4.60,
+  236 613 B, SHA-256 `7afa6b93…b11d`). `BTL/src` er uændret siden `v1.0`. Release-mappen findes ikke
+  på hjemme-pc'en, så filen er ikke sammenlignet med `SW58403_BL_Ver.1.0.hex` (valgt af Michael:
+  frys nu, tjek på arbejdet).
+- **Fletningen ligger i `postbuild_app.py`** og ikke i et eget script som i D333. D333's
+  `merge_full_hex.py` låner parser og regler fra `bootloader/tools/check_btl_hex.py`, som Helios
+  ikke har. Her bruges postbuildens egen, testede parser.
+- **BTL-delen vagtes med SHA-256** i stedet for D333's områderegler, fordi BTL 1.0 ikke bygges om.
+  Desuden: præcis én fil med navneformen, alt i boot flash, app-delen begynder med ELA, intet
+  overlap, og den samlede hex er netop de to dele. Ved fejl skrives hverken bin eller samlet hex.
+- **Navn:** `Helios_full_FW<tallet fra bin-navnet>_BTL1.0.hex`, så et testbyg har major 0 også her.
+  Filen skrives med CRLF som MPLAB's egne.
+- **Bevist:** 79 Python-tests lokalt (18 nye). Target-byg fra kommandolinjen med XC32 4.60:
+  `Helios_full_FW0.293_BTL1.0.hex` på 2 846 053 B (= BTL-hex + app-hex − EOF-linjen), config-ordene
+  byte for byte som den frosne (`hexmap.py`), `.reset` = `0xBD000200`.
+- **Ikke bevist:** intet er programmeret på et apparat.
+- **Fælde i CLI-bygget:** med `NoDefaultCurrentDirectoryInExePath=1` i skallen finder `cmd /c call
+  prebuild.cmd` ikke filen (PS-006). Fjern variablen i den session, der kører `make`.
 
 ### 2026-12-04 (Testmærke i `[BOOT]`-linjen, FR-1202, hjemme)
 

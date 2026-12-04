@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-postbuild_app.py — App2's postbuild: hex-vagt og versioneret app-image (#16, FR-1101, PRD §9.61).
+postbuild_app.py — App2's postbuild: hex-vagt, versioneret app-image og samlet hex
+(#16, #22, FR-1101, PRD §9.61).
 
 Hvorfor: BTL 1.0 skriver bin-filen fra 0x9D000000 uden hegn og overser tavst en fil med et
 forkert navn. 1.0's postbuild.cmd lavede bin'en uden at se på hex'en, så et forkert placeret
 image blev forskudt eller for stort uden en fejl. Her afvises det, før der skrives en fil.
 
-Danner app-bin'en i dist-mappen ud fra App2/src/cfg/cfg_version.h og git-tilstanden.
+Danner app-bin'en og den samlede hex i dist-mappen ud fra App2/src/cfg/cfg_version.h og
+git-tilstanden.
 
 Navnepolitik (Michael, 2026-12-04): releasenavnet er reserveret til en release.
   - Release: <binFileName><firmwareVersion>.bin, fx FW58403_Ver_2.0.bin. Dannes kun, når HEAD har
@@ -36,19 +38,30 @@ Tjek (alle skal holde, ellers skrives ingen fil, og exit er 1):
     til, et testbyg indeholder teksten, og en release indeholder intet testmærke. Ellers er
     headeren forældet (git-tilstanden er ændret under bygget, eller pre-steppet har ikke kørt).
 
-Gamle bin- og tekstfiler slettes først, så et rødt byg aldrig efterlader en fil, der ligner en release
-(CONVENTIONS, "Byg-værktøjer"). Et debug-byg laver ingen fil (PS-007: MPLAB laver ingen hex dér).
+Samlet hex (#22, BTL-013): Helios_full_FW<version>_BTL<btl>.hex er den frosne BTL 1.0-hex uden sin
+EOF-record efterfulgt af app-hex'en. Config-ordene ligger kun i bootloader-hex'en, så en chip-slettet
+eller fabriksny enhed skal have begge dele i ét forløb (IPE eller ipecmd -M -OL). <version> er tallet
+fra bin'ens navn, så et testbyg også her har major 0. Tjek (ellers skrives ingen fil):
+  - Der ligger præcis én btl_Helios_v<maj>.<min>_<commit>.hex i BTL/release/, og dens SHA-256 er
+    FROZEN_BTL_SHA256. BTL 1.0 er frosset, så hashen er vagten, ikke en regel om områder.
+  - Bootloader-delen er gyldig, har data, og alt ligger i boot flash 0x1FC00000–0x1FC3FFFF.
+  - App-delen begynder med en ELA-record. Fletningen er ren tekst, så ellers ville appens første
+    data arve bootloaderens sidste base.
+  - Ingen adresse findes i begge dele, og den samlede hex parser rent med præcis én EOF.
+
+Gamle bin-, tekst- og samlede hex-filer slettes først, så et rødt byg aldrig efterlader en fil, der
+ligner en release (CONVENTIONS, "Byg-værktøjer"). Et debug-byg laver ingen fil (PS-007: MPLAB laver
+ingen hex dér).
 
 Bin'en skrives her og ikke med xc32-objcopy som i 1.0 og D333. Huller fyldes med 0x00, som
 objcopy gør, så resultatet er det samme, og det er den testede kode, der laver filen.
-
-Den samlede hex med den frosne BTL 1.0-hex (PRD §9.61) laves ikke endnu, se FULL_HEX_ISSUE.
 
 Brug (fra postbuild.cmd):
   python App2/tools/postbuild_app.py <dist-mappe> <basenavn>
   hvor <basenavn>.hex ligger i dist-mappen, og <basenavn> er ${PROJECTNAME}.${IMAGE_TYPE}.
 Exit 0 = OK, 1 = fejl (listet på stdout).
 """
+import hashlib
 import re
 import subprocess
 import sys
@@ -76,7 +89,8 @@ PHYSICAL_MASK = 0x1FFFFFFF  # KSEG0/KSEG1 -> fysisk adresse
 REC_DATA, REC_EOF, REC_ELA, REC_START = 0x00, 0x01, 0x04, 0x05
 
 DEBUG_SUFFIX = ".debug"
-STALE_PATTERNS = ("FW*_Ver_*.bin", "FW*_Ver_*.bin.tmp", "FW*_Ver_*.txt")
+STALE_PATTERNS = ("FW*_Ver_*.bin", "FW*_Ver_*.bin.tmp", "FW*_Ver_*.txt",
+                  "*_full_FW*_BTL*.hex", "*_full_FW*_BTL*.hex.tmp")
 
 # Navnepolitikken: major 0 er testbyg, og releasetagget er v<maj>.<min>.
 TEST_MAJOR = 0
@@ -88,9 +102,18 @@ SHORT_COMMIT_LEN = 7
 DIRTY_MARK = "+"
 UNKNOWN_COMMIT = "ukendt"
 
-# Navngiven undtagelse (CONVENTIONS, "Byg-værktøjer"): den samlede hex kræver den frosne
-# BTL 1.0-hex i repoet, og den kommer med #22. Fjern undtagelsen dér.
-FULL_HEX_ISSUE = 22
+# Den frosne BTL 1.0-hex til den samlede hex (#22, PRD §9.61). Filen er BTL/SW58403BL.X bygget fra
+# v1.0 (271ed26) med XC32 4.60. Hashen låser den: en anden fil, eller den samme med ændrede
+# linjeskift, afvises. Skiftes bootloaderen, skiftes fil og hash i samme commit.
+PRODUCT = "Helios"
+FROZEN_BTL_DIR = ROOT / "BTL" / "release"
+FROZEN_BTL_GLOB = f"btl_{PRODUCT}_v*.hex"
+FROZEN_BTL_SHA256 = "7afa6b932f48477fd1234100a1f78c7041c9b331cae3e16ad3a9f845e067b11d"
+_FROZEN_BTL_NAME = re.compile(rf"btl_{PRODUCT}_v([0-9]+\.[0-9]+)_[0-9a-f]{{7}}\.hex")
+
+BOOT_FLASH_START = 0x1FC00000
+BOOT_FLASH_END = 0x1FC40000  # første adresse efter boot flash (begge paneler)
+HEX_NEWLINE = "\r\n"        # som MPLAB's egne hex-filer
 
 _VERSION = re.compile(r"[0-9]+\.[0-9]+")
 
@@ -166,6 +189,66 @@ def check_image(mem):
     elif all(b == ERASED_BYTE for b in jump):
         errors.append(f"hop-ordet på {JUMP_WORD_ADDR:08X} er FFFFFFFF — BTL 1.0 starter ikke appen")
     return errors
+
+
+def find_frozen_btl(release_dir, sha256):
+    """Den frosne bootloader-hex. Returnerer (sti, BTL-version, tekst, []) eller (None, None, None, fejlliste)."""
+    def fail(message):
+        return None, None, None, [message]
+
+    release_dir = Path(release_dir)
+    wanted = f"btl_{PRODUCT}_v<maj>.<min>_<commit>.hex"
+    if not release_dir.is_dir():
+        return fail(f"ingen frossen bootloader-hex: mappen findes ikke: {release_dir}")
+    found = sorted(p for p in release_dir.glob(FROZEN_BTL_GLOB) if _FROZEN_BTL_NAME.fullmatch(p.name))
+    if not found:
+        return fail(f"ingen frossen bootloader-hex ({wanted}) i {release_dir}")
+    if len(found) > 1:
+        return fail(f"{len(found)} frosne bootloader-hex-filer i {release_dir} (skal være præcis én): "
+                    + ", ".join(p.name for p in found))
+    path = found[0]
+    raw = path.read_bytes()
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != sha256.lower():
+        return fail(f"{path.name}: SHA-256 er {actual}, ikke den låste {sha256.lower()} "
+                    f"— filen er ikke den frosne bootloader (eller linjeskiftene er ændret)")
+    return path, _FROZEN_BTL_NAME.fullmatch(path.name).group(1), raw.decode("ascii", errors="replace"), []
+
+
+def merge_full_hex(btl_text, app_text):
+    """Bootloader-hex + app-hex som én hex. Returnerer (tekst, []) eller (None, fejlliste)."""
+    btl_mem, btl_errors = parse_hex(btl_text)
+    errors = [f"bootloader-hex: {e}" for e in btl_errors]
+    if not btl_mem:
+        errors.append("bootloader-hex: ingen data")
+    outside = sorted(a for a in btl_mem if not BOOT_FLASH_START <= a < BOOT_FLASH_END)
+    if outside:
+        errors.append(f"bootloader-hex: {len(outside)} byte uden for boot flash "
+                      f"{BOOT_FLASH_START:08X}–{BOOT_FLASH_END - 1:08X} (første på {outside[0]:08X})")
+
+    app_mem, app_errors = parse_hex(app_text)
+    errors += [f"app-hex: {e}" for e in app_errors]
+    app_records = [line.strip() for line in app_text.splitlines() if line.strip()]
+    if not app_records or not app_records[0].startswith(f":020000{REC_ELA:02X}"):
+        errors.append("app-hex: første record er ikke en ELA-record (type 04)")
+
+    overlap = sorted(set(btl_mem) & set(app_mem))
+    if overlap:
+        errors.append(f"overlap: {len(overlap)} byte findes i begge dele (første på {overlap[0]:08X})")
+    if errors:
+        return None, errors
+
+    # parse_hex har vist, at bootloader-delens sidste record er dens eneste EOF.
+    btl_records = [line.strip() for line in btl_text.splitlines() if line.strip()]
+    merged = HEX_NEWLINE.join(btl_records[:-1] + app_records) + HEX_NEWLINE
+
+    mem, merged_errors = parse_hex(merged)
+    errors = [f"samlet hex: {e}" for e in merged_errors]
+    if mem != {**btl_mem, **app_mem}:
+        errors.append("samlet hex: indholdet er ikke bootloader-delen plus app-delen")
+    if errors:
+        return None, errors
+    return merged, []
 
 
 def image_bytes(mem):
@@ -265,9 +348,10 @@ def check_build_text(ident, build_header, image):
     return []
 
 
-def info_text(name, kind, reason, version, state):
+def info_text(name, kind, reason, version, state, full_name, btl_name):
     """Indholdet af tekstfilen ved siden af bin'en."""
     lines = [f"fil:      {name}",
+             f"samlet:   {full_name} (bootloader: {btl_name})",
              f"art:      {kind} ({reason})",
              f"version:  {version} (firmwareVersion, det firmwaren selv melder)"]
     if state is None:
@@ -315,13 +399,14 @@ def read_naming(version_header, btl_source):
 
 
 def run(dist_dir, base, version_header=VERSION_HEADER, btl_source=BTL_FILENAME_SOURCE,
-        git_state=read_git_state, build_header=BUILD_HEADER):
-    """Rydder, tjekker og skriver bin'en. Returnerer exit-kode (0 = OK).
+        git_state=read_git_state, build_header=BUILD_HEADER, btl_release_dir=FROZEN_BTL_DIR,
+        btl_sha256=FROZEN_BTL_SHA256):
+    """Rydder, tjekker og skriver bin'en og den samlede hex. Returnerer exit-kode (0 = OK).
 
     git_state(rod) -> GitState eller None; udskiftes af en attrap i testen."""
     dist_dir = Path(dist_dir)
     if base.lower().endswith(DEBUG_SUFFIX):
-        print("postbuild_app: debug-byg, ingen bin")
+        print("postbuild_app: debug-byg, ingen bin og ingen samlet hex")
         return 0
     if not dist_dir.is_dir():
         print(f"[FEJL] dist-mappen findes ikke: {dist_dir}")
@@ -339,35 +424,48 @@ def run(dist_dir, base, version_header=VERSION_HEADER, btl_source=BTL_FILENAME_S
         ident, policy_errors = build_identity(version, state)
         errors += policy_errors
 
+    btl_path, btl_version, btl_text, btl_errors = find_frozen_btl(btl_release_dir, btl_sha256)
+    errors += btl_errors
+
     mem = {}
+    app_text = ""
     app_hex = dist_dir / f"{base}.hex"
     if not app_hex.is_file():
         errors.append(f"hex ikke fundet: {app_hex}")
     else:
-        mem, hex_errors = parse_hex(app_hex.read_text(encoding="ascii", errors="replace"))
+        app_text = app_hex.read_text(encoding="ascii", errors="replace")
+        mem, hex_errors = parse_hex(app_text)
         errors += [f"{app_hex.name}: {e}" for e in hex_errors]
         errors += [f"{app_hex.name}: {e}" for e in check_image(mem)]
 
     image = b""
+    full_text = None
     if not errors:
         image = image_bytes(mem)
         errors += check_build_text(ident, Path(build_header), image)
+        full_text, merge_errors = merge_full_hex(btl_text, app_text)
+        errors += merge_errors
 
     if errors:
         for e in errors:
             print(f"[FEJL] {e}")
-        print(f"postbuild_app: {len(errors)} fejl, ingen bin skrevet")
+        print(f"postbuild_app: {len(errors)} fejl, ingen bin og ingen samlet hex skrevet")
         return 1
 
+    # Alt er tjekket i hukommelsen. Herfra skrives der kun, via .tmp, så en afbrudt skrivning
+    # ikke efterlader en halv fil med et leverbart navn.
     name, kind, reason = f"{prefix}{ident.file_version}.bin", ident.kind, ident.reason
+    full_name = f"{PRODUCT}_full_FW{ident.file_version}_BTL{btl_version}.hex"
+    for target, data in ((dist_dir / name, image), (dist_dir / full_name, full_text.encode("ascii"))):
+        tmp = dist_dir / f"{target.name}.tmp"
+        tmp.write_bytes(data)
+        tmp.replace(target)
     out = dist_dir / name
-    tmp = dist_dir / f"{name}.tmp"
-    tmp.write_bytes(image)
-    tmp.replace(out)
-    out.with_suffix(".txt").write_text(info_text(name, kind, reason, version, state), encoding="utf-8")
+    out.with_suffix(".txt").write_text(
+        info_text(name, kind, reason, version, state, full_name, btl_path.name), encoding="utf-8")
     print(f"postbuild_app: {out.name} ({len(image)} B, {len(mem)} B data)")
     print(f"postbuild_app: {kind} — {reason}")
-    print(f"postbuild_app: samlet hex med BTL 1.0 laves ikke endnu (#{FULL_HEX_ISSUE})")
+    print(f"postbuild_app: {full_name} ({btl_path.name} + {app_hex.name})")
     return 0
 
 

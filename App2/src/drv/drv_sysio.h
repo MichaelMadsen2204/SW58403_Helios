@@ -13,7 +13,8 @@
  *
  * En GPIO-skrivning eller -læsning kan ikke fejle, så funktionerne er void/bool (CONVENTIONS §6).
  * Indgangene returnerer det LOGISKE niveau; polariteten (aktiv lav o.l.) ejes af driveren.
- * Reset-årsagen (PRD §3.1) kommer til senere i samme modul.
+ * Reset-årsagen (PRD §3.1, §4.12): RCON læses og ryddes én gang ved opstart. Tolkningen ligger i
+ * svc_system, så den kan testes på host.
  */
 #pragma once
 
@@ -43,6 +44,40 @@ bool DrvSysio_GetIoExpInt(void);             /* IO_EXP_INT: true = aktiv (pinnen
  * Kun til AC-majoriteten ved AC-checket og gentjekket på fejlskærmen: 8 × 100 µs pr. måling.
  */
 void DrvSysio_AcSampleDelayUs(uint32_t us);
+
+/* --- Reset-årsag (PRD §4.12, WDT-005) ---
+ * RCON-bits på PIC32MZ DA (DFP 1.5.231, p32mz2064dar176.h). Headeren må ikke inkludere Harmony, så
+ * de står her som tal. drv_sysio.c tjekker dem mod _RCON_*_MASK med _Static_assert.
+ * Bit 29 hedder både HVDCORE og HVD1V8R i DFP'en. */
+#define DRVSYSIO_RCON_POR        (1u << 0)
+#define DRVSYSIO_RCON_BOR        (1u << 1)
+#define DRVSYSIO_RCON_IDLE       (1u << 2)
+#define DRVSYSIO_RCON_SLEEP      (1u << 3)
+#define DRVSYSIO_RCON_WDTO       (1u << 4)
+#define DRVSYSIO_RCON_DMTO       (1u << 5)
+#define DRVSYSIO_RCON_SWR        (1u << 6)
+#define DRVSYSIO_RCON_EXTR       (1u << 7)
+#define DRVSYSIO_RCON_CMR        (1u << 9)
+#define DRVSYSIO_RCON_DPSLP      (1u << 10)
+#define DRVSYSIO_RCON_VBAT       (1u << 16)
+#define DRVSYSIO_RCON_VBPOR      (1u << 17)
+#define DRVSYSIO_RCON_BCFGFAIL   (1u << 26)
+#define DRVSYSIO_RCON_BCFGERR    (1u << 27)
+#define DRVSYSIO_RCON_HVDCORE    (1u << 29)
+
+/* Alle årsagsbits, som ryddes efter læsningen (§4.12). Bit 30-31 er ikke med. */
+#define DRVSYSIO_RCON_CAUSE_MASK (DRVSYSIO_RCON_POR | DRVSYSIO_RCON_BOR | DRVSYSIO_RCON_IDLE        \
+                                  | DRVSYSIO_RCON_SLEEP | DRVSYSIO_RCON_WDTO | DRVSYSIO_RCON_DMTO  \
+                                  | DRVSYSIO_RCON_SWR | DRVSYSIO_RCON_EXTR | DRVSYSIO_RCON_CMR     \
+                                  | DRVSYSIO_RCON_DPSLP | DRVSYSIO_RCON_VBAT | DRVSYSIO_RCON_VBPOR \
+                                  | DRVSYSIO_RCON_BCFGFAIL | DRVSYSIO_RCON_BCFGERR                 \
+                                  | DRVSYSIO_RCON_HVDCORE)
+
+/* Læs hele RCON, gem den rå værdi, og ryd DRVSYSIO_RCON_CAUSE_MASK. Kun den første kald læser.
+ * Senere kald gør intet, for efter rydningen er årsagen væk. Kaldes først i APP_Initialize. */
+void     DrvSysio_CaptureResetCause(void);
+/* Den gemte, rå RCON (også bit 30-31). 0 før CaptureResetCause. */
+uint32_t DrvSysio_GetResetCauseRaw(void);
 
 /* --- Systemhandlinger (returnerer ikke på target) --- */
 void DrvSysio_SoftwareReset(void);           /* software-reset (FR-108: ved match på fejlskærmen) */

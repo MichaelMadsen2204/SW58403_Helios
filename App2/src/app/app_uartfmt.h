@@ -18,6 +18,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "svc/svc_system.h"   /* SvcSystem_ResetCause_t */
+
 /* 1.0's fejlsvar (PRD §10.5, `uart_control.c:334`, `:483`). Går ikke gennem fritekst-kontakten. */
 #define APPUARTFMT_TEXT_READ_ERROR    "uart read error\r\n"
 #define APPUARTFMT_TEXT_PARSE_ERROR   "uart parse error\r\n"
@@ -41,6 +43,17 @@ size_t AppUartfmt_FormatPowerStatus(char* dst, size_t cap, bool on);
  * firmwareVersion-definen, date og time er __DATE__ og __TIME__. Går gennem fritekst-kontakten. */
 size_t AppUartfmt_FormatBootLine(char* dst, size_t cap, const char* fw, const char* date,
                                  const char* time);
+
+/* FR-1202, §4.12: efter en watchdog-reset følger denne linje reset-linjen ([D333] NFR-013). */
+#define APPUARTFMT_TEXT_WDT_REBOOT    "[WDT] watchdog-reboot\r\n"
+
+/* Plads, der altid rækker til reset-linjen (den længste årsagstekst og 8 hex-cifre). */
+#define APPUARTFMT_RESET_LINE_CAP     48u
+
+/* §4.1, §4.12: "[BOOT] reset RCON=0x<8 store hex-cifre> (<årsag>)\r\n". Årsagen er "watchdog",
+ * "deep sleep", "POR", "MCLR", "software" eller "ukendt" (også for en ugyldig værdi). Den rå RCON
+ * vises altid, for tolkningen er ikke bænkbevist (BNK-04). Går gennem fritekst-kontakten. */
+size_t AppUartfmt_FormatResetLine(char* dst, size_t cap, uint32_t rcon, SvcSystem_ResetCause_t cause);
 
 /* `$8:00;`: "<fw>  -  Voltage Setting = High\r\n" eller "... = Low\r\n" (`uart_control.c:421-422`). */
 size_t AppUartfmt_FormatFwLine(char* dst, size_t cap, const char* fw, bool voltageHigh);

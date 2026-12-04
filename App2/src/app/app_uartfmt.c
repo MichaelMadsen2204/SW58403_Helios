@@ -25,6 +25,20 @@
 #define APPUARTFMT_BOOT_PREFIX       "[BOOT] " CFG_PRODUCT_NAME " "
 #define APPUARTFMT_BOOT_BUILD        "  build "
 
+/* §4.12: reset-linjen. Teksterne står i samme rækkefølge som SvcSystem_ResetCause_t. */
+#define APPUARTFMT_RESET_PREFIX      "[BOOT] reset RCON="
+#define APPUARTFMT_RESET_OPEN        " ("
+#define APPUARTFMT_RESET_CLOSE       ")"
+
+static const char* const k_resetCauseText[SVCSYSTEM_RESET_COUNT] = {
+    [SVCSYSTEM_RESET_UNKNOWN]    = "ukendt",
+    [SVCSYSTEM_RESET_WATCHDOG]   = "watchdog",
+    [SVCSYSTEM_RESET_DEEP_SLEEP] = "deep sleep",
+    [SVCSYSTEM_RESET_POWER_ON]   = "POR",
+    [SVCSYSTEM_RESET_MCLR]       = "MCLR",
+    [SVCSYSTEM_RESET_SOFTWARE]   = "software",
+};
+
 /* `$8` (1.0, `uart_control.c:421-422`). */
 #define APPUARTFMT_FW_SEP            "  -  Voltage Setting = "
 #define APPUARTFMT_VOLT_HIGH         "High"
@@ -175,6 +189,29 @@ size_t AppUartfmt_FormatBootLine(char* dst, size_t cap, const char* fw, const ch
     PutStr(&ln, date);
     PutChar(&ln, ' ');
     PutStr(&ln, time);
+    PutStr(&ln, APPUARTFMT_EOL);
+    return LineEnd(&ln);
+}
+
+size_t AppUartfmt_FormatResetLine(char* dst, size_t cap, uint32_t rcon, SvcSystem_ResetCause_t cause)
+{
+    AppUartfmt_Line_t ln;
+    char              hex[DRVDBGLOG_HEX32_LEN + 1u];
+
+    if (!LineBegin(&ln, dst, cap))
+    {
+        return 0u;
+    }
+    if (((uint32_t)cause >= (uint32_t)SVCSYSTEM_RESET_COUNT) || (k_resetCauseText[cause] == NULL))
+    {
+        cause = SVCSYSTEM_RESET_UNKNOWN;
+    }
+    (void)DrvDbglog_FormatHex32(hex, sizeof(hex), rcon);   /* kan ikke afvise: plads til "0x" + 8 */
+    PutStr(&ln, APPUARTFMT_RESET_PREFIX);
+    PutStr(&ln, hex);
+    PutStr(&ln, APPUARTFMT_RESET_OPEN);
+    PutStr(&ln, k_resetCauseText[cause]);
+    PutStr(&ln, APPUARTFMT_RESET_CLOSE);
     PutStr(&ln, APPUARTFMT_EOL);
     return LineEnd(&ln);
 }

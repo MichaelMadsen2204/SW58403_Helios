@@ -22,6 +22,26 @@
 #include "definitions.h"   /* Harmony: pin-makroer, CORETIMER_DelayUs, SYSKEY/RSWRST */
 #include <sys/kmem.h>      /* KVA0_TO_KVA1 */
 
+/* drv_sysio.h må ikke inkludere Harmony, så RCON-bitsene står der som tal. Her tjekkes de mod DFP'en. */
+_Static_assert(DRVSYSIO_RCON_POR      == _RCON_POR_MASK,      "drv_sysio: RCON.POR");
+_Static_assert(DRVSYSIO_RCON_BOR      == _RCON_BOR_MASK,      "drv_sysio: RCON.BOR");
+_Static_assert(DRVSYSIO_RCON_IDLE     == _RCON_IDLE_MASK,     "drv_sysio: RCON.IDLE");
+_Static_assert(DRVSYSIO_RCON_SLEEP    == _RCON_SLEEP_MASK,    "drv_sysio: RCON.SLEEP");
+_Static_assert(DRVSYSIO_RCON_WDTO     == _RCON_WDTO_MASK,     "drv_sysio: RCON.WDTO");
+_Static_assert(DRVSYSIO_RCON_DMTO     == _RCON_DMTO_MASK,     "drv_sysio: RCON.DMTO");
+_Static_assert(DRVSYSIO_RCON_SWR      == _RCON_SWR_MASK,      "drv_sysio: RCON.SWR");
+_Static_assert(DRVSYSIO_RCON_EXTR     == _RCON_EXTR_MASK,     "drv_sysio: RCON.EXTR");
+_Static_assert(DRVSYSIO_RCON_CMR      == _RCON_CMR_MASK,      "drv_sysio: RCON.CMR");
+_Static_assert(DRVSYSIO_RCON_DPSLP    == _RCON_DPSLP_MASK,    "drv_sysio: RCON.DPSLP");
+_Static_assert(DRVSYSIO_RCON_VBAT     == _RCON_VBAT_MASK,     "drv_sysio: RCON.VBAT");
+_Static_assert(DRVSYSIO_RCON_VBPOR    == _RCON_VBPOR_MASK,    "drv_sysio: RCON.VBPOR");
+_Static_assert(DRVSYSIO_RCON_BCFGFAIL == _RCON_BCFGFAIL_MASK, "drv_sysio: RCON.BCFGFAIL");
+_Static_assert(DRVSYSIO_RCON_BCFGERR  == _RCON_BCFGERR_MASK,  "drv_sysio: RCON.BCFGERR");
+_Static_assert(DRVSYSIO_RCON_HVDCORE  == _RCON_HVDCORE_MASK,  "drv_sysio: RCON.HVDCORE");
+
+static bool     s_resetCaptured;   /* RCON er læst og ryddet i denne boot */
+static uint32_t s_resetCauseRaw;   /* RCON, som den stod før rydningen */
+
 /* --- Udgange --- */
 
 void DrvSysio_SetDpsRelay(bool on)
@@ -92,6 +112,24 @@ void DrvSysio_AcSampleDelayUs(uint32_t us)
 #define DRVSYSIO_BTL_PATTERN      0x5048434DUL
 #define DRVSYSIO_BTL_RAM_START    KVA0_TO_KVA1(0x80000000UL)   /* ucachet alias, ingen cache-flush */
 #define DRVSYSIO_BTL_WORDS        4u
+
+/* --- Reset-årsag (PRD §4.12, WDT-005) --- */
+
+void DrvSysio_CaptureResetCause(void)
+{
+    if (s_resetCaptured)
+    {
+        return;   /* årsagen er allerede ryddet, så en ny læsning ville give 0 */
+    }
+    s_resetCauseRaw = RCON;
+    RCONCLR         = DRVSYSIO_RCON_CAUSE_MASK;   /* ellers slæber bits med ind i næste boot ([D333] §8) */
+    s_resetCaptured = true;
+}
+
+uint32_t DrvSysio_GetResetCauseRaw(void)
+{
+    return s_resetCauseRaw;
+}
 
 void DrvSysio_SoftwareReset(void)
 {

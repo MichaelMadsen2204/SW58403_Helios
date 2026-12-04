@@ -76,3 +76,7 @@ uint32_t MockDrvSysio_GetIdleArmCount(void);
 uint32_t MockDrvSysio_GetIdleWaitCount(void);
 uint32_t MockDrvSysio_GetIdleDisarmCount(void);
 bool     MockDrvSysio_IsIdleArmed(void);
+
+/* Reset-årsag (§4.12). Værdien er det, DrvSysio_GetResetCauseRaw giver (0 efter Reset). */
+void     MockDrvSysio_SetResetCauseRaw(uint32_t rcon);
+uint32_t MockDrvSysio_GetResetCaptureCount(void);   /* antal DrvSysio_CaptureResetCause-kald */

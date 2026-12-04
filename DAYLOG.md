@@ -34,6 +34,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   fund 2 (`c14cd77`) er bevist på host. Fund 3 (racen før `wait`) har fået et loft på 10 ms med et
   periodisk gentjek i IDLE (`e1c8fac`, target-only). A+B+C er target-bygget med XC32 4.60, og
   `.reset` = `0xBD000200`. Fund 4 (DMT i IDLE) venter på NFR-013.
+- **Reset-årsag (§4.12) er i koden (2026-12-04):** `[BOOT] reset RCON=0x… (<årsag>)` efter boot-linjen
+  og `[WDT] watchdog-reboot` ved DMTO/WDTO. Bevist på host og target-bygget, men ikke prøvet på bænken.
 - Åbne issues: HITL #18–#26, #51 samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
@@ -53,8 +55,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
       seed'en. Den forudsætter, at linket er aktivt og der er slukket manuelt. Genbrug
       `longrun_476.ps1` fra D333 (`tools/bench/uart/`) og følg HIL-002–006 og HIL-010. Knappen
       automatiseres ikke (besluttet 2026-12-04).
-   2. **Reset-årsag i `[BOOT]`:** boot-linjen skelner ikke deep sleep fra POR og DMT-reset, og det
-      kræver BNK-02 (PRD l. 479). Host-TDD først.
+   2. Gjort 2026-12-04: **reset-årsag i `[BOOT]`** (se loggen). Tolkningen bevises på BNK-04
+      (RCON-baseline ved kendt POR og MCLR) og bruges derefter på BNK-02.
    3. #10: navnes tegnsæt i én tabel i `cfg/`, med TDD (punkt 1).
    4. Arbejds-pc'en: `winget install --id ArduinoSA.CLI -e` og `arduino-cli core install arduino:avr`.
    5. Byg riggen (se headeren i `helios_rig.ino`), og mål strømmen i IDLE med og uden gentjekket.
@@ -140,6 +142,25 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Reset-årsag i `[BOOT]`, hjemme)
+
+- **Format (beslutning 2026-12-04):** En egen linje lige efter `[BOOT]`, fx
+  `[BOOT] reset RCON=0x00000400 (deep sleep)`. Ved DMTO/WDTO følger `[WDT] watchdog-reboot`. D333's
+  `[WDT]`-dump med DMT-registre kommer med NFR-013. PRD FR-1202 er rettet.
+- **Lagdeling:**
+  - `drv_sysio` læser RCON én gang (beskyttet mod et kald mere), gemmer den rå værdi og rydder alle
+    årsagsbits efter §4.12. Bitsene står som tal i headeren og tjekkes mod DFP'ens `_RCON_*_MASK`
+    med `_Static_assert`.
+  - `svc_system` maskerer bit 30–31 og tolker med fast prioritet: watchdog > deep sleep (DPSLP) >
+    POR/BOR > MCLR > software > ukendt.
+  - `app_uartfmt` formaterer linjen, og `app.c` kalder `SvcSystem_CaptureResetCause()` først i
+    `APP_Initialize`.
+- **Antagelse, bevises på BNK-04:** DPSLP (bit 10) står ved opvågning fra deep sleep, eventuelt sammen
+  med POR, og DPSLP afgør. Den rå værdi står altid i linjen, så bænken kan se, om tolkningen holder.
+  MCC's genererede kode rører ikke RCON.
+- **Bevis:** Host 48/48 grønne lokalt (18 nye tests i `test_svc_system`, 10 i `test_app_uartfmt`).
+  Target-bygget med XC32 4.60 og 0 warnings i egen kode, og `.reset` = `0xBD000200`.
 
 ### 2026-12-04 (PR #50 ind på branchen, Docs/ ignoreret, bænkrig, hjemme)
 

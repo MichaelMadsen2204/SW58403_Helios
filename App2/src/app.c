@@ -5,8 +5,8 @@
  * rækkefølgen og overførslen af tilstand mellem dem. Mønstret er [D333]'s app.c (SW_U3_REBUILD
  * @ fe1787d). Trinene og tiderne er Helios 1.0's (PRD §4.1).
  *
- * #18 (denne udgave): tænd og sluk med knap, IR og 12V-link, AC-check, boot-tæller, [BOOT] og
- * statuslinjerne #0:01; (ON7) og #0:00; (OFF3) på UART1 (FR-1201, FR-1202).
+ * #18 (denne udgave): tænd og sluk med knap, IR og 12V-link, AC-check, boot-tæller, [BOOT] med
+ * reset-årsag (§4.12) og statuslinjerne #0:01; (ON7) og #0:00; (OFF3) på UART1 (FR-1201, FR-1202).
  * Standby efter FR-120 (#18 5c): deep sleep eller IDLE via AppBoot_EnterStandby, når
  * boot-beslutningen er SLEEP, og når svc_power er gået fra STOPPING til STANDBY.
  * Udeladt og markeret gæld:
@@ -54,6 +54,23 @@ static void LogBootLine(void)
     if (AppUartfmt_FormatBootLine(line, sizeof line, firmwareVersion, __DATE__, __TIME__) != 0u)
     {
         DrvDbglog_Puts(line);
+    }
+}
+
+/* §4.1, §4.12: reset-årsagen lige efter [BOOT]-linjen, og [WDT]-linjen efter en watchdog-reset
+ * (FR-1202). RCON er læst og ryddet først i APP_Initialize. */
+static void LogResetCause(void)
+{
+    char                   line[APPUARTFMT_RESET_LINE_CAP];
+    SvcSystem_ResetCause_t cause = SvcSystem_GetResetCause();
+
+    if (AppUartfmt_FormatResetLine(line, sizeof line, SvcSystem_GetResetRcon(), cause) != 0u)
+    {
+        DrvDbglog_Puts(line);
+    }
+    if (cause == SVCSYSTEM_RESET_WATCHDOG)
+    {
+        DrvDbglog_Puts(APPUARTFMT_TEXT_WDT_REBOOT);
     }
 }
 
@@ -198,9 +215,13 @@ static void TrackPowerSteps(void)
 
 void APP_Initialize(void)
 {
+    /* §4.12: RCON læses og ryddes, før noget andet kan nå at tolke eller ændre den. */
+    SvcSystem_CaptureResetCause();
+
     /* --- Tværgående diagnostik (§9.44): kontakten er tændt ved boot, ellers ses [BOOT] aldrig. */
     DrvDbglog_Init(CFG_PRODUCT_DBGLOG_DEFAULT);
     LogBootLine();
+    LogResetCause();
 
     /* --- Service Layer --- */
     SvcSystem_InitControlBus();      /* MCC-004: før første I²C2-transfer */

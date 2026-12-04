@@ -248,6 +248,116 @@ void test_ResetToBootloader_CallsDriverOnce(void)
     TEST_ASSERT_EQUAL_UINT32(0u, MockDrvSysio_GetSoftwareResetCount());
 }
 
+/* ===================== Reset-årsag (§4.1, §4.12, WDT-005) ===================== */
+
+void test_CaptureResetCause_CallsDriverOnce(void)
+{
+    SvcSystem_CaptureResetCause();
+    TEST_ASSERT_EQUAL_UINT32(1u, MockDrvSysio_GetResetCaptureCount());
+}
+
+/* Bit 30-31 bærer ingen information (WDT-004, WDT-005) og maskeres væk. */
+void test_GetResetRcon_MasksBits30And31(void)
+{
+    MockDrvSysio_SetResetCauseRaw(0xC0000000u | DRVSYSIO_RCON_DPSLP | DRVSYSIO_RCON_POR);
+    TEST_ASSERT_EQUAL_HEX32(DRVSYSIO_RCON_DPSLP | DRVSYSIO_RCON_POR, SvcSystem_GetResetRcon());
+}
+
+void test_GetResetRcon_KeepsHighCauseBits(void)
+{
+    uint32_t high = DRVSYSIO_RCON_VBAT | DRVSYSIO_RCON_VBPOR | DRVSYSIO_RCON_BCFGFAIL
+                  | DRVSYSIO_RCON_BCFGERR | DRVSYSIO_RCON_HVDCORE;
+    MockDrvSysio_SetResetCauseRaw(high);
+    TEST_ASSERT_EQUAL_HEX32(high, SvcSystem_GetResetRcon());
+}
+
+void test_GetResetCause_UsesMaskedDriverValue(void)
+{
+    MockDrvSysio_SetResetCauseRaw(0x80000000u | DRVSYSIO_RCON_EXTR);
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_MCLR, SvcSystem_GetResetCause());
+}
+
+void test_ClassifyReset_Dmto_IsWatchdog(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_WATCHDOG, SvcSystem_ClassifyReset(DRVSYSIO_RCON_DMTO));
+}
+
+void test_ClassifyReset_Wdto_IsWatchdog(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_WATCHDOG, SvcSystem_ClassifyReset(DRVSYSIO_RCON_WDTO));
+}
+
+/* Watchdog vinder over alt andet: en hængning må aldrig se ud som en normal opvågning. */
+void test_ClassifyReset_WatchdogBeatsDeepSleepAndPor(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_DMTO | DRVSYSIO_RCON_DPSLP | DRVSYSIO_RCON_POR;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_WATCHDOG, SvcSystem_ClassifyReset(rcon));
+}
+
+void test_ClassifyReset_Dpslp_IsDeepSleep(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_DEEP_SLEEP, SvcSystem_ClassifyReset(DRVSYSIO_RCON_DPSLP));
+}
+
+/* Opvågning fra deep sleep kan også sætte POR (antagelse, BNK-04). DPSLP afgør. */
+void test_ClassifyReset_DeepSleepBeatsPor(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_DPSLP | DRVSYSIO_RCON_POR | DRVSYSIO_RCON_BOR;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_DEEP_SLEEP, SvcSystem_ClassifyReset(rcon));
+}
+
+void test_ClassifyReset_DeepSleepBeatsMclr(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_DPSLP | DRVSYSIO_RCON_EXTR;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_DEEP_SLEEP, SvcSystem_ClassifyReset(rcon));
+}
+
+void test_ClassifyReset_PorAndBor_IsPowerOn(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_POR | DRVSYSIO_RCON_BOR;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_POWER_ON, SvcSystem_ClassifyReset(rcon));
+}
+
+void test_ClassifyReset_BorAlone_IsPowerOn(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_POWER_ON, SvcSystem_ClassifyReset(DRVSYSIO_RCON_BOR));
+}
+
+void test_ClassifyReset_PorBeatsMclr(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_POR | DRVSYSIO_RCON_EXTR;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_POWER_ON, SvcSystem_ClassifyReset(rcon));
+}
+
+void test_ClassifyReset_Extr_IsMclr(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_MCLR, SvcSystem_ClassifyReset(DRVSYSIO_RCON_EXTR));
+}
+
+void test_ClassifyReset_MclrBeatsSoftware(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_EXTR | DRVSYSIO_RCON_SWR;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_MCLR, SvcSystem_ClassifyReset(rcon));
+}
+
+void test_ClassifyReset_Swr_IsSoftware(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_SOFTWARE, SvcSystem_ClassifyReset(DRVSYSIO_RCON_SWR));
+}
+
+void test_ClassifyReset_Zero_IsUnknown(void)
+{
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_UNKNOWN, SvcSystem_ClassifyReset(0u));
+}
+
+/* IDLE, SLEEP, CMR og de høje bits er ikke selv en årsag til, at koden startede forfra. */
+void test_ClassifyReset_OnlyNonResetBits_IsUnknown(void)
+{
+    uint32_t rcon = DRVSYSIO_RCON_IDLE | DRVSYSIO_RCON_SLEEP | DRVSYSIO_RCON_CMR
+                  | DRVSYSIO_RCON_VBAT | DRVSYSIO_RCON_HVDCORE;
+    TEST_ASSERT_EQUAL_INT(SVCSYSTEM_RESET_UNKNOWN, SvcSystem_ClassifyReset(rcon));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -278,5 +388,23 @@ int main(void)
     RUN_TEST(test_Idle_WaitWokenDisarm_PassThrough);
     RUN_TEST(test_SoftwareReset_CallsDriverOnce);
     RUN_TEST(test_ResetToBootloader_CallsDriverOnce);
+    RUN_TEST(test_CaptureResetCause_CallsDriverOnce);
+    RUN_TEST(test_GetResetRcon_MasksBits30And31);
+    RUN_TEST(test_GetResetRcon_KeepsHighCauseBits);
+    RUN_TEST(test_GetResetCause_UsesMaskedDriverValue);
+    RUN_TEST(test_ClassifyReset_Dmto_IsWatchdog);
+    RUN_TEST(test_ClassifyReset_Wdto_IsWatchdog);
+    RUN_TEST(test_ClassifyReset_WatchdogBeatsDeepSleepAndPor);
+    RUN_TEST(test_ClassifyReset_Dpslp_IsDeepSleep);
+    RUN_TEST(test_ClassifyReset_DeepSleepBeatsPor);
+    RUN_TEST(test_ClassifyReset_DeepSleepBeatsMclr);
+    RUN_TEST(test_ClassifyReset_PorAndBor_IsPowerOn);
+    RUN_TEST(test_ClassifyReset_BorAlone_IsPowerOn);
+    RUN_TEST(test_ClassifyReset_PorBeatsMclr);
+    RUN_TEST(test_ClassifyReset_Extr_IsMclr);
+    RUN_TEST(test_ClassifyReset_MclrBeatsSoftware);
+    RUN_TEST(test_ClassifyReset_Swr_IsSoftware);
+    RUN_TEST(test_ClassifyReset_Zero_IsUnknown);
+    RUN_TEST(test_ClassifyReset_OnlyNonResetBits_IsUnknown);
     return UNITY_END();
 }

@@ -36,6 +36,8 @@ static uint32_t      s_idleWaitsSinceArm;
 static uint32_t      s_idleDisarmCount;
 static bool          s_idleArmed;
 static bool          s_idleWoken;
+static uint32_t      s_resetCauseRaw;
+static uint32_t      s_resetCaptureCount;
 
 static void Record(MockDrvSysio_Pin_t pin, bool level)
 {
@@ -105,6 +107,8 @@ void MockDrvSysio_Reset(void)
     s_acDelayLastUs        = 0u;
     s_softwareResetCount   = 0u;
     s_bootloaderResetCount = 0u;
+    s_resetCauseRaw        = 0u;
+    s_resetCaptureCount    = 0u;
 }
 
 bool MockDrvSysio_GetLevel(MockDrvSysio_Pin_t pin)          { return s_level[pin]; }
@@ -163,6 +167,11 @@ void DrvSysio_AcSampleDelayUs(uint32_t us)
 
 void DrvSysio_SoftwareReset(void)          { s_softwareResetCount++; }
 void DrvSysio_ResetToBootloader(void)      { s_bootloaderResetCount++; }
+
+void     MockDrvSysio_SetResetCauseRaw(uint32_t rcon) { s_resetCauseRaw = rcon; }
+uint32_t MockDrvSysio_GetResetCaptureCount(void)      { return s_resetCaptureCount; }
+void     DrvSysio_CaptureResetCause(void)             { s_resetCaptureCount++; }
+uint32_t DrvSysio_GetResetCauseRaw(void)              { return s_resetCauseRaw; }
 
 void     MockDrvSysio_SetIdleWakeAfterWaits(uint32_t n) { s_idleWakeAfter = n; }
 uint32_t MockDrvSysio_GetDeepSleepCount(void)   { return s_deepSleepCount; }

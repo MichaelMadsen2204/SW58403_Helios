@@ -1521,9 +1521,11 @@ fejlvejene.
 **FR-1202 (boot-linjer, fri tekst gennem kontakten, §9.44):**
 - Først skrives `[BOOT] Helios <firmwareVersion>  build <__DATE__> <__TIME__>`, før noget andet,
   der kan hænge. `firmwareVersion` er den samme define, som postbuild bruger.
-- Derefter følger `[WDT]`-dumpet med den gemte RCON (se nedenfor) og ved DMTO eller WDTO linjen
-  `[WDT] watchdog-reboot`, som [D333] NFR-013.
-- Formatet på `[WDT]`-linjerne følger [D333].
+- Derefter følger `[BOOT] reset RCON=0x<8 hex-cifre> (<årsag>)` med den gemte RCON (se nedenfor).
+  Årsagen er `watchdog`, `deep sleep`, `POR`, `MCLR`, `software` eller `ukendt`, i den prioritet.
+  Ved DMTO eller WDTO følger linjen `[WDT] watchdog-reboot`, som [D333] NFR-013 (beslutning
+  2026-12-04).
+- `[WDT]`-dumpet med DMT-registrene kommer med NFR-013. Formatet på `[WDT]`-linjerne følger [D333].
 
 **Reset-årsag (WDT-005, beslutning 2026-11-27).** Legacy bruger slet ikke RCON (App og
 BTL).

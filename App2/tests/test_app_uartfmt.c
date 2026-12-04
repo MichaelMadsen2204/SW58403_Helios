@@ -126,6 +126,80 @@ void test_AppUartfmt_FormatBootLine_NullTekst_TomStrengOgNul(void)
     TEST_ASSERT_EQUAL_STRING("", line);
 }
 
+/* ======================= Reset-årsagen (§4.1, §4.12, WDT-005) ======================= */
+
+void test_AppUartfmt_FormatResetLine_DeepSleep(void)
+{
+    char line[64] = { 0 };
+    size_t n = AppUartfmt_FormatResetLine(line, sizeof(line), 0x00000400u, SVCSYSTEM_RESET_DEEP_SLEEP);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x00000400 (deep sleep)\r\n", line);
+    TEST_ASSERT_EQUAL_size_t(strlen(line), n);
+}
+
+void test_AppUartfmt_FormatResetLine_Watchdog(void)
+{
+    char line[64] = { 0 };
+    (void)AppUartfmt_FormatResetLine(line, sizeof(line), 0x00000020u, SVCSYSTEM_RESET_WATCHDOG);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x00000020 (watchdog)\r\n", line);
+}
+
+void test_AppUartfmt_FormatResetLine_PowerOn(void)
+{
+    char line[64] = { 0 };
+    (void)AppUartfmt_FormatResetLine(line, sizeof(line), 0x00000003u, SVCSYSTEM_RESET_POWER_ON);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x00000003 (POR)\r\n", line);
+}
+
+void test_AppUartfmt_FormatResetLine_Mclr(void)
+{
+    char line[64] = { 0 };
+    (void)AppUartfmt_FormatResetLine(line, sizeof(line), 0x00000080u, SVCSYSTEM_RESET_MCLR);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x00000080 (MCLR)\r\n", line);
+}
+
+void test_AppUartfmt_FormatResetLine_Software(void)
+{
+    char line[64] = { 0 };
+    (void)AppUartfmt_FormatResetLine(line, sizeof(line), 0x00000040u, SVCSYSTEM_RESET_SOFTWARE);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x00000040 (software)\r\n", line);
+}
+
+/* Den rå værdi vises altid, også når tolkningen ikke kender den (bænken afkoder selv). */
+void test_AppUartfmt_FormatResetLine_Unknown_ShowsHighBits(void)
+{
+    char line[64] = { 0 };
+    (void)AppUartfmt_FormatResetLine(line, sizeof(line), 0x2C030000u, SVCSYSTEM_RESET_UNKNOWN);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x2C030000 (ukendt)\r\n", line);
+}
+
+void test_AppUartfmt_FormatResetLine_OutOfRangeCause_IsUnknown(void)
+{
+    char line[64] = { 0 };
+    (void)AppUartfmt_FormatResetLine(line, sizeof(line), 0u, (SvcSystem_ResetCause_t)99);
+    TEST_ASSERT_EQUAL_STRING("[BOOT] reset RCON=0x00000000 (ukendt)\r\n", line);
+}
+
+void test_AppUartfmt_FormatResetLine_CapForLille_TomStrengOgNul(void)
+{
+    char line[30] = { 0 };
+    TEST_ASSERT_EQUAL_size_t(0u, AppUartfmt_FormatResetLine(line, sizeof(line), 0x400u,
+                                                             SVCSYSTEM_RESET_DEEP_SLEEP));
+    TEST_ASSERT_EQUAL_STRING("", line);
+}
+
+/* Den længste linje skal kunne være i APPUARTFMT_RESET_LINE_CAP. */
+void test_AppUartfmt_FormatResetLine_LaengsteLinje_PasserICap(void)
+{
+    char line[APPUARTFMT_RESET_LINE_CAP] = { 0 };
+    TEST_ASSERT_NOT_EQUAL(0u, AppUartfmt_FormatResetLine(line, sizeof(line), 0xFFFFFFFFu,
+                                                         SVCSYSTEM_RESET_DEEP_SLEEP));
+}
+
+void test_AppUartfmt_TextWdtReboot(void)
+{
+    TEST_ASSERT_EQUAL_STRING("[WDT] watchdog-reboot\r\n", APPUARTFMT_TEXT_WDT_REBOOT);
+}
+
 /* ============================ 1.0's tekstlinjer ============================ */
 
 void test_AppUartfmt_FormatFwLine_High(void)
@@ -202,6 +276,16 @@ int main(void)
     RUN_TEST(test_AppUartfmt_FormatBootLine_ProduktFwOgBuild);
     RUN_TEST(test_AppUartfmt_FormatBootLine_CapForLille_TomStrengOgNul);
     RUN_TEST(test_AppUartfmt_FormatBootLine_NullTekst_TomStrengOgNul);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_DeepSleep);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_Watchdog);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_PowerOn);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_Mclr);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_Software);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_Unknown_ShowsHighBits);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_OutOfRangeCause_IsUnknown);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_CapForLille_TomStrengOgNul);
+    RUN_TEST(test_AppUartfmt_FormatResetLine_LaengsteLinje_PasserICap);
+    RUN_TEST(test_AppUartfmt_TextWdtReboot);
     RUN_TEST(test_AppUartfmt_FormatFwLine_High);
     RUN_TEST(test_AppUartfmt_FormatFwLine_Low);
     RUN_TEST(test_AppUartfmt_FormatSerialLine_FireCifreEfterPraefiks);

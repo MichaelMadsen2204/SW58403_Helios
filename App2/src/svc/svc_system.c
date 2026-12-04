@@ -11,6 +11,9 @@
 #include "drv/drv_uart1.h"
 #include "cfg/cfg_product.h"
 
+/* Bit 30-31 af RCON bærer ingen information (§4.12, WDT-004, WDT-005). */
+#define SVCSYSTEM_RCON_INFO_MASK   0x3FFFFFFFu
+
 /* Antal sande samples ud af SVCSYSTEM_AC_SAMPLE_COUNT fra en AC-indgang. */
 static uint8_t CountTrueSamples(bool (*read)(void))
 {
@@ -83,3 +86,40 @@ void SvcSystem_IdleWait(void)               { DrvSysio_IdleWait(); }
 bool SvcSystem_IdleWoken(void)              { return DrvSysio_IdleWoken(); }
 void SvcSystem_IdleDisarm(void)             { DrvSysio_IdleDisarm(); }
 void SvcSystem_ResetToBootloader(void)      { DrvSysio_ResetToBootloader(); }
+
+void SvcSystem_CaptureResetCause(void)      { DrvSysio_CaptureResetCause(); }
+
+uint32_t SvcSystem_GetResetRcon(void)
+{
+    return DrvSysio_GetResetCauseRaw() & SVCSYSTEM_RCON_INFO_MASK;
+}
+
+SvcSystem_ResetCause_t SvcSystem_GetResetCause(void)
+{
+    return SvcSystem_ClassifyReset(SvcSystem_GetResetRcon());
+}
+
+SvcSystem_ResetCause_t SvcSystem_ClassifyReset(uint32_t rcon)
+{
+    if ((rcon & (DRVSYSIO_RCON_DMTO | DRVSYSIO_RCON_WDTO)) != 0u)
+    {
+        return SVCSYSTEM_RESET_WATCHDOG;
+    }
+    if ((rcon & DRVSYSIO_RCON_DPSLP) != 0u)
+    {
+        return SVCSYSTEM_RESET_DEEP_SLEEP;   /* før POR: opvågningen kan også sætte POR (BNK-04) */
+    }
+    if ((rcon & (DRVSYSIO_RCON_POR | DRVSYSIO_RCON_BOR)) != 0u)
+    {
+        return SVCSYSTEM_RESET_POWER_ON;
+    }
+    if ((rcon & DRVSYSIO_RCON_EXTR) != 0u)
+    {
+        return SVCSYSTEM_RESET_MCLR;
+    }
+    if ((rcon & DRVSYSIO_RCON_SWR) != 0u)
+    {
+        return SVCSYSTEM_RESET_SOFTWARE;
+    }
+    return SVCSYSTEM_RESET_UNKNOWN;
+}

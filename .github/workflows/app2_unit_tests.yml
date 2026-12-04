@@ -1,17 +1,22 @@
 name: App2 Unit Tests
 
 # Kører Helios 2.0's testvogn (App2/, Unity + host-gcc + vagter) ved push og pull requests, der
-# rører App2/ eller denne fil (#6). Bygger med gcc — IKKE XC32 (target bygges i MPLAB X).
+# rører App2/, BTL/src, BTL/release eller denne fil (#6). Kontraktvagten og SHA-låsen på den
+# frosne hex læser BTL/ (#22). Bygger med gcc — IKKE XC32 (target bygges i MPLAB X).
 # Samme script som lokalt: App2/tests/run_tests.ps1 (pwsh findes på ubuntu-latest).
 on:
   push:
     paths:
       - "App2/**"
+      - "BTL/src/**"
+      - "BTL/release/**"
       - "CONVENTIONS.md"
       - ".github/workflows/app2_unit_tests.yml"
   pull_request:
     paths:
       - "App2/**"
+      - "BTL/src/**"
+      - "BTL/release/**"
       - "CONVENTIONS.md"
       - ".github/workflows/app2_unit_tests.yml"
 

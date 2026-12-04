@@ -52,7 +52,11 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
 - **Samlet hex (#22, 2026-12-04):** postbuild fletter `Helios_full_FW<version>_BTL1.0.hex` af den
   frosne `BTL/release/btl_Helios_v1.0_271ed26.hex` og app-hex'en. Den frosne hex er låst med SHA-256.
   Target-bygget, men ikke programmeret på et apparat. Den frosne fil er et lokalt byg og er ikke
-  sammenlignet med release-filen (se `BTL/release/README.md`). `check_btl_contract` mangler stadig.
+  sammenlignet med release-filen (se `BTL/release/README.md`).
+- **Kontraktvagten kører (#22, 2026-12-04):** `App2/tools/check_btl_contract.py` holder `drv_sysio`'s
+  trigger (mønster, adresse, længde) op mod `BTL/src` som ctest, med selvtest. CI kører nu også ved
+  ændringer i `BTL/src/**` og `BTL/release/**`. Tjekket af `.persist` er ikke porteret, for App2 har
+  intet slot. Vagten bliver rød, hvis der kommer et, før den del er porteret.
 - **Releasenavnet er reserveret til en release (2026-12-04, Michael):** `FW58403_Ver_2.0.bin` dannes
   kun fra et rent commit med tagget `v2.0`. Alle andre byg hedder `FW58403_Ver_0.<antal commits>.bin`
   med en `.txt` ved siden af. Bænk-sticken må ikke indeholde en releasefil samtidig, for BTL 1.0
@@ -86,12 +90,10 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    6. **Arbejds-pc'en, #22:** sammenlign den frosne hex med release-filen (kommandoen står i
       `BTL/release/README.md`). På bænken: chip-slet et apparat, programmér
       `Helios_full_FW0.<n>_BTL1.0.hex` med ipecmd (`-M -OL`, BTL-013), og se `[BOOT]` på UART.
-   7. **#22, tilbage på pc'en:** `check_btl_contract` porteres fra D333 som ctest mod
-      `BTL/src/config/default/bootloader/bootloader_common.h` og `App2/src/drv/drv_sysio.c`. App2 har
-      intet `.persist`-slot endnu, så den del af D333's vagt venter, til slottet findes.
-      Tilføj samtidig `BTL/release/**` og `BTL/src/**` til `paths` i
-      `.github/workflows/app2_unit_tests.yml`. I dag udløser kun `App2/**` CI, så en ændring af den
-      frosne hex eller af `BTL/src` alene kører hverken SHA-vagten eller kontraktvagten.
+   7. Gjort 2026-12-04: `check_btl_contract` er porteret som ctest, og CI-stierne dækker `BTL/src/**`
+      og `BTL/release/**` (se loggen). **Tilbage i #22 på pc'en:** når App2 får et persistent slot
+      (reboot-loft som D333 #338), porteres slot-delen af D333's vagt samtidig (`.persist` først i
+      `kseg0_data_mem`, alignment, størrelse, magic ≠ mønster, PRD §9.60). Kommer slottet først, bliver vagten rød.
    5. På bænken bekræftes også det nye fra 2026-12-04: pre- og post-step fra MPLAB X IDE, at
       `FW58403_Ver_0.<n>.bin` installeres via BTL 1.0 (kun testfilen på sticken), og at
       `[BOOT] Helios 2.0 (test 0.<n> <commit>)` ses på UART.
@@ -193,6 +195,32 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Kontraktvagten `check_btl_contract`, #22, hjemme)
+
+- **Porteret fra D333** (`SW_U3_REBUILD/tools/check_btl_contract.py` @ `fe1787d`) til
+  `App2/tools/check_btl_contract.py` som ctest. Den sammenligner `DRVSYSIO_BTL_PATTERN`,
+  `_RAM_START` og `_WORDS` i `App2/src/drv/drv_sysio.c` med `BTL/src`.
+- **Tre forskelle fra D333:**
+  - En manglende BTL-fil giver exit 2 i stedet for at springe over (PRD §8).
+  - Mønstret læses fra `BTL_TRIGGER_PATTERN` i `BTL/src/app.c`, som er koden, der faktisk
+    sammenligner. D333 læser kun eksemplet i kommentaren i `bootloader_common.h`. Her skal de to
+    være ens, og BTL'en skal sammenligne netop de ord, appen skriver (`ramStart[0..3]`).
+  - Adressen skal stå i `KVA0_TO_KVA1(...)` på begge sider, så et cachet alias i appen giver rødt.
+- **Slot-delen (#338 i D333) er ikke porteret**, for App2 har intet `.persist`-slot. I stedet fejler
+  vagten, hvis `section(".persist")` eller `__attribute__((persistent))` dukker op i `App2/src`
+  uden for `config/`. Så kan slottet ikke komme ind uden vagten.
+- **Selvtest:** `test_check_btl_contract.py` muterer kopier af repoets filer (17 tests): hver
+  konstant på begge sider, færre sammenlignede ord, omdøbte defines, manglende filer og et slot.
+- **CI-stier:** `BTL/src/**` og `BTL/release/**` er tilføjet til `paths` i
+  `.github/workflows/app2_unit_tests.yml`, så en ændring af BTL alene kører både kontraktvagten og
+  SHA-låsen på den frosne hex.
+- **Bevist:** hele suiten lokalt på hjemme-pc'en, 52 af 52 ctest-mål grønne. Ingen firmwarekode er
+  ændret, så der er intet nyt target-byg.
+- **Ikke bevist:** #22's bænkpunkt (2.0-bin installeret via BTL 1.0, og bootloaderen aktiveret fra
+  2.0) er stadig åbent.
+- **Bemærk:** CONVENTIONS' afsnit om persistent RAM siger, at mønstret håndhæves af
+  `tools/check_btl_contract.py`. Det gælder først, når slot-delen er porteret.
 
 ### 2026-12-04 (Samlet hex med frossen BTL 1.0, #22, hjemme)
 

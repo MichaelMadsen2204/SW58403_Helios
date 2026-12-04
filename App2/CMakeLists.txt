@@ -244,3 +244,9 @@ add_test(NAME check_utf8_selftest     COMMAND ${PY} ${TOOLS}/test_check_utf8.py)
 # versionstekst (#16). Selve stepsene kører kun i target-bygget (SW58403.X/prebuild.cmd og
 # postbuild.cmd); her bevises reglerne på host.
 add_test(NAME postbuild_app_selftest  COMMAND ${PY} ${TOOLS}/test_postbuild_app.py)
+
+# FR-1101 / PRD §4.13 (#22): drv_sysio's bootloader-trigger er en kopi af BTL'ens mønster, adresse
+# og længde. Vagten læser BTL/src og fejler, hvis en fil mangler. Selvtesten muterer kopier af
+# begge sider og kræver rødt.
+add_test(NAME check_btl_contract          COMMAND ${PY} ${TOOLS}/check_btl_contract.py)
+add_test(NAME check_btl_contract_selftest COMMAND ${PY} ${TOOLS}/test_check_btl_contract.py)

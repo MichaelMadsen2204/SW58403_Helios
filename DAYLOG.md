@@ -52,6 +52,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   `0xBD000200`. Skive A2 er også på branchen: `SvcVolume_InitExpanders` sætter indeks 0 og
   portretning på begge kanaler og bruger budgettet pr. expander. Intet i `app.c` kalder volumen
   endnu (skive C), og intet er prøvet på bænken.
+- **⚠️ Kendte problemer fra firmware-review 2026-12-04, ikke rettet** (se loggen, "Sessionsafslutning"):
+  - #56: `svc_volume` kører sekvenser mod expandere, der ikke er klar. **Skal løses før skive C.**
+  - #57: `DrvEeprom_Update` (alle gem) har ingen gentagelse og intet angivet loft.
+  - `drv_volctl` prøver ikke en NACK igen, så ét glitch giver stadig failsafe til indeks 0. Det
+    strider mod CONVENTIONS §6 (0.47). Afventer Michaels afgørelse.
+  - Loftet i `svc_volume.h` ("én timeout i drv_volctl ved en fejl") er forkert efter `0aa4847`:
+    hver skrivning har nu tre forsøg à 5 ms, så `InitExpanders` kan blokere ca. 45 ms og et
+    sekvenstrin ca. 15 ms, med IR-dekodningen suspenderet imens.
 - **Robusthedsregel (Michael, 2026-12-04):** en enkelt fejllæsning må ikke give SYSTEM ERROR eller
   anden mærkbar følge, hvis et nyt forsøg kunne have løst den. `drv_volctl` og `DrvEeprom_Read` har
   derfor tre forsøg. SYSTEM ERROR-koderne havde allerede tids- eller forsøgskriterier (se loggen).
@@ -231,6 +239,40 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (Sessionsafslutning med firmware-review og ordbog, HjemmePc)
+
+- **Branch:** `feat/app2-target-build`. Sessionen lavede #54 (prøvebyg), #19 skive A og A2,
+  robusthedsreglen (CONVENTIONS §6) og USBH-012. Se posterne nedenfor.
+- **Firmware-review af `811f249..0aa4847` (13 filer i `App2/src`):** 0 kritiske, 5 advarsler,
+  5 observationer. **Ingen er rettet.** Kode læst af agenten, og jeg har efterprøvet A1, A3, A4 og O1.
+  - **A1 (hurtig rettelse, afventer ja):** blokeringsloftet i `svc_volume.h` og `drv_volctl.h`
+    passer ikke længere efter gentagelsen i `0aa4847`.
+  - **A2 (afventer Michaels afgørelse):** NACK prøves ikke igen i `drv_volctl`. En NACK koster
+    ca. 0,1 ms, så begrundelsen om overlappet holder ikke, og §6 (0.47) siger, at NACK behandles
+    som forbigående, når følgen er mærkbar.
+  - **A3 (kræver eftertanke, #56):** ingen spærre mod sekvenser, før expanderne er klar.
+  - **A4 (kræver eftertanke, #57):** `DrvEeprom_Update` har ingen gentagelse.
+  - **A5 (tests mangler):** skygge-nulstillingen i `InitExpanders` og "sætter hverken GetStatus
+    eller TakeFault" (begge i #56), `DRVI2C3_ERR_BUSY` og gentagelse på config-skrivningen i
+    `drv_volctl`, og hele skrivevejen i `drv_eeprom` (#57).
+  - **O1 (hurtig):** `drv_volctl.c:18` regner med 100 kHz. PLIB'en sætter `I2C3BRG = 87`, ca.
+    400 kHz ved 75 MHz PBCLK (tallet for PBCLK er fra en kommentar, ikke målt).
+  - **O2 (i #57):** tre NACK-forsøg uden pause dækker ikke EEPROM'ens skrivecyklus på ca. 5 ms.
+    Kommentarerne og eksemplet i CONVENTIONS §6 lover mere, end koden leverer.
+  - **O3 (hurtig):** "drv_i2c3 har ryddet bussen efter en timeout" er for stærkt. `Reinit`
+    nulstiller modulet, men der er intet 9-clock bus-clear.
+  - **O4 (i #56):** `CountFailure()` flytter `s_retryBaseMs`, også fra `InitExpanders`.
+  - **O5:** `mock_drv_i2c3` mangler `DrvI2C3_Read` og `DrvI2C3_BusRecover`, og `Read`/`WriteRead`
+    har ingen kalder i produktionskoden.
+- **Konventionshuller, agenten pegede på (ikke taget stilling til):** om lydudfald og failsafe
+  er en "brugersynlig følge" i §6's NACK-regel, loft pr. tick for en tilstandsmaskine med IR
+  suspenderet, og init-ejer for en busdriver, der kun bruges af en anden driver.
+- **Ordbog:** 9 nye opslag (AI-bit, bus-guard, død kanal, høj-Z på U16/U20, init af expanderne,
+  kontrolbussen, robusthedsreglen, skive, volumenbussen). "Budget pr. expander" er omskrevet, så
+  init tæller med, og "Vagt" henviser til bus-guard.
+- **Næste skridt:** Michael afgør A2 og de hurtige rettelser (A1, O1, O3). Derefter #56 før skive
+  C, og skive B (`drv_mbexp`) som planlagt.
 
 ### 2026-12-04 (Robusthed: gentagelse i `drv_volctl` og `DrvEeprom_Read`, HjemmePc)
 

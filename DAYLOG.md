@@ -131,8 +131,8 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      - filterskift ved lukket gate
 7. **Forstudie for BTL 2.0 (#2):** ADR-udkastet ligger i kladde-PR #52 (`docs/btl2-forstudie`,
    `adr/0001-btl-2.0-forstudie.md`). **Michael skal vælge** mellem de tre muligheder i afsnit 7.
-   Udkastet anbefaler at beholde BTL 1.0 i marken og lægge et selvtjek i app 2.0. Det valg kræver en
-   rettelse af PRD §4.13 og et nyt issue for selvtjekket.
+   Udkastet anbefaler BTL 2.0 med selvopdatering, bygget med XC32 v6.00, `-Os` og microMIPS. Første
+   skridt efter et ja er bænkpunkterne i ADR'ens afsnit 6.
 8. **Udestående fra review af PR #47:**
    - (#19) Gentjekket laver en blokerende EEPROM-læsning hvert 200 ms, mens den fejler. Loftet skal
      dokumenteres, når `drv_eeprom` får timeouts.
@@ -154,19 +154,27 @@ Noter:
 
 - **ADR-udkast i kladde-PR #52** (`docs/btl2-forstudie` fra main, `adr/0001-btl-2.0-forstudie.md`).
   Mappen hedder `adr/`, fordi `/Docs/` er ignoreret, og Windows ikke skelner mellem `docs` og `Docs`.
-- **Michaels forudsætninger:** marken nås kun med USB-stick, og BTL 2.0 skulle løse afbrudt
-  flashning, forkert image, selvopdatering og synlig version.
-- **Målt (CLI-byg af BTL med XC32 4.60, hex 236 613 byte som release-filen):**
-  - 78 248 B kode: 12 968 B i nedre alias og 65 280 B i øvre. Ét panel rummer 61 184 B.
-  - `.dinit` (`0x9FC21FB8`) og `SYS_Initialize` (`0x9FC2D80C`) ligger i øvre panel, så BTL 1.0 kan
-    ikke starte appen, mens det panel er slettet.
-  - `-Os` afvises uden PRO-licens (prøvet på en kopi i scratchpad).
+- **Spørgsmålet (præciseret af Michael):** Kan BTL 1.0 og BTL 2.0 bruge samme app-bin, så der kun
+  distribueres én fil? BTL 2.0 programmeres med PICkit på nye apparater og skal kunne opdatere sig
+  selv fra en stick. Apparater med BTL 1.0 beholder den.
+- **Svar:** Ja, når BTL 2.0 holder app-kontrakten i PRD §4.13, herunder config-ordene.
+- **Målt (CLI-byg af BTL, hex 236 613 byte som release-filen, prøvebyg på kopier i scratchpad):**
+  | Variant | Kode | Mod ét panel (61 184 B) |
+  |---|---|---|
+  | XC32 4.60 `-O2` (BTL 1.0) | 78 248 B | 17 064 B over |
+  | XC32 6.00 `-O2` | 77 208 B | 16 024 B over |
+  | XC32 6.00 `-Os` | 69 219 B | 8 035 B over |
+  | XC32 6.00 `-Os -mmicromips` | 48 628 B | 12 556 B fri |
+- **XC32 v6.00 er installeret på hjemme-pc'en** ved siden af 4.60, som stadig er den pinnede compiler
+  til App, App2 og BTL 1.0. Fra v6.00 er `-Os` gratis. 4.60 afviser `-Os` uden PRO-licens, og `-mpa`
+  findes ikke til PIC32M.
+- **Fund under v6.00:** `coherent` afvises på struct-felter i Harmony-koden (46 advarsler, bl.a.
+  FatFs' `win` og `buf`, jf. USBH-011), og BTL bygger ikke med `-Werror`.
 - **Kode læst:** BTL-010 og BTL-011 er bekræftet i BTL 1.0. Hverken BTL eller app rører `NVMBWP`.
-- **Konklusion i udkastet:** To paneler med TSEQ/CSEQ er den rigtige mekanisme, men overgangen fra
-  BTL 1.0 har et vindue med død enhed ved strømsvigt. Afbrudt flashning kan i stedet fanges af et
-  selvtjek tidligt i app 2.0, som trigger BTL 1.0. Beslutningen er åben.
-- **Ikke gjort:** Intet er prøvet på bænken. Panel-reglerne er fra Microchips dokumentation. PRD'en
-  er ikke rettet.
+- **Ikke bevist:** Intet er prøvet på bænken. microMIPS i opstarten (`BOOTISA`), `coherent` og
+  panelskiftet med TSEQ/CSEQ står som bænkpunkter i ADR'ens afsnit 6. PRD'en er ikke rettet.
+- **Mulige fælles erfaringer (afventer Michael):** v6.00 giver `-Os` gratis, men ikke `-mpa` på
+  PIC32M, og v6.00 ignorerer `coherent` på struct-felter.
 - CLI-bygget ændrede kun linjeskift i `BTL/.../configurations.xml`, og det er sat tilbage.
 
 ### 2026-12-04 (Bænkscript med browser-visning, #10's tegnsæt, hjemme)

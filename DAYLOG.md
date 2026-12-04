@@ -46,10 +46,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   blandet tilstand (opstart, vektorer, ISR'er og C-bibliotek i MIPS32, resten microMIPS) fylder
   52 009 B, så der er 9 175 B fri i ét panel. Config-ordene er byte for byte ens med BTL 1.0's.
   Metoden ligger i `tools/btl2/` (`proevebyg.ps1`, `hexmap.py`).
-- Åbne issues: HITL #18–#26, #51, #53–#55 (BTL 2.0) samt #1–#3. PR #52 (ADR 0001) er en kladde. #14 er lukket (PR #46, `app_error` udgår). PR #48
+- **App2 har postbuild med hex-vagt (2026-12-04):** target-bygget danner `FW58403_Ver_2.0.bin` ud fra
+  `cfg/cfg_version.h` og afviser et forkert placeret image eller et navn, BTL 1.0 overser (FR-1101).
+  Bevist på host og i et target-byg, men bin'en er ikke installeret via BTL 1.0 på bænken. Den samlede
+  hex med den frosne BTL 1.0-hex mangler (#22).
+- Åbne issues: HITL #18–#26, #51, #53–#55 (BTL 2.0) samt #1–#3. #14 er lukket (PR #46, `app_error` udgår). PR #48
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). PR #50 (PRD-rettelser) er flettet
-  2026-12-04. Der er ingen åbne PR'er.
+  2026-12-04. Eneste åbne PR er kladden #52 (ADR 0001).
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
@@ -67,14 +71,16 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
       Hjemme-pc'en har den allerede i `C:\Program Files\Arduino CLI\` (uden for PATH).
    3. Gjort 2026-12-04: bænkscriptet, reset-årsag i `[BOOT]` og #10's tegnsæt (se loggen).
       Reset-tolkningen bevises på BNK-04 (RCON-baseline ved kendt POR og MCLR).
-   4. Host-opgaver, hvis der ikke er bænk: App2's postbuild skal læse `cfg/cfg_version.h` (#16).
+   4. Gjort 2026-12-04: App2's postbuild læser `cfg/cfg_version.h` og har hex-vagt (se loggen).
+      Arbejds-pc'en skal have `python` på PATH, ellers bliver target-bygget rødt i post-steppet.
+      Tilbage af §9.61: den frosne BTL 1.0-hex og den samlede hex (#22).
 
 1. **Opfølgninger på host efter svarene** (se loggen 2026-12-02, "Svar på de åbne spørgsmål"):
    - Gjort 2026-12-04: #10's navnevalidering bruger tastaturets tegnsæt fra `cfg/cfg_name_keyboard`
      (`0cb3f08`), og fyldbytes efter første NUL accepteres stadig
    - Gjort: #14.2 (PR #46 flettet, #14 lukket) og #13.2, #13.3, #13.4 og #15 i PR #47. Review-fund
      0–7 er rettet, og PR #47 er flettet (`87b5a76`). Fund 8 og 9 står under punkt 8 nedenfor
-   - #16: `cfg/cfg_version.h` findes (2026-12-03). Mangler: App2's postbuild skal læse den
+   - Gjort 2026-12-04: #16, App2's postbuild læser `cfg/cfg_version.h`
 2. Gjort 2026-12-04: PR #50 er flettet til main og ind på `feat/app2-target-build` (`ff114bd`), og
    kommentaren i `app_uartcmd.c` er rettet (`e988bea`).
 3. **Target: #18 (power, IR og UART med orakel) er i gang på `feat/app2-target-build`.**
@@ -166,6 +172,34 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-04 (App2's postbuild med hex-vagt, #16 og FR-1101, hjemme)
+
+- **Omfang (Michael):** vagten nu, den samlede hex senere. PRD §9.61 kræver et postbuild som D333's,
+  så en ren kopi af 1.0's `postbuild.cmd` blev fravalgt.
+- **Nyt:** `App2/tools/postbuild_app.py` med selvtest (`postbuild_app_selftest`, 35 tests) og en tynd
+  `App2/SW58403.X/postbuild.cmd`. Post-steppet er slået til i `configurations.xml`:
+  `cmd /c call postbuild.cmd "${DISTDIR}" "${PROJECTNAME}.${IMAGE_TYPE}"`.
+- **Regler (alle skal holde, ellers skrives ingen fil):**
+  - `firmwareVersion` er `<maj>.<min>` med tal, og `binFileName` er `FW_PREFIX` i
+    `BTL/src/filenameCheck.c`. Mangler BTL-kilden, er det en fejl.
+  - Hex'en er gyldig, alle bytes ligger i `0x1D000000–0x1D1FFFFF`, og den laveste adresse er
+    `0x1D000000`.
+  - Hop-ordet på `0x1D000200` findes og er ikke `0xFFFFFFFF`. Det står ikke i FR-1101, men er
+    bindingen i §4.13, og BTL 1.0 starter ikke appen uden.
+  - Gamle `FW*_Ver_*.bin` slettes først. Et debug-byg laver ingen fil.
+- **Afvigelse fra D333:** bin'en skrives af Python-scriptet og ikke af `xc32-objcopy`, så den testede
+  kode laver filen, og projektfilen har ingen fast sti til toolchainen. Målt på App2's hex: filen er
+  byte for byte ens med `xc32-objcopy -I ihex -O binary` (905 396 B, samme SHA-256).
+- **Navngiven undtagelse:** den samlede hex laves ikke (`FULL_HEX_ISSUE = 22`). Den kræver den
+  frosne BTL 1.0-hex i repoet.
+- **Bevist:** host-suiten er grøn lokalt (50/50). Target-byg med XC32 4.60 fra kommandolinjen er
+  grønt, post-steppet danner `FW58403_Ver_2.0.bin`, og `.reset` = `0xBD000200`. En manglende
+  dist-mappe giver exit 1, og et debug-basenavn giver exit 0 uden fil.
+- **Ikke bevist:** post-steppet er ikke kørt fra MPLAB X IDE, og bin'en er ikke installeret via
+  BTL 1.0 (#22's tredje acceptkriterie).
+- `__pycache__/` er ignoreret i git. Generatoren ændrede igen kun linjeskift i
+  `configurations.xml`, og de er sat tilbage.
 
 ### 2026-12-04 (#53: prøvebyg af BTL i blandet tilstand, hjemme)
 

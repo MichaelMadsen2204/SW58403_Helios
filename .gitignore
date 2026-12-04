@@ -40,3 +40,6 @@ Desktop.ini
 
 # Kørsler fra bænkscriptet (tools/bench/uart/helios_bench.ps1)
 /tools/bench/runs/
+
+# Python-cache fra værktøjernes selvtests (App2/tools)
+__pycache__/

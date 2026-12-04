@@ -24,6 +24,10 @@ komplet ombygning (se `DAYLOG.md`).
 - **BTL:** `BTL/SW58403BL.X`, kilde i `BTL/src`. Filsystem-bootloader over USB MSD.
 - **Postbuild:** `App/SW58403.X/postbuild.cmd` danner `<binFileName><firmwareVersion>.bin`
   ud fra defines i `App/src/app.h`. Filen skal være CRLF (`.gitattributes`).
+- **Postbuild (App2):** `App2/SW58403.X/postbuild.cmd` kalder `App2/tools/postbuild_app.py`, som
+  læser `App2/src/cfg/cfg_version.h`, afviser et image uden for app-flashen eller med et navn, BTL 1.0
+  overser, og først derefter skriver bin'en (FR-1101). Kræver `python` på PATH. Reglerne har
+  host-tests (`postbuild_app_selftest`). Den samlede hex med BTL 1.0 mangler (#22).
 - **MCC-tilstand:** Den levende tilstand ligger i `<proj>.X/<proj>_default/` (`components/` +
   `mcc-config.mc4`). `*.bak*` er backups og aldrig kilde til en regenerering. BTL har ingen
   `SW58403BL.mc3`, kun en ignoreret `.bak0`.

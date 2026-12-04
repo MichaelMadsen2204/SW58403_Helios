@@ -122,6 +122,20 @@ void DrvSysio_ResetToBootloader(void)
 /* Sat af INT0 eller knappens CN under IDLE. Ryddes kun af IdleArm i main-loopen. */
 static volatile bool s_idleWake;
 
+/* #51 fund 3: et vækkende interrupt, der bliver færdigt mellem løkkens tjek og WAIT, sætter sit
+ * flag, men intet nyt interrupt vækker bagefter. IPL kan ikke lukke vinduet, for et interrupt med
+ * prioritet <= CPU'ens vækker ikke fra IDLE (PIC32 FRM DS61130F §10.4.1). En periodisk SYS_TIME-
+ * callback vækker i stedet, så løkken tjekker flagene igen. Det giver racen et loft på denne
+ * periode (før: SYS_TIME's halve periode, ca. 28,6 s). Kun i IDLE, aldrig i deep sleep. */
+#define DRV_SYSIO_IDLE_RECHECK_MS  (10U)
+
+static SYS_TIME_HANDLE s_idleRecheckTimer = SYS_TIME_HANDLE_INVALID;
+
+static void DrvSysio_IdleRecheckCb(uintptr_t context)
+{
+    (void)context;   /* NFR-010: intet arbejde. Interruptet i sig selv er vækningen */
+}
+
 static void DrvSysio_Int0Isr(EXTERNAL_INT_PIN pin, uintptr_t context)
 {
     (void)pin;
@@ -162,6 +176,10 @@ void DrvSysio_IdleArm(void)
     (void)ON_OFF_BUTTON_Get();  /* CN kører i mismatch-tilstand: læs porten, så kun en ny flanke tæller */
     EVIC_SourceStatusClear(INT_SOURCE_CHANGE_NOTICE_J);
     ON_OFF_BUTTON_InterruptEnable();
+    /* Fejler registreringen (ingen ledig SYS_TIME-plads), gælder det gamle loft. Løkken er korrekt
+       uden den, kun langsommere i racen. */
+    s_idleRecheckTimer = SYS_TIME_CallbackRegisterMS(DrvSysio_IdleRecheckCb, (uintptr_t)0,
+                                                     DRV_SYSIO_IDLE_RECHECK_MS, SYS_TIME_PERIODIC);
 }
 
 void DrvSysio_IdleWait(void)
@@ -178,6 +196,11 @@ bool DrvSysio_IdleWoken(void)
 
 void DrvSysio_IdleDisarm(void)
 {
+    if (s_idleRecheckTimer != SYS_TIME_HANDLE_INVALID)
+    {
+        (void)SYS_TIME_TimerDestroy(s_idleRecheckTimer);   /* ingen-fejlsti: fejler kun ved ugyldigt handle, som er udelukket her */
+        s_idleRecheckTimer = SYS_TIME_HANDLE_INVALID;
+    }
     ON_OFF_BUTTON_InterruptDisable();
     EVIC_ExternalInterruptDisable(EXTERNAL_INT_0);
     INTCONCLR = _INTCON_INT0EP_MASK;

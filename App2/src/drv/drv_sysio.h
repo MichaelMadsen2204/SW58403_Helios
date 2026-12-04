@@ -59,7 +59,8 @@ void DrvSysio_EnterDeepSleep(void);
 /* Armér IDLE: vækkeflaget ryddes, INT0 sættes på stigende flanke (linket slippes), og CN på
  * knappen slås til. IR-modtagerens CN styres af drv_ir_rc5. */
 void DrvSysio_IdleArm(void);
-/* Én IDLE. Vender tilbage ved ethvert interrupt, også systemets egne timere. */
+/* Én IDLE. Vender tilbage ved ethvert interrupt, også systemets egne timere og IdleArm's
+ * periodiske gentjek (højst 10 ms, #51 fund 3). */
 void DrvSysio_IdleWait(void);
 /* Sand, når INT0 eller knappens CN har fyret siden IdleArm. */
 bool DrvSysio_IdleWoken(void);

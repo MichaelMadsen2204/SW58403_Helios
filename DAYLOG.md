@@ -89,6 +89,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    7. **#22, tilbage på pc'en:** `check_btl_contract` porteres fra D333 som ctest mod
       `BTL/src/config/default/bootloader/bootloader_common.h` og `App2/src/drv/drv_sysio.c`. App2 har
       intet `.persist`-slot endnu, så den del af D333's vagt venter, til slottet findes.
+      Tilføj samtidig `BTL/release/**` og `BTL/src/**` til `paths` i
+      `.github/workflows/app2_unit_tests.yml`. I dag udløser kun `App2/**` CI, så en ændring af den
+      frosne hex eller af `BTL/src` alene kører hverken SHA-vagten eller kontraktvagten.
    5. På bænken bekræftes også det nye fra 2026-12-04: pre- og post-step fra MPLAB X IDE, at
       `FW58403_Ver_0.<n>.bin` installeres via BTL 1.0 (kun testfilen på sticken), og at
       `[BOOT] Helios 2.0 (test 0.<n> <commit>)` ses på UART.

@@ -546,13 +546,25 @@ Inputs, relæbits og tider er Helios' egne.
   inputs deler bit 6. Bit 7 (output-mute) røres ikke.
 - **FR-202 (inputskift):** Et skift er altid en transition-mute i `svc_mute` og blokerer
   aldrig (NFR-011).
-  - Er det gamle eller det nye input analogt, mutes der efter §9.11. Ved digital → digital
-    springes det analoge mute over, men holdet gælder stadig.
-  - Holdet varer 2000 ms, hvis niveauet er over 0 eller inputtet er AV, og ellers 200 ms.
+  - Er det gamle eller det nye input analogt, kører sekvensen herunder (§9.11). Det nye relæ
+    lukkes **før** holdet, så indgangsservoen arbejder, mens niveauet er 0:
+    1. Niveauet sættes til indeks 0.
+    2. Alle input-relæer åbnes, og DAC-kanalen mutes på et digitalt input. Derefter ventes
+       20 ms (legacy's blokerende ventetid som en tilstand), så det gamle og det nye relæ
+       ikke overlapper.
+    3. −6 dB sættes, det nye input-relæ lukkes, DAC'en vælges ved et digitalt input (FR-203),
+       og volumen-konteksten for det nye input gemmes.
+    4. Holdet løber med relæet lukket.
+    5. Når holdet udløber, skrives niveauet for det nye input (`curLvl` eller AV).
+  - Ved digital → digital springes trin 1 og 2 over, og relæet bliver stående. Holdet gælder
+    stadig.
+  - Holdet varer 2000 ms, hvis niveauet er over 0 eller inputtet er AV, og ellers 200 ms
+    (TIM-08).
   - Under holdet ignoreres volumentrin.
-  - Når holdet udløber, unmutes der kun, hvis niveauet er over 0 eller inputtet er AV, og
-    der ikke er user-mute.
-  - Legacy's blokerende ventetid på 20 ms bliver en tilstand.
+  - Når holdet udløber, skrives niveauet kun, hvis niveauet er over 0 eller inputtet er AV,
+    og der ikke er user-mute. Under user-mute lukkes relæet stadig i trin 3, så servoen er
+    faldet til ro, når der unmutes.
+  - Kan relæet eller −6 dB ikke skrives i trin 3, skrives niveauet ikke (NFR-005).
 - **FR-203 (DAC-sekvens ved digitalt skift):** står i §4.6.
 - **FR-204 (−6 dB):** Relæet er til på input 4 og 5.
 - **FR-206 (persistens):** Input gemmes efter §9.8 på adressen `0x00` (§4.11).
@@ -624,7 +636,7 @@ _Område 3._ [D333]-løsningen er `drv_volctl` og `svc_volume` (§8).
   - Mute åbner input-relæerne. Ved digital → digital bruges DAC-kanal-mute i stedet
     (`:259-271`).
   - Output-mute-bitten bruges kun i power-sekvenserne. [D333: niveau til 0, derefter
-    relæ-mute.] 2.0 følger [D333]'s rækkefølge (§9.11).
+    relæ-mute.] 2.0 muter med niveau 0 og lader input-relæet stå (§9.11).
 - **Menu:**
   - Når menuen åbnes, mutes der (`app.c:107-116`).
   - Når menuen lukkes, skrives niveauet igen, og der unmutes, hvis niveauet er over 0 eller
@@ -686,9 +698,10 @@ grænser og tider er Helios' egne.
 - **FR-305 (mute og volumentrin):**
   - Vol-op fra 0 eller fra user-mute unmuter. Vol-ned unmuter aldrig.
   - Niveau 0 på et input, der ikke er AV, giver auto-mute. Det er ikke en user-mute, og
-    mute-knappen deaktiveres.
+    mute-knappen deaktiveres. Om input-relæerne åbnes ved auto-mute, er ikke afgjort (§11.8).
 - **FR-310 (user-mute):** Mute kan kun slås til og fra, når niveauet er over 0 eller
-  inputtet er AV. Sekvensen følger §9.11.
+  inputtet er AV. Mute sætter niveauet til 0 uden at røre input-relæerne, og unmute
+  gendanner niveauet (§9.11).
 - **FR-314 (menu):**
   - Når menuen åbnes, mutes der.
   - Når menuen lukkes, skrives niveauet igen, og der unmutes, hvis niveauet er over 0 eller
@@ -1701,7 +1714,7 @@ IR-poll-vinduet ved opvågning (500 ms, `IR_control.c:34`) udgår i 2.0 og har i
 | ID | Parameter | Værdi | Reference |
 |---|---|---|---|
 | TIM-04 | ON-trin 5, stabilisering (D333 `T_STAB`: 21/31 s) | 18 000 ms, phono 23 000 ms | `On_Off_Control.c:1028-1029` |
-| TIM-08 | Inputskift: mute-hold kort / langt (D333: 200 / 2000 ms) | 200 / 2000 ms | `MB_IOexp_U26_Control.c:479` |
+| TIM-08 | Inputskift: hold kort / langt med lukket relæ (D333: 200 / 2000 ms) | 200 / 2000 ms | `MB_IOexp_U26_Control.c:479`. Måles i BNK-07 (§9.11) |
 | TIM-09 | Make-before-break: venten pr. skrivning (D333: 1 ms pr. fase) | 2 ms × 6 skrivninger | `Level_Control.c:133-164` |
 | TIM-10 | `T_IO_POLL`, poll af status-expanderne ved hændelse (D333 `T_AMP_POLL`: 50 ms) | 50 ms | FR-403, D333 `SVCAMP_T_POLL_MS`. 1.0 læser, når INT er lav, uden et fast interval (`MB_IOexp_U26_Control.c:203-212`) |
 | TIM-13 | `T_POLL_IDLE_STOP`, stop efter sidste INT (D333: 400 ms) | 400 ms | FR-403. Findes ikke i 1.0 |
@@ -1842,7 +1855,7 @@ op er Helios-specifikke.
 | BNK-04 | RCON-baseline ved en kendt POR og en kendt MCLR | Relæ eller manuel. Boot-linjen | §4.12 |
 | BNK-05 | Watchdog og reboot-loft | `$W:01;`–`$W:04;`. `[WDT]`-linjen og `$C:01;` (E41, E42) | NFR-013 |
 | BNK-06 | Fejlveje: E13 og E21–E24 | `$N` og `$I`. `$C:00;` og SYSTEM ERROR-skærmen. Hvordan en låst bus fremkaldes, fastlægges i testplanen | FR-830, §6 |
-| BNK-07 | Mute: ventetiden efter niveau 0 og efter relæerne | Måling | §9.11 |
+| BNK-07 | Mute: ventetiden efter niveau 0, dæmpningen ved indeks 0 med lukket input-relæ og servoens indsvingningstid efter et DC-spring | Måling | §9.11, TIM-08 |
 | BNK-08 | IR-spam under volumenskift | IR fra Arduino. UART | §9.12 |
 | BNK-09 | User-mute holder ved skift til S/PDIF | IR fra Arduino. UART og måling af stilhed | §9.13 |
 | BNK-10 | Phono gendannes uden DAC-modul | Manuel, Helios med kun phono-modul | §9.14 |
@@ -1855,6 +1868,7 @@ op er Helios-specifikke.
 | BNK-17 | EEPROM-endurance | Som [D333] | FR-1001 |
 | BNK-18 | VBUS-overvågning | En last, som Arduinoen kobler på VBUS via et relæ, så PTC'en udløser og kommer igen. `[USB]`-linjerne for fald og genkomst | FR-1304 |
 | BNK-19 | Fs følger kilden uden inputskift | Fs skiftes på USB- og S/PDIF-kilden uden at skifte input, også efter en tur på et analogt input. Den viste Fs skal følge kilden inden for TIM-80. UART-oraklet for Fs fastlægges i testplanen. I 1.0 viser `IO_EXP_INT`-niveauet, om INT hænger lav | §9.63, FR-403, FR-406 |
+| BNK-20 | DC ved indkobling med en rigtig kilde | Cd-afspiller og streamer som kilde. Audio Precision har en trafo i udgangen og viser ikke problemet. DC-koblet scope på udgangen ved inputskift, user-mute og unmute, vol-op fra 0, menu ind og ud og tænding. Sammenlignes med 1.0. En generator med DC-offset giver et gentageligt spring, og Arduinoen kan sende IR for mute og inputskift med UART som tidsstempel | §9.11, FR-202, FR-310 |
 
 ---
 
@@ -1965,19 +1979,43 @@ adfærd, er markeret **(adfærd)**.
       for tabellen og skriver tilfældige relæ-bytes (kode læst, ikke set på bænken).
     - **2.0:** Alle veje har loft ved 84, som den analoge vej og vejen med digital gain
       (`:52-55`, `:68-72`).
-11. **(adfærd) Mute sætter niveauet til 0 før relæerne** (beslutning 2026-11-27).
+11. **(adfærd) Mute er niveau 0, og input-relæet står lukket, mens indgangsservoen falder til
+    ro** (beslutning 2026-12-16, Michael, #60).
+    - **Problemet:** En kilde kan have en lille DC på udgangen. Når et input-relæ lukker,
+      skal indgangsservoen trække den på plads, og det tager tid. Skrives niveauet lige
+      efter, kommer DC-springet igennem.
     - **Legacy:** Mute åbner kun input-relæerne, og ved digitalt input mutes DAC-kanalen
-      også. Volumenrelæerne bliver stående (`MB_IOexp_U26_Control.c:230-271`).
-    - **2.0:** [D333]'s `svc_mute` (FR-311) genbruges med Helios' aktuatorer:
-      - **Mute:** Niveauet sættes til 0, og derefter åbnes input-relæerne og mutes
-        DAC-kanalen som i legacy.
-      - **Unmute:** Relæerne lukkes, og derefter gendannes niveauet.
+      også. Volumenrelæerne bliver stående (`MB_IOexp_U26_Control.c:230-271`). Ved et
+      inputskift lukkes det nye relæ først, når mute-vinduet udløber, og niveauet skrives
+      lige efter (`:547-555`). Det nye input møder derfor det gamle inputs relæ-indeks, og
+      servoen får ingen tid.
+    - **2.0:**
+      - **User-mute (front og IR):** Niveauet sættes til 0. Input-relæerne røres ikke. På et
+        digitalt input mutes DAC-kanalen også (§9.13). Unmute gendanner niveauet.
+      - **Inputskift:** Det nye relæ lukkes før holdet, og niveauet skrives, når holdet
+        udløber (FR-202).
+      - **Fejl:** Kan niveau 0 ikke skrives, åbnes input-relæerne (NFR-005, §9.32).
       - Output-mute-bitten (U26 bit 7) bruges stadig kun i power-sekvenserne.
-    - **Begrundelse:** På [D333] beskytter rækkefølgen udgangsrelæerne i en integreret
-      forstærker. Helios er en forforstærker, så formålet er ikke det samme. Rækkefølgen
-      vælges alligevel, fordi den er bænkbevist på [D333], og Michael ikke ser nogen ulempe.
-    - **Tider:** Ventetiderne efter niveau 0 og efter relæerne skal bænktestes på Helios.
-      [D333] bruger 3 ms og 15 ms (TIM-06, TIM-07).
+    - **Udvej, hvis indeks 0 ikke dæmper nok** (aftalt 2026-12-16, Michael). Måles i BNK-07:
+      - **Mute:** Niveauet sættes til 0, og derefter åbnes input-relæerne.
+      - **Unmute:** Input-relæet lukkes, og et hold som ved inputskift (TIM-08) løber med
+        relæet lukket. Når holdet udløber, skrives niveauet (`curLvl` eller AV). Niveauet
+        KAN rampes op i stedet for at blive skrevet i ét trin.
+      - Under holdet kan kilden høres svagt, og det er accepteret. Input-relæets mekaniske
+        lyd giver brugeren respons med det samme, selv om niveauet først kommer efter holdet.
+
+      Inputskiftet (FR-202) er det samme i begge udfald.
+    - **Ikke afgjort:** input-relæerne ved niveau 0 (§11.8) samt menu-mute og tænding
+      (§11.9). Indtil da gælder FR-305 og FR-314, som de står.
+    - **Forhold til [D333]:** `svc_mute` (FR-311) genbruges som tilstandsmaskine, men
+      rækkefølgen afviger. [D333] sætter niveauet til 0 og åbner derefter relæet, fordi det
+      beskytter udgangsrelæerne i en integreret forstærker. Helios er en forforstærker, og
+      her vejer servoens tid tungest.
+    - **Tider:** Holdet (TIM-08) er servoens tid. De 2000 ms er legacy's tal og skal
+      begrundes med en måling af servoens indsvingningstid. Ventetiden efter niveau 0 er
+      [D333]'s 3 ms (TIM-06). Begge måles på Helios (BNK-07).
+    - **Bænktest:** BNK-07 og BNK-20. Forudsætningen for user-mute med lukket relæ er, at
+      indeks 0 dæmper nok. Gør den ikke det, gælder udvejen ovenfor.
 12. **Ingen IR-guard under make-before-break** (beslutning 2026-11-27), som [D333] §9.19.
     - **Legacy:** IR-interruptet er slået fra under hele volumensekvensen, ca. 12 ms
       (`Level_Control.c:126`, `:165`).
@@ -2005,7 +2043,7 @@ adfærd, er markeret **(adfærd)**.
       `svc_dac`'s valg af input efterlader kanalen mutet. [D333's `SvcDac_SelectInput`
       unmuter selv efter S/PDIF-sekvensen (`svc_dac.c:250-251`), og `svc_mute` muter ikke DAC'en
       igen. Det er harmløst på D333, hvor user-mute er udgangsrelæet (`DrvU21_SetMuteRelay`). I
-      Helios muter user-mute med input-relæer og DAC-kanal (§9.11), så unmuten fjernes fra
+      Helios muter user-mute med niveau 0 og DAC-kanal (§9.11), så unmuten fjernes fra
       `svc_dac` (tjekket mod `origin/main` `fe1787d` 2026-11-30).]
     - **Bænktest:** mute, skift til et S/PDIF-input og mål, at der er stille. Den kan
       automatiseres med en Arduino som IR-kilde og UART som orakel.
@@ -2870,6 +2908,15 @@ adfærd, er markeret **(adfærd)**.
    - ~~Pull-up.~~ **Afgjort 2026-11-27:** Der er ingen ekstern pull-up. MCU'ens interne pull-up
      skal være slået til i MCC. App og BTL 1.0 gør det allerede (`CNPUASET = 0x20U`,
      `plib_gpio.c:70` i begge) (§4.13).
+8. **Input-relæerne ved niveau 0** (#60, §9.11, FR-305). Skal de åbnes ved auto-mute, eller
+   skal de blive lukket som ved user-mute? Afventer målingen af dæmpningen ved indeks 0
+   (BNK-07).
+   - Bliver de lukket, flytter relæerne sig kun ved inputskift, tænd/sluk og fejl.
+   - Åbnes de, lukkes de igen ved vol-op fra 0. DC'en er da meget dæmpet ved indkoblingen,
+     og servoen arbejder, mens der skrues op.
+9. **Menu-mute og tænding** (#60, §9.11). Følger menu-mute (FR-314) user-mute med niveau 0 og
+   lukket relæ? Får tændingen samme hold mellem lukning af input-relæet og skrivning af
+   startniveauet?
 
 ---
 

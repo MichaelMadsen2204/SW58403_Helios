@@ -29,3 +29,6 @@ Desktop.ini
 
 # Host-test-byggeoutput for App2 (#6)
 /App2/tests/build/
+
+# Kørsler fra bænkscripterne (tools/bench/uart/)
+/tools/bench/runs/

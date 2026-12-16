@@ -58,6 +58,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   - Et sekvenstrin i `svc_volume` kan nu blokere op til 15 ms (tre forsøg à 5 ms) og
     `InitExpanders` ca. 45 ms, med IR-dekodningen suspenderet imens. Loftet står ved koden, men
     det er ikke vurderet, om 15 ms pr. tick er acceptabelt.
+- **⚠️ Koden følger ikke PRD'en for mute og inputskift (2026-12-16, #60):** PRD §9.11, FR-202 og
+  FR-310 er rettet (`98564b8`): mute er niveau 0 med lukket input-relæ, og ved inputskift lukkes
+  det nye relæ før holdet, så indgangsservoen kan trække en DC på plads. `svc_mute`,
+  `app_audio_ctrl` og deres host-tests kører stadig den gamle rækkefølge (relæerne åbne under
+  holdet, niveauet 15 ms efter lukning). **Skal rettes før skive C.** Åbent i PRD: relæerne ved
+  niveau 0 (§11.8) samt menu-mute og tænding (§11.9).
+- **To fejl på 1.0 fra marken (#58, #59)** er beskrevet i DAYLOG på `feat/natlog-59` (fra main,
+  2026-12-16), ikke her. Natloggen `tools/bench/uart/helios_natlog.ps1` ligger også dér.
 - **Robusthedsregel (Michael, 2026-12-04):** en enkelt fejllæsning må ikke give SYSTEM ERROR eller
   anden mærkbar følge, hvis et nyt forsøg kunne have løst den. `drv_volctl` og `DrvEeprom_Read` har
   derfor tre forsøg. SYSTEM ERROR-koderne havde allerede tids- eller forsøgskriterier (se loggen).
@@ -171,6 +179,12 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
      Forslaget er fremlagt for Michael 2026-12-04 (se loggen, "Robusthed"), men ikke bekræftet i sin
      helhed. Afgjort af robusthedsreglen: tre forsøg ved forbigående fejl, som D333's `drv_u21`.
      Headeren mangler `DrvMbexp_Init` (1.0's `u26InitIoExp`). `SetPickup` venter til FR-850
+   - **Før C (#60):** ret `svc_mute` og `app_audio_ctrl` efter PRD §9.11 og FR-202, med tests
+     først. Inputskiftet er ens i begge udfald af målingen og kan rettes nu: post-actionen lukker
+     relæet, og unmuten efter holdet skriver kun niveauet. User-mute (niveau 0 uden relæer, eller
+     udvejen med relæer og hold ved unmute) afhænger af BNK-07. På bænken: mål dæmpningen ved
+     indeks 0 med lukket relæ og servoens indsvingningstid, og kør BNK-20 med cd-afspiller og
+     streamer (Audio Precision har trafo i udgangen og viser ikke problemet)
    - C. Wiring i `app.c`: `svc_volume`, `svc_mute`, `svc_input`, `app_audio_ctrl` og IR-handlingerne.
      Kontrakt fra A2: ved hver tænding `SvcVolume_Init()` og derefter `SvcVolume_InitExpanders()`,
      når U16/U20 har forsyning. Lyden aktiveres først ved `SVCVOLUME_OK`, eller når en kanal er død
@@ -237,6 +251,34 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-16 (Mute og inputskift: indgangsservoen skal have tid, #60, ArbejdsPc)
+
+Kun PRD og issue. Ingen kode er rettet, og intet er målt på bænken.
+
+- **Udgangspunkt (Michael):** En kilde kan have en lille DC. Når input-relæet lukker, skal
+  indgangsservoen trække den på plads, før niveauet skrues op.
+- **1.0 (kode læst):** `setInput()` slipper alle input-relæer og lader attenuatoren stå. Ved udløb
+  af vinduet lukkes relæet, og niveauet skrives lige efter (`MB_IOexp_U26_Control.c:456-484`,
+  `:535-559`). Det nye input møder det gamle inputs indeks, og servoen får ingen tid.
+- **2.0 før i dag:** relæerne åbne under hele holdet, lukning ved udløb og niveau 15 ms efter
+  (`svc_mute.c`). Holdet på 2000 ms gjorde altså ikke servoens arbejde.
+- **Besluttet (Michael), PRD `98564b8`:**
+  - Inputskift: niveau 0, alle relæer åbne i 20 ms, −6 dB og nyt relæ lukket, hold med lukket
+    relæ, og niveauet skrives ved udløb (FR-202).
+  - User-mute fra front og IR: niveau 0 uden at røre input-relæerne (FR-310, §9.11).
+  - Udvej, hvis indeks 0 ikke dæmper nok: mute er niveau 0 og løftede relæer, og unmute er lukket
+    relæ, hold som ved inputskift og derefter niveau, eventuelt med rampe. Et svagt signal under
+    holdet er accepteret, og relæets klik er brugerens respons.
+- **Åbent:** relæerne ved niveau 0 afventer målingen (PRD §11.8), og menu-mute og tænding er ikke
+  afgjort (§11.9). Mute-ikonet bør skifte ved trykket og ikke ved holdets udløb, hvis udvejen
+  vælges. Det står ikke i PRD'en endnu.
+- **Bænk:** BNK-07 er udvidet med dæmpningen ved indeks 0 og servoens indsvingningstid. BNK-20 er
+  ny og kræver en rigtig kilde. En generator med DC-offset giver et gentageligt spring, og riggen
+  kan sende IR med UART som tidsstempel. Scope-målingen er manuel.
+- **Sessionsstart:** D333's `origin/main` er rykket 56 commits siden `fe1787d` (nu `32e41e4`). Nye
+  fælles erfaringer efter vandmærket, ikke gennemgået: HIL-012, HIL-013, I2C-006, MCC-012, MCC-013
+  og PS-008.
 
 ### 2026-12-04 (Sessionsafslutning med firmware-review og ordbog, HjemmePc)
 

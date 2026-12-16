@@ -279,6 +279,15 @@ Kun PRD og issue. Ingen kode er rettet, og intet er målt på bænken.
 - **Sessionsstart:** D333's `origin/main` er rykket 56 commits siden `fe1787d` (nu `32e41e4`). Nye
   fælles erfaringer efter vandmærket, ikke gennemgået: HIL-012, HIL-013, I2C-006, MCC-012, MCC-013
   og PS-008.
+- **Sessionsafslutning (let):** Commits `98564b8` (PRD) og `44df858` (DAYLOG), begge pushet. Ingen
+  kildekode er ændret, så der er intet til firmware-review. Arbejdstræet har stadig to
+  `configurations.xml` med ændrede linjeskift (ikke committet) og en usporet kopi af
+  `helios_natlog.ps1`, som er identisk med filen på `feat/natlog-59`.
+- **Udskudt:** ordbog. Nye begreber: indgangsservo, hold med lukket relæ (TIM-08), udvejen (mute
+  med løftede relæer og hold ved unmute).
+- **Næste skridt:** natlog på 1.0 (#59, `feat/natlog-59`), de to målinger til #60 (dæmpning ved
+  indeks 0 og servoens indsvingningstid), og inputskiftet i `svc_mute` og `app_audio_ctrl` med
+  tests først.
 
 ### 2026-12-04 (Sessionsafslutning med firmware-review og ordbog, HjemmePc)
 

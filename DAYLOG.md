@@ -30,6 +30,9 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
   (`systemErrorScreen`, refs #21) er flettet (`df3455b`). PR #47 (opfølgninger #13.2–#13.4 og
   #15, med review-fund 0–7 rettet) er flettet (`87b5a76`). Der er ingen åbne PR'er.
 - De åbne spørgsmål fra AFK-dagen er besvaret (log 2026-12-02, "Svar på de åbne spørgsmål").
+- **To fejl på 1.0 fra marken og QC er under undersøgelse** (log 2026-12-16): natslukning under
+  langtidstest (#59) og simple view i stedet for splash ved tænd kort efter sluk (#58). Årsagerne
+  er læst i koden og ikke set på bænken.
 - Mål: FW 2.0 som en komplet ombygning med lagdeling og host-tests, som på
   Volante/D333. En UART-testramme skal med fra første version af 2.0
   (`knowledge/baenk-automatisering.md`).
@@ -96,6 +99,14 @@ Overdragelsesfil mellem sessioner og maskiner. Nyeste dag øverst under **Log**.
    - Konventionshuller til CONVENTIONS:
      - NFR-011-tidsundtagelser i cooperative ticks (format og vagt)
      - periodiske blokerende transaktioner i en fejltilstand
+9. **Natlog på 1.0 (#59 del 1, ArbejdsPc):**
+   - Byg et debug-byg af 1.0 (`ENABLE_DEBUG_PRINTS` = 1 i `App/src/app.h:61`), gerne med en egen
+     linje for venstre forsyning ved `On_Off_Control.c:1303`. Testbygget committes ikke.
+   - Kør `tools/bench/uart/helios_natlog.ps1 -Port COM<n>` natten over, og tjek, at der kommer
+     linjer, før apparatet forlades. Scriptet er ikke kørt mod et apparat endnu.
+   - Svar på de åbne spørgsmål i #59 og #58 (12V-link tilsluttet, standby bagefter, flere apparater,
+     hele opstarten eller kun et glimt).
+   - Tag derefter stilling til TIM-55 og TIM-57 og til en UART-linje med slukårsagen i 2.0.
 
 Noter:
 - **D333-stien er forskellig på de to maskiner.** På arbejds-pc'en ligger D333 i
@@ -106,6 +117,47 @@ Noter:
   mærke.
 
 ## Log
+
+### 2026-12-16 (Fejl på 1.0 fra marken: natslukning og splash, #58, #59, ArbejdsPc)
+
+Branch `feat/natlog-59` fra main. Alt herunder er læst i 1.0-koden, intet er set på bænken.
+
+- **Udgangspunkt (Michael):** To observationer fra kunde og QC.
+  - Et apparat på langtidstest er slukket i løbet af natten.
+  - Ét apparat, sat til lav spænding, viser simple view i stedet for splash, når det tændes op
+    mod 30 s efter et sluk. Fortalt videre, ikke set af Michael selv. Michael har bekræftet en
+    sammenhæng med 12V-linket.
+- **Venstre forsyning, falsk melding:** Der var ikke dokumenteret en svaghed for støj. Fundet:
+  - Ved tænd afgøres `AC_RESET` på enkelt-samples ca. 1 ms efter start (`ac_check.c:107-109`).
+    Det er PRD §9.4, og 2.0 bruger majoritet. Følgen i 1.0 er et glimt af fejlskærmen og et
+    reset efter 200 ms.
+  - Under drift kræves 5 lave samples med 10 ms imellem (`On_Off_Control.c:1267-1309`). 10 ms er
+    en halvperiode ved 50 Hz, så netsynkron støj kan ramme alle samples. RC4 har ingen intern pull.
+- **Natslukningen (#59):** Fem veje til sluk fra tændt tilstand, og ingen efterlader et spor:
+  - knap: 2 samples med 20 ms imellem i ISR (`:289-299`), én netperiode ved 50 Hz, ingen intern
+    pull-down på RJ15
+  - venstre forsyning: som ovenfor
+  - 12V-link: 30 ms stabil og kun faldende flanke (`:213-223`), intern pull-up på RB4
+  - IR: RC5-system 16 og en sluk-kommando (`IR_control.c:689`)
+  - reset: ethvert reset under drift ender i standby (`:600-606`)
+
+  Netsynkron støj på knap eller venstre forsyning er en hypotese, som ikke er målt. Et crash giver
+  ikke sluk, for exception-handleren hænger, og watchdoggen er fra.
+- **Splash (#58):** Efter et reset nulstilles framebufferen, og splash vises, så symptomet kræver
+  en tænding uden reset. Det sker efter et manuelt sluk med aktivt 12V-link, som ender i IDLE
+  (`:1155-1171`). ON2 kalder `Legato_Initialize()` igen oven på den levende tilstand (`:912`) og
+  sætter `currentScreen = -1` uden at skjule den gamle skærm.
+  - Ikke eftervist: hvordan det præcist ender med simple view på skærmen.
+  - Ikke forklaret af koden: de ca. 30 s og lav spænding.
+  - 2.0 er udsat, fordi IDLE-standby er videreført (`app_boot.c:145`), og ON2 kun er et hook i
+    `svc_power.c:82`. Kravene står i #58.
+- **Natlog:** `tools/bench/uart/helios_natlog.ps1` (`befbac8`) læser UART1 passivt, sætter pc-tid
+  på hver linje og henfører hvert sluk til en årsag. Venstre forsyning skriver intet i 1.0 og
+  findes ved udelukkelse eller med `-LeftPsPattern`. Afprøvet uden hardware med `-Replay` og mod
+  en manglende port. `tools/bench/` findes ikke på main endnu, så `.gitignore` har fået reglen for
+  `tools/bench/runs/` i samme commit. Den står også på `feat/app2-target-build`.
+- **Automatisering af bænktesten:** Natloggen kører uden stimulus, så en Arduino er ikke nødvendig.
+  Bænktesten i #58 kan automatiseres med riggen (link og knap) og UART-oraklet.
 
 ### 2026-12-02 (PR #48 flettet, review-fund på PR #47 rettet)
 
